@@ -11,8 +11,8 @@ export default function BulkUploadPage() {
     <div className="space-y-8">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-4xl font-black italic tracking-tighter text-[#3a525d]">Bulk Registration</h1>
-          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#2d8d9b] mt-1 opacity-70">Excel Data Sync</p>
+          <h1 className="text-4xl font-black italic tracking-tighter text-zinc-900">Bulk Registration</h1>
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#C82A2B] mt-1 opacity-70">Excel Data Sync</p>
         </div>
       </div>
 

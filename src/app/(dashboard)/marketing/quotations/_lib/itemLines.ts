@@ -77,7 +77,7 @@ export const getLineDisplayView = (
     const mainFabric = fabricsList.find((f: any) => String(f.id) === String(item.fabric_id));
     if (mainFabric) bits.push(formatFabricDisplayName(mainFabric));
   }
-  if (kind === 'ACCESSORY' && item.size_breakdown?.selected_size) bits.push(`Size ${item.size_breakdown.selected_size}`);
+  if (item.size_breakdown?.selected_size) bits.push(`Size ${item.size_breakdown.selected_size}`);
   if (item.gender && !title.toLowerCase().includes(item.gender.toLowerCase())) {
     bits.push(item.gender);
   }
@@ -89,6 +89,45 @@ export const parseQty = (item: Partial<ManualItem>) =>
   getItemKind(item) === 'FABRIC' ? (parseFloat(item.quantity || '') || 0) : (parseInt(item.quantity || '') || 0);
 
 export const lineAmount = (item: Partial<ManualItem>) => parseQty(item) * (parseFloat(item.price || '') || 0);
+
+export const getLineTaxPercent = (
+  item: Partial<ManualItem>,
+  allProducts: any[] = [],
+  fabricsList: any[] = [],
+  hsnList: any[] = []
+): number => {
+  if (item.tax_percent !== undefined && item.tax_percent !== '') {
+    const p = parseFloat(item.tax_percent);
+    if (!isNaN(p)) return p;
+  }
+  const kind = getItemKind(item);
+  let hsn = item.hsn_code;
+  if (!hsn) {
+    if (kind === 'READYMADE' || kind === 'ACCESSORY') {
+      const prod = allProducts.find((p: any) => String(p.id) === String(item.product_id));
+      if (prod?.hsn_code) hsn = prod.hsn_code;
+    } else if (kind === 'FABRIC') {
+      const fab = fabricsList.find((f: any) => String(f.id) === String(item.fabric_id));
+      if (fab?.hsn_code) hsn = fab.hsn_code;
+    }
+  }
+  if (hsn && hsnList && hsnList.length > 0) {
+    const matched = hsnList.find((h: any) => String(h.hsn_code).trim() === String(hsn).trim());
+    if (matched && matched.tax_percentage !== undefined) {
+      return parseFloat(matched.tax_percentage) || 0;
+    }
+  }
+  return 5;
+};
+
+export const lineTaxAmount = (
+  item: Partial<ManualItem>,
+  taxPercent?: number
+): number => {
+  const base = lineAmount(item);
+  const pct = taxPercent !== undefined ? taxPercent : (parseFloat(item.tax_percent || '5') || 0);
+  return Math.round(base * (pct / 100) * 100) / 100;
+};
 
 export const createBlankLine = (kind: ItemKind): ManualItem => ({
   id: newLocalId(),
@@ -103,6 +142,7 @@ export const createBlankLine = (kind: ItemKind): ManualItem => ({
   sam_value: '', design_number: '',
   quantity: '1',
   price: '',
+  tax_percent: '5',
   qty_mode: 'direct_products', // all kinds start on "No. of Products"; Members & Sets is opt-in
   no_of_members: '1',
   no_of_sets: '2',

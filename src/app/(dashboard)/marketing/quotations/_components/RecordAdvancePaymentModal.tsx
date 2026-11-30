@@ -96,7 +96,7 @@ export const RecordAdvancePaymentModal: React.FC<RecordAdvancePaymentModalProps>
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[200] flex items-center justify-center p-4 animate-in fade-in duration-200">
       <Card variant="solid" className="w-full max-w-lg p-6 md:p-8 animate-in zoom-in-95 duration-200 rounded-[2.5rem] border border-zinc-200 max-h-[92vh] flex flex-col relative overflow-hidden bg-white shadow-2xl">
         {/* Brand Accent Rail */}
-        <div className="h-1.5 w-full bg-gradient-to-r from-emerald-600 via-teal-600 to-[#2d8d9b] absolute top-0 left-0 right-0" />
+        <div className="h-1.5 w-full bg-gradient-to-r from-[#801416] via-[#C82A2B] to-[#9E1B1D] absolute top-0 left-0 right-0" />
 
         {/* Modal Header */}
         <div className="flex items-center justify-between mb-5 border-b border-zinc-100 pb-4 shrink-0 pt-1">

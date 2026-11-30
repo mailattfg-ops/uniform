@@ -160,12 +160,12 @@ export default function ThreadStockPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#2d8d9b]/10 flex items-center justify-center text-[#2d8d9b] border border-[#2d8d9b]/20">
+            <div className="w-10 h-10 rounded-xl bg-[#C82A2B]/10 flex items-center justify-center text-[#C82A2B] border border-[#C82A2B]/20">
               <FolderKanban size={20} />
             </div>
-            <h1 className="text-4xl font-black italic tracking-tighter text-[#3a525d]">Thread Stock</h1>
+            <h1 className="text-4xl font-black italic tracking-tighter text-zinc-900">Thread Stock</h1>
           </div>
-          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#2d8d9b] mt-2 opacity-80">
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#C82A2B] mt-2 opacity-80">
             Spools, nylon, polyester thread levels & custom stock alerts
           </p>
         </div>
@@ -175,15 +175,15 @@ export default function ThreadStockPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         
         {/* Total Threads */}
-        <div className="bg-white rounded-[2rem] border border-zinc-200/80 p-5 shadow-sm flex items-center gap-4 hover:border-[#2d8d9b]/30 transition-all duration-300 relative overflow-hidden group">
-          <div className="w-12 h-12 rounded-xl bg-[#2d8d9b]/5 flex items-center justify-center text-[#2d8d9b] border border-[#2d8d9b]/10 shrink-0">
+        <div className="bg-white rounded-[2rem] border border-zinc-200/80 p-5 shadow-sm flex items-center gap-4 hover:border-[#C82A2B]/30 transition-all duration-300 relative overflow-hidden group">
+          <div className="w-12 h-12 rounded-xl bg-[#C82A2B]/5 flex items-center justify-center text-[#C82A2B] border border-[#C82A2B]/10 shrink-0">
             <FolderKanban size={20} />
           </div>
           <div>
-            <p className="text-[9px] font-black uppercase tracking-widest text-[#2d8d9b]/70">Thread Categories</p>
-            <h3 className="text-2xl font-black italic tracking-tight text-[#2d8d9b] mt-0.5">{stats.totalThreads}</h3>
+            <p className="text-[9px] font-black uppercase tracking-widest text-[#C82A2B]/70">Thread Categories</p>
+            <h3 className="text-2xl font-black italic tracking-tight text-[#C82A2B] mt-0.5">{stats.totalThreads}</h3>
           </div>
-          <div className="absolute right-0 bottom-0 translate-x-3 translate-y-3 opacity-5 text-[#2d8d9b] scale-125 group-hover:scale-150 transition-transform duration-500">
+          <div className="absolute right-0 bottom-0 translate-x-3 translate-y-3 opacity-5 text-[#C82A2B] scale-125 group-hover:scale-150 transition-transform duration-500">
             <FolderKanban size={60} />
           </div>
         </div>
@@ -232,14 +232,14 @@ export default function ThreadStockPage() {
             };
 
             const styles = {
-              ALL: 'border-zinc-200 text-[#3a525d] hover:bg-zinc-50',
+              ALL: 'border-zinc-200 text-zinc-900 hover:bg-zinc-50',
               IN_STOCK: 'border-emerald-100 text-emerald-600 hover:bg-emerald-50/30',
               LOW_STOCK: 'border-amber-100 text-amber-600 hover:bg-amber-50/30',
               OUT_OF_STOCK: 'border-red-100 text-red-600 hover:bg-red-50/30'
             };
 
             const activeStyles = {
-              ALL: '!bg-[#3a525d] !text-white !border-[#3a525d] shadow-lg shadow-[#3a525d]/20',
+              ALL: '!bg-[#9E1B1D] !text-white !border-[#9E1B1D] shadow-lg shadow-[#9E1B1D]/20',
               IN_STOCK: '!bg-emerald-500 !text-white !border-emerald-500 shadow-lg shadow-emerald-500/20',
               LOW_STOCK: '!bg-amber-500 !text-white !border-amber-500 shadow-lg shadow-amber-500/20',
               OUT_OF_STOCK: '!bg-red-500 !text-white !border-red-500 shadow-lg shadow-red-500/20'
@@ -261,13 +261,13 @@ export default function ThreadStockPage() {
 
         {/* Search */}
         <div className="relative group w-full md:w-96 md:ml-auto">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#2d8d9b]/50 group-focus-within:text-[#2d8d9b] transition-colors" size={16} />
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#C82A2B]/50 group-focus-within:text-[#C82A2B] transition-colors" size={16} />
           <input 
             type="text" 
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search"
-            className="w-full bg-white border border-zinc-200/80 rounded-2xl py-3 pl-12 pr-10 text-xs font-bold outline-none focus:ring-4 focus:ring-[#fce4d4]/40 transition-all text-[#3a525d] shadow-sm"
+            className="w-full bg-white border border-zinc-200/80 rounded-2xl py-3 pl-12 pr-10 text-xs font-bold outline-none focus:ring-4 focus:ring-[#C82A2B]/20 transition-all text-zinc-900 shadow-sm"
           />
         </div>
 
@@ -276,8 +276,8 @@ export default function ThreadStockPage() {
       {/* Threads Grid */}
       {isLoading ? (
         <div className="flex flex-col items-center justify-center p-24 bg-white border border-zinc-200/80 rounded-[3rem] gap-4">
-          <Loader2 className="animate-spin text-[#2d8d9b]" size={40} />
-          <p className="text-sm font-bold text-[#3a525d]">Parsing threads database...</p>
+          <Loader2 className="animate-spin text-[#C82A2B]" size={40} />
+          <p className="text-sm font-bold text-zinc-900">Parsing threads database...</p>
         </div>
       ) : filteredThreads.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 animate-in fade-in duration-500">
@@ -313,11 +313,11 @@ export default function ThreadStockPage() {
                   {/* Header */}
                   <div className="flex justify-between items-start gap-3">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-white border border-zinc-200/50 flex items-center justify-center text-[#2d8d9b] shadow-sm shrink-0">
+                      <div className="w-10 h-10 rounded-xl bg-white border border-zinc-200/50 flex items-center justify-center text-[#C82A2B] shadow-sm shrink-0">
                         <FolderKanban size={18} />
                       </div>
                       <div>
-                        <h4 className="font-black text-sm text-[#3a525d] tracking-tight line-clamp-1">{thread.name}</h4>
+                        <h4 className="font-black text-sm text-zinc-900 tracking-tight line-clamp-1">{thread.name}</h4>
                         <span className="text-[9px] font-black bg-white/70 text-zinc-500 px-1.5 py-0.5 rounded border border-zinc-200/40 uppercase tracking-wider">
                           {thread.code}
                         </span>
@@ -333,11 +333,11 @@ export default function ThreadStockPage() {
                   <div className="grid grid-cols-2 gap-2 mt-5 bg-white/40 backdrop-blur-sm rounded-2xl p-3 border border-black/5 text-center">
                     <div>
                       <p className="text-[7.5px] font-black uppercase tracking-widest text-zinc-400">Type</p>
-                      <p className="text-[10px] font-black text-[#3a525d] truncate mt-0.5">{thread.type || 'Standard'}</p>
+                      <p className="text-[10px] font-black text-zinc-900 truncate mt-0.5">{thread.type || 'Standard'}</p>
                     </div>
                     <div>
                       <p className="text-[7.5px] font-black uppercase tracking-widest text-zinc-400">Unit Price</p>
-                      <p className="text-[10px] font-black text-[#3a525d] truncate mt-0.5">
+                      <p className="text-[10px] font-black text-zinc-900 truncate mt-0.5">
                         {thread.unit_price ? `₹${Number(thread.unit_price).toFixed(2)}` : 'N/A'}
                       </p>
                     </div>
@@ -348,7 +348,7 @@ export default function ThreadStockPage() {
                     <div className="flex justify-between items-end text-xs">
                       <div>
                         <p className="text-[8px] font-black uppercase tracking-wider text-zinc-400">Spools Available</p>
-                        <p className="text-xl font-black text-[#3a525d] italic tracking-tight">{qty.toFixed(0)} <span className="text-xs font-bold not-italic text-zinc-500">spools</span></p>
+                        <p className="text-xl font-black text-zinc-900 italic tracking-tight">{qty.toFixed(0)} <span className="text-xs font-bold not-italic text-zinc-500">spools</span></p>
                       </div>
                       <div className="text-right">
                         <p className="text-[8px] font-black uppercase tracking-wider text-zinc-400">Low Stock Limit</p>
@@ -373,7 +373,7 @@ export default function ThreadStockPage() {
 
                 <div className="mt-4 pt-3 border-t border-black/5 flex justify-between items-center text-[9px] font-black uppercase tracking-wider text-zinc-400">
                   <span>Press to adjust thread stock</span>
-                  <ChevronRight size={12} className="text-[#3a525d]/50" />
+                  <ChevronRight size={12} className="text-zinc-900/50" />
                 </div>
 
               </div>
@@ -383,8 +383,8 @@ export default function ThreadStockPage() {
       ) : (
         <div className="bg-white border border-zinc-200/80 rounded-[3rem] p-24 text-center">
           <div className="flex flex-col items-center gap-4 opacity-30">
-            <FolderKanban size={48} className="text-[#2d8d9b]" />
-            <p className="text-xl font-black italic text-[#3a525d]">No matching thread records found</p>
+            <FolderKanban size={48} className="text-[#C82A2B]" />
+            <p className="text-xl font-black italic text-zinc-900">No matching thread records found</p>
             <p className="text-xs font-bold max-w-sm text-zinc-500">Try adjusting your filters or search keywords to locate specific threads.</p>
           </div>
         </div>
@@ -405,7 +405,7 @@ export default function ThreadStockPage() {
                 <SlidersHorizontal size={20} />
               </div>
               <div>
-                <h3 className="text-xl font-black italic text-[#3a525d] tracking-tight">Adjust Thread Stock</h3>
+                <h3 className="text-xl font-black italic text-zinc-900 tracking-tight">Adjust Thread Stock</h3>
                 <p className="text-[10px] font-black uppercase tracking-widest text-[#9E1B1D] mt-0.5">
                   {selectedThread.name}
                 </p>
@@ -422,11 +422,11 @@ export default function ThreadStockPage() {
                   <div className="bg-zinc-50 rounded-2xl p-4 border border-zinc-100 grid grid-cols-2 gap-3 text-center">
                     <div>
                       <p className="text-[8px] font-black uppercase tracking-widest text-zinc-400">Current Thread Stock</p>
-                      <p className="text-base font-black text-[#3a525d] mt-1">{currentQty.toFixed(0)} spools</p>
+                      <p className="text-base font-black text-zinc-900 mt-1">{currentQty.toFixed(0)} spools</p>
                     </div>
                     <div>
                       <p className="text-[8px] font-black uppercase tracking-widest text-zinc-400">Threshold limit</p>
-                      <p className="text-base font-black text-[#2d8d9b] mt-1">{lowThreshold.toFixed(0)} spools</p>
+                      <p className="text-base font-black text-[#C82A2B] mt-1">{lowThreshold.toFixed(0)} spools</p>
                     </div>
                   </div>
                 );
@@ -434,7 +434,7 @@ export default function ThreadStockPage() {
 
               {/* Physical Delta Adjustment */}
               <div className="space-y-2">
-                <div className="flex justify-between text-[10px] font-black uppercase tracking-widest text-[#3a525d]">
+                <div className="flex justify-between text-[10px] font-black uppercase tracking-widest text-zinc-900">
                   <label>Physical Inventory Change</label>
                   <span className={`text-[9px] font-extrabold ${physicalDelta > 0 ? 'text-emerald-500' : physicalDelta < 0 ? 'text-red-500' : 'text-zinc-400'}`}>
                     {physicalDelta > 0 ? `+${physicalDelta} spools` : physicalDelta < 0 ? `${physicalDelta} spools` : 'No physical adjustment'}
@@ -487,10 +487,10 @@ export default function ThreadStockPage() {
               {/* Threshold level */}
               <div className="space-y-2">
                 <div className="flex justify-between items-center">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-[#3a525d]">
+                  <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">
                     Low Stock Threshold Limit
                   </label>
-                  <span className="text-[10px] font-black text-[#2d8d9b] bg-[#2d8d9b]/5 px-2 py-0.5 rounded">
+                  <span className="text-[10px] font-black text-[#C82A2B] bg-[#C82A2B]/5 px-2 py-0.5 rounded">
                     Current limit: {newThreshold} spools
                   </span>
                 </div>
@@ -523,7 +523,7 @@ export default function ThreadStockPage() {
                 <button
                   type="button"
                   onClick={() => setIsAdjustModalOpen(false)}
-                  className="flex-1 h-14 bg-zinc-50 hover:bg-zinc-100 text-[#3a525d] rounded-2xl font-black uppercase tracking-widest text-xs transition-all border border-zinc-200/50"
+                  className="flex-1 h-14 bg-zinc-50 hover:bg-zinc-100 text-zinc-900 rounded-2xl font-black uppercase tracking-widest text-xs transition-all border border-zinc-200/50"
                 >
                   Cancel
                 </button>

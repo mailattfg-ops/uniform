@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Plus, Pencil, Trash2, Shirt, Layers, Package, ChevronDown } from 'lucide-react';
 import type { ItemKind, ManualItem } from '../../page';
-import { ITEM_KIND_LABELS, getItemKind, lineAmount } from '../../_lib/itemLines';
+import { ITEM_KIND_LABELS, getItemKind, lineAmount, getLineTaxPercent, lineTaxAmount } from '../../_lib/itemLines';
 
 export interface ItemLineView {
   item: ManualItem;
@@ -20,7 +20,11 @@ interface ItemLinesTableProps {
   onChangeQty: (index: number, value: string) => void;
   onChangeRate: (index: number, value: string) => void;
   onChangeName?: (index: number, value: string) => void;
-  onAddCustom?: (item: { name: string; quantity: string; price: string }) => void;
+  onChangeTaxPercent?: (index: number, value: string) => void;
+  onAddCustom?: (item: { name: string; quantity: string; price: string; tax_percent?: string }) => void;
+  allProducts?: any[];
+  fabricsList?: any[];
+  hsnList?: any[];
 }
 
 const KIND_OPTIONS: { kind: ItemKind; label: string; hint: string; icon: React.ReactNode }[] = [
@@ -46,20 +50,28 @@ export default function ItemLinesTable({
   onChangeQty,
   onChangeRate,
   onChangeName,
-  onAddCustom
+  onChangeTaxPercent,
+  onAddCustom,
+  allProducts = [],
+  fabricsList = [],
+  hsnList = []
 }: ItemLinesTableProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // Fast entry inputs for custom quotation (Sl No, Item, qty, rate, amount)
+  // Fast entry inputs for custom quotation (Sl No, Item, qty, rate, tax %, amount)
   const [customItem, setCustomItem] = useState('');
   const [customQty, setCustomQty] = useState('1');
   const [customRate, setCustomRate] = useState('');
+  const [customTax, setCustomTax] = useState('5');
   const itemInputRef = useRef<HTMLInputElement>(null);
 
   const parsedQty = parseFloat(customQty) || 0;
   const parsedRate = parseFloat(customRate) || 0;
-  const computedTotal = parsedQty * parsedRate;
+  const parsedTax = parseFloat(customTax) || 0;
+  const computedBase = parsedQty * parsedRate;
+  const computedTaxAmount = computedBase * (parsedTax / 100);
+  const computedTotal = computedBase + computedTaxAmount;
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -80,28 +92,39 @@ export default function ItemLinesTable({
       onAddCustom({
         name: customItem.trim(),
         quantity: customQty,
-        price: customRate
+        price: customRate,
+        tax_percent: customTax
       });
       setCustomItem('');
       setCustomQty('1');
       setCustomRate('');
+      setCustomTax('5');
       itemInputRef.current?.focus();
     }
   };
 
-  const grandTotal = lines.reduce((sum, l) => sum + lineAmount(l.item), 0);
+  const grandBaseTotal = lines.reduce((sum, l) => sum + lineAmount(l.item), 0);
+  const grandTaxTotal = lines.reduce((sum, l) => {
+    const kind = getItemKind(l.item);
+    const pct = kind === 'CUSTOM'
+      ? (parseFloat(l.item.tax_percent || '5') || 0)
+      : getLineTaxPercent(l.item, allProducts, fabricsList, hsnList);
+    return sum + lineTaxAmount(l.item, pct);
+  }, 0);
+  const grandTotalWithTax = grandBaseTotal + grandTaxTotal;
 
   return (
     <div className="space-y-4">
 
       <div className="overflow-x-auto border border-zinc-200 rounded-2xl bg-white shadow-sm">
-        <table className="w-full table-fixed text-left border-collapse min-w-[600px]">
+        <table className="w-full table-fixed text-left border-collapse min-w-[700px]">
           <thead>
             <tr className="bg-zinc-50 border-b border-zinc-200 text-[10px] font-black uppercase text-zinc-500 tracking-wider whitespace-nowrap">
               <th className="p-3 w-14 text-center">SL No.</th>
               <th className="p-3">Item</th>
-              <th className="p-3 w-28 text-right">Quantity</th>
-              <th className="p-3 w-32 text-right">Rate (₹)</th>
+              <th className="p-3 w-24 text-right">Quantity</th>
+              <th className="p-3 w-28 text-right">Rate (₹)</th>
+              <th className="p-3 w-32 text-right">Tax</th>
               <th className="p-3 w-32 text-right">Amount (₹)</th>
               <th className="p-3 w-24 text-center">Actions</th>
             </tr>
@@ -109,7 +132,7 @@ export default function ItemLinesTable({
           <tbody className="divide-y divide-zinc-100">
             {lines.length === 0 ? (
               <tr>
-                <td colSpan={6} className="p-10 text-center">
+                <td colSpan={7} className="p-10 text-center">
                   <p className="text-xs font-black text-zinc-400">No items yet</p>
                   <p className="text-[10px] font-semibold text-zinc-400 mt-1">Use the input below to quickly add custom quotation items, or "Add Catalog Line" for pre-configured garments.</p>
                 </td>
@@ -117,6 +140,13 @@ export default function ItemLinesTable({
             ) : (
               lines.map((l, i) => {
                 const kind = getItemKind(l.item);
+                const taxPercent = kind === 'CUSTOM'
+                  ? (parseFloat(l.item.tax_percent || '5') || 0)
+                  : getLineTaxPercent(l.item, allProducts, fabricsList, hsnList);
+                const baseAmt = lineAmount(l.item);
+                const taxAmt = lineTaxAmount(l.item, taxPercent);
+                const totalAmt = baseAmt + taxAmt;
+
                 return (
                   <tr key={l.item.id} className="hover:bg-zinc-50/60">
                     <td className="p-3 text-center text-xs font-black text-zinc-500">{i + 1}</td>
@@ -167,8 +197,43 @@ export default function ItemLinesTable({
                         className={cellInput}
                       />
                     </td>
-                    <td className="p-3 text-right font-mono text-xs font-black text-zinc-900">
-                      {lineAmount(l.item).toFixed(2)}
+                    <td className="p-3">
+                      {kind === 'CUSTOM' ? (
+                        <div className="flex flex-col items-end gap-1">
+                          <div className="flex items-center gap-1 justify-end">
+                            <input
+                              type="number"
+                              min="0"
+                              max="100"
+                              step="0.5"
+                              value={l.item.tax_percent ?? '5'}
+                              onChange={e => onChangeTaxPercent ? onChangeTaxPercent(l.index, e.target.value) : undefined}
+                              className="w-14 px-1.5 py-1 text-xs font-bold font-mono border border-zinc-200 rounded-lg text-zinc-900 text-right focus:outline-none focus:border-[#C82A2B] bg-white"
+                            />
+                            <span className="text-[10px] font-bold text-zinc-400">%</span>
+                          </div>
+                          <span className="text-[10px] font-mono text-zinc-500 font-bold">
+                            ₹{taxAmt.toFixed(2)}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col items-end gap-0.5">
+                          <span className="px-1.5 py-0.5 rounded bg-zinc-100 font-mono text-[10px] font-black text-zinc-700">
+                            {taxPercent}%
+                          </span>
+                          <span className="text-[10px] font-mono font-bold text-zinc-500">
+                            ₹{taxAmt.toFixed(2)}
+                          </span>
+                        </div>
+                      )}
+                    </td>
+                    <td className="p-3 text-right">
+                      <p className="font-mono text-xs font-black text-zinc-900">
+                        ₹{totalAmt.toFixed(2)}
+                      </p>
+                      <p className="text-[9px] font-mono text-zinc-400 font-medium">
+                        Base: ₹{baseAmt.toFixed(2)}
+                      </p>
                     </td>
                     <td className="p-3">
                       <div className="flex items-center justify-center gap-1.5">
@@ -198,8 +263,15 @@ export default function ItemLinesTable({
           {lines.length > 0 && (
             <tfoot>
               <tr className="bg-zinc-50 border-t border-zinc-200">
-                <td colSpan={4} className="p-3 text-right text-[10px] font-black uppercase tracking-widest text-zinc-500">Total</td>
-                <td className="p-3 text-right font-mono text-sm font-black text-[#C82A2B]">₹{grandTotal.toFixed(2)}</td>
+                <td colSpan={4} className="p-3 text-right text-[10px] font-black uppercase tracking-widest text-zinc-500">
+                  Subtotal (Taxable: ₹{grandBaseTotal.toFixed(2)})
+                </td>
+                <td className="p-3 text-right font-mono text-xs font-black text-zinc-700">
+                  ₹{grandTaxTotal.toFixed(2)}
+                </td>
+                <td className="p-3 text-right font-mono text-sm font-black text-[#C82A2B]">
+                  ₹{grandTotalWithTax.toFixed(2)}
+                </td>
                 <td />
               </tr>
             </tfoot>
@@ -263,7 +335,7 @@ export default function ItemLinesTable({
           </div>
 
           {/* Item */}
-          <div className="sm:col-span-5 space-y-1">
+          <div className="sm:col-span-4 space-y-1">
             <label className="text-[9px] font-black uppercase tracking-widest text-zinc-500 block">
               Item
             </label>
@@ -309,13 +381,35 @@ export default function ItemLinesTable({
             />
           </div>
 
+          {/* Tax (%) */}
+          <div className="sm:col-span-1 space-y-1">
+            <label className="text-[9px] font-black uppercase tracking-widest text-zinc-500 block text-right">
+              Tax (%)
+            </label>
+            <input
+              type="number"
+              min="0"
+              max="100"
+              step="0.5"
+              placeholder="5"
+              value={customTax}
+              onChange={(e) => setCustomTax(e.target.value)}
+              className="h-11 w-full px-2 text-xs font-mono font-bold border border-zinc-200 rounded-xl text-zinc-900 text-right focus:outline-none focus:border-[#C82A2B] focus:ring-2 focus:ring-[#C82A2B]/20 bg-white"
+            />
+          </div>
+
           {/* Amount (Total) */}
           <div className="sm:col-span-2 space-y-1">
             <label className="text-[9px] font-black uppercase tracking-widest text-[#C82A2B] block text-right">
               Amount (Total)
             </label>
-            <div className="h-11 px-3 flex items-center justify-end font-mono font-black text-xs text-[#C82A2B] bg-[#FFF1F1] rounded-xl border border-[#C82A2B]/20">
-              ₹{computedTotal.toFixed(2)}
+            <div className="h-11 px-3 flex flex-col justify-center items-end bg-[#FFF1F1] rounded-xl border border-[#C82A2B]/20">
+              <span className="font-mono font-black text-xs text-[#C82A2B]">
+                ₹{computedTotal.toFixed(2)}
+              </span>
+              <span className="text-[9px] font-mono text-zinc-400 font-medium">
+                Tax: ₹{computedTaxAmount.toFixed(2)}
+              </span>
             </div>
           </div>
 

@@ -21,6 +21,7 @@ export interface FilterDropdownProps {
   className?: string;
   maxWidth?: string;
   disabled?: boolean;
+  searchable?: boolean;
 }
 
 export const FilterDropdown: React.FC<FilterDropdownProps> = ({
@@ -34,7 +35,8 @@ export const FilterDropdown: React.FC<FilterDropdownProps> = ({
   icon,
   className = '',
   maxWidth = 'max-w-[240px]',
-  disabled = false
+  disabled = false,
+  searchable
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -62,6 +64,10 @@ export const FilterDropdown: React.FC<FilterDropdownProps> = ({
   const selectedOption = normalizedOptions.find(opt => opt.value === value);
   const displayLabel = isFiltered ? (selectedOption?.label || value) : cleanAllLabel;
   const displayBadge = isFiltered ? selectedOption?.badge : effectiveAllBadge;
+
+  // Search visibility: explicit searchable prop, or default to true when options > 4
+  const isSearchEnabled = searchable !== undefined ? searchable : normalizedOptions.length > 4;
+  const showSearch = isSearchEnabled && normalizedOptions.length > 0;
 
   // Filter options by search query
   const filteredOptions = normalizedOptions.filter(opt =>
@@ -95,10 +101,10 @@ export const FilterDropdown: React.FC<FilterDropdownProps> = ({
   }, [isOpen]);
 
   useEffect(() => {
-    if (isOpen && normalizedOptions.length > 6 && searchInputRef.current) {
+    if (isOpen && showSearch && searchInputRef.current) {
       setTimeout(() => searchInputRef.current?.focus(), 50);
     }
-  }, [isOpen, normalizedOptions.length]);
+  }, [isOpen, showSearch]);
 
   const handleSelect = (val: string) => {
     onChange(val);
@@ -189,8 +195,8 @@ export const FilterDropdown: React.FC<FilterDropdownProps> = ({
             )}
           </div>
 
-          {/* Search if option count > 6 */}
-          {normalizedOptions.length > 6 && (
+          {/* Search if option count > 4 or explicitly searchable */}
+          {showSearch && (
             <div className="p-2 border-b border-zinc-100 bg-zinc-50/50">
               <div className="relative flex items-center">
                 <Search size={12} className="absolute left-2.5 text-zinc-400 pointer-events-none" />
@@ -199,6 +205,12 @@ export const FilterDropdown: React.FC<FilterDropdownProps> = ({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && filteredOptions.length > 0) {
+                      e.preventDefault();
+                      handleSelect(filteredOptions[0].value);
+                    }
+                  }}
                   placeholder={`Search ${label.toLowerCase()}...`}
                   className="w-full h-8 pl-7 pr-7 bg-white border border-zinc-200 rounded-lg text-xs font-semibold text-zinc-800 placeholder:text-zinc-400 outline-none focus:border-[#C82A2B] focus:ring-1 focus:ring-[#C82A2B]/20 transition-all"
                 />
@@ -218,26 +230,28 @@ export const FilterDropdown: React.FC<FilterDropdownProps> = ({
           {/* Options list */}
           <div className="max-h-[230px] overflow-y-auto custom-scrollbar p-1">
             {/* "All" default option */}
-            <div
-              onClick={() => handleSelect(allValue)}
-              className={`px-3 py-2 rounded-xl text-xs flex items-center justify-between cursor-pointer transition-colors mb-0.5 ${
-                !isFiltered
-                  ? 'bg-[#FFF1F1] text-[#9E1B1D] font-black'
-                  : 'text-zinc-700 hover:bg-zinc-50 font-bold'
-              }`}
-            >
-              <span className="truncate pr-2">{cleanAllLabel}</span>
-              <div className="flex items-center gap-1 shrink-0">
-                {effectiveAllBadge !== undefined && (
-                  <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md ${
-                    !isFiltered ? 'bg-[#C82A2B]/15 text-[#9E1B1D]' : 'bg-zinc-100 text-zinc-500 group-hover:bg-zinc-200'
-                  }`}>
-                    {effectiveAllBadge}
-                  </span>
-                )}
-                {!isFiltered && <Check size={13} strokeWidth={3} className="text-[#C82A2B]" />}
+            {(!searchQuery.trim() || cleanAllLabel.toLowerCase().includes(searchQuery.toLowerCase())) && (
+              <div
+                onClick={() => handleSelect(allValue)}
+                className={`px-3 py-2 rounded-xl text-xs flex items-center justify-between cursor-pointer transition-colors mb-0.5 ${
+                  !isFiltered
+                    ? 'bg-[#FFF1F1] text-[#9E1B1D] font-black'
+                    : 'text-zinc-700 hover:bg-zinc-50 font-bold'
+                }`}
+              >
+                <span className="truncate pr-2">{cleanAllLabel}</span>
+                <div className="flex items-center gap-1 shrink-0">
+                  {effectiveAllBadge !== undefined && (
+                    <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md ${
+                      !isFiltered ? 'bg-[#C82A2B]/15 text-[#9E1B1D]' : 'bg-zinc-100 text-zinc-500 group-hover:bg-zinc-200'
+                    }`}>
+                      {effectiveAllBadge}
+                    </span>
+                  )}
+                  {!isFiltered && <Check size={13} strokeWidth={3} className="text-[#C82A2B]" />}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Individual options */}
             {filteredOptions.length > 0 ? (

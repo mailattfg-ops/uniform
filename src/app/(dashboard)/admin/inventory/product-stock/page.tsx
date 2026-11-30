@@ -8,6 +8,8 @@ import { DataTable, Column } from '@/components/ui/DataTable';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
 // Shared with the Readymades Items table (/admin/products) so names and type resolution match exactly
 import { getProductDisplayName, parseMaterialsField as parseProductMaterials } from '@/app/(dashboard)/admin/products/page';
+import { getGarmentDimensions } from '@/lib/sizing';
+import ProductSizeMatrixModal from './ProductSizeMatrixModal';
 
 type StockStatus = 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
 const STATUS_META: Record<StockStatus, { label: string; pill: string; text: string; row: string }> = {
@@ -94,6 +96,7 @@ export default function ProductStockPage() {
   const [genders, setGenders] = useState<any[]>([]);
 
   // Modal states
+  const [matrixProduct, setMatrixProduct] = useState<Product | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isAdjustModalOpen, setIsAdjustModalOpen] = useState(false);
   const [adjustingSize, setAdjustingSize] = useState<string>('M');
@@ -221,15 +224,28 @@ export default function ProductStockPage() {
     }
   };
 
-  // Readymade trade stock is tracked on the standard size (M), falling back to the first record
+  // Readymade stock totals across all dual/single size combinations
   const getStockInfo = (prod: Product) => {
-    const s = prod.stocks?.find(st => st.size === 'M') || prod.stocks?.[0];
-    const physical = s?.quantity ?? 0;
-    const reserved = s?.reserved_quantity ?? 0;
-    const threshold = s?.low_stock_threshold ?? 5;
-    const available = physical - reserved;
-    const status: StockStatus = !s || available <= 0 ? 'OUT_OF_STOCK' : available <= threshold ? 'LOW_STOCK' : 'IN_STOCK';
-    return { record: s, size: s?.size || 'M', physical, reserved, threshold, available, status };
+    const totalPhysical = (prod.stocks || []).reduce((sum, s) => sum + (s.quantity || 0), 0);
+    const totalReserved = (prod.stocks || []).reduce((sum, s) => sum + (s.reserved_quantity || 0), 0);
+    const available = Math.max(0, totalPhysical - totalReserved);
+    const threshold = prod.stocks?.[0]?.low_stock_threshold ?? 5;
+    const status: StockStatus =
+      !prod.stocks || prod.stocks.length === 0 || available <= 0
+        ? 'OUT_OF_STOCK'
+        : available <= threshold
+        ? 'LOW_STOCK'
+        : 'IN_STOCK';
+    return {
+      record: prod.stocks?.[0],
+      size: prod.stocks?.[0]?.size || '38 × 28',
+      physical: totalPhysical,
+      reserved: totalReserved,
+      threshold,
+      available,
+      status,
+      variantsCount: (prod.stocks || []).filter(s => (s.quantity || 0) > 0).length,
+    };
   };
 
   const statusCounts = React.useMemo(() => {
@@ -355,10 +371,35 @@ export default function ProductStockPage() {
       className: 'text-right',
       accessor: (p) => {
         const i = getStockInfo(p);
-        return <span className={`font-mono text-xs font-black ${STATUS_META[i.status].text}`}>{i.available}</span>;
+        return (
+          <div className="text-right">
+            <span className={`font-mono text-xs font-black ${STATUS_META[i.status].text}`}>{i.available} pcs</span>
+            {i.reserved > 0 && (
+              <span className="text-[9px] text-zinc-400 font-mono block">({i.reserved} res)</span>
+            )}
+          </div>
+        );
       },
       sortable: true,
       sortValue: (p) => getStockInfo(p).available,
+    },
+    {
+      header: 'Size Matrix',
+      className: 'text-center',
+      accessor: (p) => {
+        const dimConfig = getGarmentDimensions(p.name || p.product_types?.name || p.category);
+        const i = getStockInfo(p);
+        return (
+          <div className="flex flex-col items-center gap-0.5">
+            <span className="px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-zinc-100 text-zinc-800 border border-zinc-200">
+              {dimConfig.isDual ? `${dimConfig.dim1.label} × ${dimConfig.dim2?.label}` : 'Single Size'}
+            </span>
+            <span className="text-[9px] font-mono text-zinc-400">
+              {i.variantsCount > 0 ? `${i.variantsCount} sizes in stock` : '0 sizes in stock'}
+            </span>
+          </div>
+        );
+      },
     },
     {
       header: 'Status',
@@ -374,16 +415,13 @@ export default function ProductStockPage() {
       header: 'Action',
       className: 'text-center',
       accessor: (p) => {
-        const i = getStockInfo(p);
         return (
           <button
             type="button"
-            onClick={(e) => { e.stopPropagation(); handleOpenProductAdjust(p, i.size, i.record); }}
-            className={i.record
-              ? 'px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-white text-[#C82A2B] border border-[#C82A2B]/30 hover:bg-[#FFF1F1] transition-all cursor-pointer whitespace-nowrap'
-              : 'px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-[#C82A2B] hover:bg-[#A81D1E] text-white transition-all cursor-pointer whitespace-nowrap'}
+            onClick={(e) => { e.stopPropagation(); setMatrixProduct(p); }}
+            className="px-3.5 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider bg-[#FFF1F1] hover:bg-[#C82A2B] text-[#9E1B1D] hover:text-white border border-[#C82A2B]/30 transition-all cursor-pointer shadow-2xs whitespace-nowrap"
           >
-            {i.record ? 'Adjust' : 'Initialize'}
+            Size Matrix
           </button>
         );
       },
@@ -408,6 +446,7 @@ export default function ProductStockPage() {
         searchPlaceholder="Search"
         emptyMessage='No readymade stock. Register articles as "Readymade (Trade)" in Products to manage them here.'
         rowClassName={(p) => STATUS_META[getStockInfo(p).status].row}
+        onRowClick={(p) => setMatrixProduct(p)}
         headerAction={
           <div className="flex flex-wrap items-center gap-2">
             <FilterDropdown
@@ -424,6 +463,7 @@ export default function ProductStockPage() {
               onChange={setFilterDress}
               options={uniqueItemOptions}
               maxWidth="max-w-[220px]"
+              searchable={true}
             />
             <FilterDropdown
               label="Garment Type"
@@ -432,6 +472,7 @@ export default function ProductStockPage() {
               onChange={setFilterGarmentType}
               options={uniqueGarmentTypes}
               maxWidth="max-w-[220px]"
+              searchable={true}
             />
             <FilterDropdown
               label="Stock Status"
@@ -449,6 +490,18 @@ export default function ProductStockPage() {
           </div>
         }
       />
+
+      {/* 2D Size Matrix Stock Modal */}
+      {matrixProduct && (
+        <ProductSizeMatrixModal
+          product={matrixProduct}
+          onClose={() => setMatrixProduct(null)}
+          onRefresh={async () => {
+            await fetchStockData();
+            setMatrixProduct(prev => prev ? (products.find(p => p.id === prev.id) || prev) : null);
+          }}
+        />
+      )}
 
       {/* Adjust Stock & Threshold Modal */}
       {isAdjustModalOpen && selectedProduct && (() => {

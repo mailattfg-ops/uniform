@@ -197,6 +197,9 @@ export interface ManualItem {
   // Per-line kind: a quotation can mix readymades, fabrics and accessories.
   // For FABRIC lines, quantity = meters and price = rate per meter.
   item_kind?: ItemKind;
+  hsn_code?: string;
+  tax_percent?: string;
+  tax_amount?: string;
   // True when the user typed the rate by hand (stops auto-recalculation for readymades)
   rate_manual?: boolean;
 }

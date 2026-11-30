@@ -136,11 +136,6 @@ export default function MeasuresArchitectPage() {
       return;
     }
 
-    if (!/^[a-zA-Z0-9\s\-\.\/]+$/.test(trimmedName)) {
-      toast.error('Label Name contains invalid characters');
-      return;
-    }
-
     // Check duplicate within the same product type scope
     const targetTypeId = newFieldProductType ? parseInt(newFieldProductType) : null;
     const isDuplicate = fields.some(f => {
@@ -194,7 +189,7 @@ export default function MeasuresArchitectPage() {
   if (isLoading) {
     return (
       <div className="p-20 flex justify-center">
-        <div className="w-12 h-12 border-4 border-[#2d8d9b]/10 border-t-[#2d8d9b] rounded-full animate-spin" />
+        <div className="w-12 h-12 border-4 border-[#C82A2B]/10 border-t-[#C82A2B] rounded-full animate-spin" />
       </div>
     );
   }
@@ -203,8 +198,8 @@ export default function MeasuresArchitectPage() {
     <div className="p-8 max-w-6xl mx-auto space-y-10 animate-in fade-in duration-700">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-4xl font-black italic tracking-tighter text-[#3a525d]">Measures Architect</h1>
-          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#2d8d9b] mt-1 opacity-70">
+          <h1 className="text-4xl font-black italic tracking-tighter text-zinc-900">Measures Architect</h1>
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#C82A2B] mt-1 opacity-70">
             Master Measurement Registry &bull; Scoped by Garment Product Type
           </p>
         </div>
@@ -217,7 +212,7 @@ export default function MeasuresArchitectPage() {
           onClick={() => setSelectedProductType('all')}
           className={`px-4 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-2 shrink-0 ${
             selectedProductType === 'all'
-              ? 'bg-[#3a525d] text-white shadow-lg shadow-[#3a525d]/20 ring-2 ring-[#3a525d]/30'
+              ? 'bg-[#9E1B1D] text-white shadow-lg shadow-[#9E1B1D]/20 ring-2 ring-[#9E1B1D]/30'
               : 'bg-white text-zinc-500 border border-zinc-200 hover:border-[#C82A2B]/50 hover:bg-zinc-50'
           }`}
         >
@@ -231,7 +226,7 @@ export default function MeasuresArchitectPage() {
           className={`px-4 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-2 shrink-0 ${
             selectedProductType === 'universal'
               ? 'bg-zinc-900 text-white shadow-lg ring-2 ring-zinc-900/30'
-              : 'bg-white text-zinc-500 border border-zinc-200 hover:border-[#2d8d9b]/50 hover:bg-zinc-50'
+              : 'bg-white text-zinc-500 border border-zinc-200 hover:border-[#C82A2B]/50 hover:bg-zinc-50'
           }`}
         >
           <Ruler size={13} />
@@ -249,8 +244,8 @@ export default function MeasuresArchitectPage() {
               onClick={() => setSelectedProductType(String(pt.id))}
               className={`px-4 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-2 shrink-0 ${
                 isActive
-                  ? 'bg-[#2d8d9b] text-white shadow-lg shadow-[#2d8d9b]/20 ring-2 ring-[#2d8d9b]/30'
-                  : 'bg-white text-zinc-500 border border-zinc-200 hover:border-[#2d8d9b]/50 hover:bg-zinc-50'
+                  ? 'bg-[#C82A2B] text-white shadow-lg shadow-[#C82A2B]/20 ring-2 ring-[#C82A2B]/30'
+                  : 'bg-white text-zinc-500 border border-zinc-200 hover:border-[#C82A2B]/50 hover:bg-zinc-50'
               }`}
             >
               <Tag size={12} />
@@ -303,11 +298,11 @@ export default function MeasuresArchitectPage() {
                     value={newFieldName}
                     onChange={(e) => {
                       const val = e.target.value;
-                      if (val.length <= 30 && /^[a-zA-Z0-9\s\-\.\/]*$/.test(val)) {
+                      if (val.length <= 50) {
                         setNewFieldName(val);
                       }
                     }}
-                    maxLength={30}
+                    maxLength={50}
                     className="bg-white/10 border-white/20 text-white placeholder:text-white/30"
                   />
                 </div>
@@ -375,7 +370,7 @@ export default function MeasuresArchitectPage() {
         {/* METRICS LIST FOR SELECTED TAB */}
         <div className="lg:col-span-2 space-y-4">
           <div className="px-6 py-2.5 bg-zinc-50 rounded-2xl inline-flex items-center gap-2 border border-zinc-200/80 mb-2">
-            <Ruler size={13} className="text-[#2d8d9b]" />
+            <Ruler size={13} className="text-[#C82A2B]" />
             <span className="text-[10px] font-black text-zinc-500 uppercase tracking-widest">
               Showing {filteredFields.length} of {fields.length} Configured Metrics
             </span>
@@ -389,12 +384,12 @@ export default function MeasuresArchitectPage() {
                 <Card key={field.id} className="p-6 border border-zinc-100 shadow-lg hover:shadow-xl transition-all group bg-white rounded-3xl">
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex items-start gap-5 min-w-0">
-                      <div className="w-10 h-10 rounded-2xl bg-zinc-50 flex items-center justify-center text-zinc-300 group-hover:text-[#2d8d9b] group-hover:bg-[#2d8d9b]/5 transition-all shrink-0 mt-1">
+                      <div className="w-10 h-10 rounded-2xl bg-zinc-50 flex items-center justify-center text-zinc-300 group-hover:text-[#C82A2B] group-hover:bg-[#C82A2B]/5 transition-all shrink-0 mt-1">
                         <GripVertical size={16} />
                       </div>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2.5">
-                          <h4 className="text-lg font-black italic tracking-tight text-[#3a525d] group-hover:text-[#2d8d9b] transition-colors">
+                          <h4 className="text-lg font-black italic tracking-tight text-zinc-900 group-hover:text-[#C82A2B] transition-colors">
                             {field.label}
                           </h4>
                           {matchedType ? (
@@ -413,7 +408,7 @@ export default function MeasuresArchitectPage() {
 
                         {field.description && (
                           <div className="mt-3 p-3 bg-zinc-50 rounded-2xl border border-zinc-200/70 flex items-start gap-2.5 text-zinc-600 text-xs">
-                            <Info size={14} className="text-[#2d8d9b] shrink-0 mt-0.5" />
+                            <Info size={14} className="text-[#C82A2B] shrink-0 mt-0.5" />
                             <p className="leading-relaxed font-medium">{field.description}</p>
                           </div>
                         )}
@@ -432,7 +427,7 @@ export default function MeasuresArchitectPage() {
                       <button
                         type="button"
                         onClick={() => handleOpenEdit(field)}
-                        className="p-2.5 rounded-xl text-zinc-400 hover:text-[#2d8d9b] hover:bg-[#2d8d9b]/10 transition-colors"
+                        className="p-2.5 rounded-xl text-zinc-400 hover:text-[#C82A2B] hover:bg-[#C82A2B]/10 transition-colors"
                         title="Edit Metric & Description"
                       >
                         <Pencil size={16} />
@@ -484,11 +479,11 @@ export default function MeasuresArchitectPage() {
           <div className="bg-white rounded-3xl p-7 max-w-lg w-full shadow-2xl border border-zinc-100 space-y-6 animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-[#2d8d9b]/10 flex items-center justify-center text-[#2d8d9b]">
+                <div className="w-10 h-10 rounded-2xl bg-[#C82A2B]/10 flex items-center justify-center text-[#C82A2B]">
                   <Pencil size={18} />
                 </div>
                 <div>
-                  <h3 className="font-black text-lg text-[#3a525d]">Edit Metric &amp; Guide</h3>
+                  <h3 className="font-black text-lg text-zinc-900">Edit Metric &amp; Guide</h3>
                   <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">
                     Update metric specifications &amp; instructions
                   </p>
@@ -505,7 +500,7 @@ export default function MeasuresArchitectPage() {
 
             <div className="space-y-4">
               <div>
-                <label className="text-[10px] font-black uppercase tracking-wider text-[#3a525d] mb-1.5 block">
+                <label className="text-[10px] font-black uppercase tracking-wider text-zinc-900 mb-1.5 block">
                   Product Type Scope
                 </label>
                 <Select
@@ -521,7 +516,7 @@ export default function MeasuresArchitectPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="text-[10px] font-black uppercase tracking-wider text-[#3a525d] mb-1.5 block">
+                  <label className="text-[10px] font-black uppercase tracking-wider text-zinc-900 mb-1.5 block">
                     Metric Name
                   </label>
                   <Input
@@ -531,7 +526,7 @@ export default function MeasuresArchitectPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-black uppercase tracking-wider text-[#3a525d] mb-1.5 block">
+                  <label className="text-[10px] font-black uppercase tracking-wider text-zinc-900 mb-1.5 block">
                     Unit of Measure
                   </label>
                   <Input
@@ -543,7 +538,7 @@ export default function MeasuresArchitectPage() {
               </div>
 
               <div>
-                <label className="text-[10px] font-black uppercase tracking-wider text-[#3a525d] mb-1.5 block">
+                <label className="text-[10px] font-black uppercase tracking-wider text-zinc-900 mb-1.5 block">
                   Measuring Guide / Description
                 </label>
                 <textarea
@@ -551,12 +546,12 @@ export default function MeasuresArchitectPage() {
                   value={editDescription}
                   onChange={(e) => setEditDescription(e.target.value)}
                   placeholder="e.g. From top waistband along outer leg seam down to ankle/shoe top..."
-                  className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-zinc-200 text-zinc-800 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#2d8d9b]/20 focus:border-[#2d8d9b] transition-all resize-none"
+                  className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-zinc-200 text-zinc-800 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#C82A2B]/20 focus:border-[#C82A2B] transition-all resize-none"
                 />
               </div>
 
               <div className="flex items-center justify-between p-3 bg-zinc-50 rounded-2xl border border-zinc-100">
-                <span className="text-[10px] font-black uppercase tracking-wider text-[#3a525d]">
+                <span className="text-[10px] font-black uppercase tracking-wider text-zinc-900">
                   Mandatory in Sizing Form
                 </span>
                 <button
@@ -582,7 +577,7 @@ export default function MeasuresArchitectPage() {
               <Button
                 onClick={handleUpdateField}
                 isLoading={isUpdating}
-                className="h-11 px-6 rounded-xl bg-[#2d8d9b] hover:bg-[#236f7a] text-white text-xs font-black uppercase tracking-wider shadow-lg shadow-[#2d8d9b]/20"
+                className="h-11 px-6 rounded-xl bg-[#C82A2B] hover:bg-[#236f7a] text-white text-xs font-black uppercase tracking-wider shadow-lg shadow-[#C82A2B]/20"
               >
                 Save Changes
               </Button>

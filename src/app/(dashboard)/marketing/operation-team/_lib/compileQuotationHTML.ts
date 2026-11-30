@@ -234,11 +234,15 @@ export const compileQuotationHTML = (quote: Quotation, fabricsList: Fabric[], co
           const att2Brand = formatFabricDisplayName(att2Fabric);
           const att2Line = att2Id ? `FAB(A) - ${att2Brand}` : '';
           
+          const selectedSize = item.size_breakdown?.selected_size || item.selected_size;
+          const sizeLine = selectedSize ? `<div class="text-gray-500 text-[10px] font-semibold mt-0.5">Size: <span class="font-bold text-gray-800">${selectedSize}</span></div>` : '';
+
           firstCellHtml = `
             <div class="py-0.5 text-left">
               <div class="font-bold text-gray-500 uppercase text-[9px] tracking-wider">${deptHeader}</div>
               <div class="font-bold text-gray-800 text-xs">${productLine}</div>
               <div class="text-gray-500 text-[10px] font-semibold mt-0.5">Quantity: <span class="font-bold text-gray-800">${qty} pcs</span></div>
+              ${sizeLine}
               ${mainFabricLine ? `<div class="text-gray-400 text-[10px] pl-2 font-medium">${mainFabricLine}</div>` : ''}
               ${att1Line ? `<div class="text-gray-400 text-[10px] pl-2 font-medium">${att1Line}</div>` : ''}
               ${att2Line ? `<div class="text-gray-400 text-[10px] pl-2 font-medium">${att2Line}</div>` : ''}
@@ -269,10 +273,14 @@ export const compileQuotationHTML = (quote: Quotation, fabricsList: Fabric[], co
         const total = Number(item.total_price) || 0;
         const qty = Number(item.quantity) || 0;
 
+        const selectedSize = item.size_breakdown?.selected_size || item.selected_size;
+        const sizeLine = selectedSize ? `<div class="text-gray-500 text-[10px] font-semibold mt-0.5">Size: <span class="font-bold text-gray-800">${selectedSize}</span></div>` : '';
+
         const firstCellHtml = `
           <div class="py-0.5 text-left">
             <span class="font-bold text-gray-800 text-xs">${classPrefix}${pTypeName}</span>
             <div class="text-gray-500 text-[10px] font-semibold mt-0.5">Quantity: <span class="font-bold text-gray-800">${qty} pcs</span></div>
+            ${sizeLine}
           </div>
         `;
 

@@ -31,7 +31,7 @@ export const MeasurementForm: React.FC = () => {
   return (
     <div className="space-y-10">
       {/* Top Banner with Status */}
-      <div className="bg-[#fce4d4]/10 dark:bg-zinc-900/40 p-10 rounded-[3rem] border-2 border-dashed border-[#fce4d4] flex items-center justify-between transition-all">
+      <div className="bg-[#FFF1F1]/10 dark:bg-zinc-900/40 p-10 rounded-[3rem] border-2 border-dashed border-[#C82A2B]/15 flex items-center justify-between transition-all">
         <div className="flex items-center gap-6">
           <div className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-lg transition-colors ${
             status === 'Completed' ? 'bg-success text-white' : 'bg-[#f2994a] text-white'
@@ -39,17 +39,17 @@ export const MeasurementForm: React.FC = () => {
             {status === 'Completed' ? <CheckCircle2 size={28} /> : <Ruler size={28} />}
           </div>
           <div>
-            <h3 className="text-2xl font-black italic tracking-tight text-[#3a525d] dark:text-zinc-100">Take Measurements</h3>
-            <p className="text-[10px] text-[#2d8d9b] font-black uppercase tracking-[0.3em] mt-1">Current Status: {status}</p>
+            <h3 className="text-2xl font-black italic tracking-tight text-zinc-900 dark:text-zinc-100">Take Measurements</h3>
+            <p className="text-[10px] text-[#C82A2B] font-black uppercase tracking-[0.3em] mt-1">Current Status: {status}</p>
           </div>
         </div>
         
         <div className="flex gap-4">
-           <Button variant="secondary" className="flex items-center gap-3 px-6 py-3 bg-white dark:bg-zinc-800 rounded-2xl text-[10px] font-black uppercase tracking-widest text-[#8b6b5a] border border-[#fce4d4] shadow-sm hover:scale-105 transition-all">
-             <Camera size={16} className="text-[#2d8d9b]" />
+           <Button variant="secondary" className="flex items-center gap-3 px-6 py-3 bg-white dark:bg-zinc-800 rounded-2xl text-[10px] font-black uppercase tracking-widest text-zinc-500 border border-[#C82A2B]/15 shadow-sm hover:scale-105 transition-all">
+             <Camera size={16} className="text-[#C82A2B]" />
              Reference Photo
            </Button>
-           <Button variant="secondary" className="flex items-center gap-3 px-6 py-3 bg-white dark:bg-zinc-800 rounded-2xl text-[10px] font-black uppercase tracking-widest text-[#2d8d9b] border border-[#fce4d4] shadow-sm hover:scale-105 transition-all">
+           <Button variant="secondary" className="flex items-center gap-3 px-6 py-3 bg-white dark:bg-zinc-800 rounded-2xl text-[10px] font-black uppercase tracking-widest text-[#C82A2B] border border-[#C82A2B]/15 shadow-sm hover:scale-105 transition-all">
              <Save size={16} />
              Save Draft
            </Button>
@@ -77,7 +77,7 @@ export const MeasurementForm: React.FC = () => {
       </div>
 
       {/* Final Submission Card */}
-      <div className="bg-[#2d8d9b] p-10 rounded-[3rem] shadow-2xl flex flex-col md:flex-row items-center justify-between gap-6 group overflow-hidden relative">
+      <div className="bg-[#C82A2B] p-10 rounded-[3rem] shadow-2xl flex flex-col md:flex-row items-center justify-between gap-6 group overflow-hidden relative">
         <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full -translate-y-1/2 translate-x-1/2" />
         <div className="z-10 flex items-center gap-6">
            <div className="w-16 h-16 bg-white/10 rounded-full flex items-center justify-center">
@@ -93,7 +93,7 @@ export const MeasurementForm: React.FC = () => {
         <Button
           onClick={() => setStatus('Completed')}
           disabled={status === 'Completed'}
-          className="z-10 bg-white text-[#2d8d9b] px-12 py-5 rounded-[2rem] text-sm font-black uppercase tracking-[0.2em] shadow-xl hover:scale-110 active:scale-95 transition-all disabled:opacity-50"
+          className="z-10 bg-white text-[#C82A2B] px-12 py-5 rounded-[2rem] text-sm font-black uppercase tracking-[0.2em] shadow-xl hover:scale-110 active:scale-95 transition-all disabled:opacity-50"
         >
           Finalize Measurement
         </Button>

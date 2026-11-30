@@ -56,13 +56,8 @@ export default function ProductTypeManagementPage() {
       return;
     }
 
-    if (trimmedName.length < 2 || trimmedName.length > 50) {
-      toast.error('Product Type name must be between 2 and 50 characters');
-      return;
-    }
-
-    if (!/^[a-zA-Z0-9\s\-\&]+$/.test(trimmedName)) {
-      toast.error('Product Type name can only contain letters, numbers, spaces, hyphens, and ampersands');
+    if (trimmedName.length < 2 || trimmedName.length > 80) {
+      toast.error('Product Type name must be between 2 and 80 characters');
       return;
     }
 
@@ -106,7 +101,7 @@ export default function ProductTypeManagementPage() {
       header: 'Product Type',
       accessor: (pt) => (
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 bg-[#2d8d9b]/5 rounded-2xl flex items-center justify-center text-[#9E1B1D] border border-[#2d8d9b]/10 shadow-sm">
+          <div className="w-12 h-12 bg-[#C82A2B]/5 rounded-2xl flex items-center justify-center text-[#9E1B1D] border border-[#C82A2B]/10 shadow-sm">
             <Tags size={20} />
           </div>
           <div>
@@ -123,7 +118,7 @@ export default function ProductTypeManagementPage() {
           <Button
             onClick={() => startEdit(pt)}
             variant="none"
-            className="w-10 h-10 rounded-xl bg-[#2d8d9b]/10 text-[#9E1B1D] hover:bg-[#2d8d9b] hover:text-white transition-all flex items-center justify-center border border-[#2d8d9b]/20 p-0"
+            className="w-10 h-10 rounded-xl bg-[#C82A2B]/10 text-[#9E1B1D] hover:bg-[#C82A2B] hover:text-white transition-all flex items-center justify-center border border-[#C82A2B]/20 p-0"
             title="Edit Product Type"
           >
             <Edit2 size={16} className="text-[#9E1B1D] shrink-0" />
@@ -204,7 +199,7 @@ export default function ProductTypeManagementPage() {
                   value={name}
                   onChange={(e) => {
                     const val = e.target.value;
-                    if (val.length <= 50 && /^[a-zA-Z0-9\s\-\&]*$/.test(val)) {
+                    if (val.length <= 80) {
                       setName(val);
                     }
                   }}

@@ -409,7 +409,7 @@ export default function DealsRegistryPage() {
         <td style="font-size: 10px; color: #4a5568;">
           <div style="font-weight: 700; color: #1a202c;">${formatContactPerson(l.contact_person, l.contact_title)}</div>
           ${l.contact_designation ? `<div style="color: #a0aec0; font-size: 8px;">${l.contact_designation}</div>` : ''}
-          ${l.phone ? `<div style="color: #2d8d9b; font-family: monospace; font-size: 9px; font-weight: bold; margin-top: 2px;">${formatPhoneNumber(l.phone, l.country || 'India')}</div>` : ''}
+          ${l.phone ? `<div style="color: #C82A2B; font-family: monospace; font-size: 9px; font-weight: bold; margin-top: 2px;">${formatPhoneNumber(l.phone, l.country || 'India')}</div>` : ''}
         </td>
         <td style="font-size: 10px; color: #4a5568;">${l.employees?.full_name || 'Unassigned'}</td>
         <td style="text-align: center;">
@@ -433,11 +433,11 @@ export default function DealsRegistryPage() {
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #fff; color: #1a202c; padding: 24px; font-size: 11px; }
     @page { size: landscape; margin: 8mm; }
-    .report-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #3a525d; padding-bottom: 14px; margin-bottom: 14px; }
-    .brand-title { font-size: 22px; font-weight: 900; color: #3a525d; }
-    .brand-subtitle { font-size: 9px; text-transform: uppercase; letter-spacing: 2px; color: #2d8d9b; font-weight: 800; }
+    .report-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #9E1B1D; padding-bottom: 14px; margin-bottom: 14px; }
+    .brand-title { font-size: 22px; font-weight: 900; color: #9E1B1D; }
+    .brand-subtitle { font-size: 9px; text-transform: uppercase; letter-spacing: 2px; color: #C82A2B; font-weight: 800; }
     table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-    th { background: #f8fafc; border: 1px solid #cbd5e1; padding: 8px 10px; font-size: 9px; text-transform: uppercase; font-weight: 800; color: #3a525d; }
+    th { background: #f8fafc; border: 1px solid #cbd5e1; padding: 8px 10px; font-size: 9px; text-transform: uppercase; font-weight: 800; color: #9E1B1D; }
     td { border: 1px solid #e2e8f0; padding: 6px 10px; }
     tr:nth-child(even) { background: #f8fafc; }
   </style>
@@ -449,10 +449,10 @@ export default function DealsRegistryPage() {
       <div class="brand-subtitle">Commercial Operations &amp; Deals Registry</div>
     </div>
     <div style="text-align: right;">
-      <div style="font-size: 12px; font-weight: bold; color: #3a525d;">Branch: ${activeBranchName}</div>
+      <div style="font-size: 12px; font-weight: bold; color: #9E1B1D;">Branch: ${activeBranchName}</div>
       <div style="font-size: 9px; color: #718096; margin-top: 2px;">Printed: ${printedAt}</div>
       <div style="font-size: 9px; font-weight: bold; color: #047857;">Total Deals: ${dataToPrint.length}</div>
-      ${currentSort?.headerLabel && currentSort.headerLabel !== 'Default' ? `<div style="font-size: 9px; color: #2d8d9b; font-weight: bold; margin-top: 2px;">Sorted by: ${currentSort.headerLabel} (${currentSort.direction === 'asc' ? 'Ascending' : 'Descending'})</div>` : ''}
+      ${currentSort?.headerLabel && currentSort.headerLabel !== 'Default' ? `<div style="font-size: 9px; color: #C82A2B; font-weight: bold; margin-top: 2px;">Sorted by: ${currentSort.headerLabel} (${currentSort.direction === 'asc' ? 'Ascending' : 'Descending'})</div>` : ''}
     </div>
   </div>
   <table>
@@ -669,8 +669,8 @@ export default function DealsRegistryPage() {
             title="Click to view deal stage pipeline log"
           >
             {dealStage === 'NEW_DEALS' && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border bg-teal-50 text-teal-800 border-teal-200 shadow-2xs transition-transform group-hover:scale-105">
-                <Sparkles size={12} className="text-teal-600 shrink-0" />
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border bg-[#FFF1F1] text-[#801416] border-[#C82A2B]/25 shadow-2xs transition-transform group-hover:scale-105">
+                <Sparkles size={12} className="text-[#C82A2B] shrink-0" />
                 <span>New Deals</span>
               </span>
             )}
@@ -763,7 +763,7 @@ export default function DealsRegistryPage() {
                   setRemarksModalQuotation(quote);
                   setIsRemarksReadOnly(false);
                 }}
-                className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center gap-1 transition-all shadow-2xs active:scale-95 cursor-pointer"
+                className="px-3 py-1.5 bg-[#C82A2B] hover:bg-[#A81D1E] text-white rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center gap-1 transition-all shadow-2xs active:scale-95 cursor-pointer"
                 title="Add remarks against each quotation item"
               >
                 <Edit3 size={11} />

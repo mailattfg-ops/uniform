@@ -210,7 +210,7 @@ export default function SAMConfigurations() {
       header: 'Timestamp',
       accessor: (l) => (
         <div className="flex items-center gap-1.5 text-zinc-400 whitespace-nowrap">
-          <Clock size={12} className="text-[#2d8d9b]" />
+          <Clock size={12} className="text-[#C82A2B]" />
           <span className="text-[10px] font-bold tracking-wider">
             {formatDate(l.created_at || l.time, true, true)}
           </span>
@@ -221,11 +221,11 @@ export default function SAMConfigurations() {
       header: 'Audit Activity',
       accessor: (l) => (
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-zinc-50 flex items-center justify-center border border-zinc-100 text-[#2d8d9b] font-black">
+          <div className="w-8 h-8 rounded-lg bg-zinc-50 flex items-center justify-center border border-zinc-100 text-[#C82A2B] font-black">
             {l.action === 'CREATE' ? 'C' : l.action === 'UPDATE' ? 'U' : 'D'}
           </div>
           <div>
-            <p className="font-bold text-xs text-[#3a525d]">
+            <p className="font-bold text-xs text-zinc-900">
               {l.action === 'CREATE' ? 'Settings Initialized' : l.action === 'UPDATE' ? 'Settings Modified' : 'Settings Reset'}
             </p>
             <p className="text-[9px] font-black text-muted-foreground uppercase mt-0.5 tracking-widest leading-none">REF-{l.id}</p>
@@ -236,7 +236,7 @@ export default function SAMConfigurations() {
     {
       header: 'Performed By',
       accessor: (l) => (
-        <span className="text-[10px] font-black uppercase tracking-widest text-[#8b6b5a]">{l.user}</span>
+        <span className="text-[10px] font-black uppercase tracking-widest text-zinc-500">{l.user}</span>
       )
     },
     {
@@ -265,7 +265,7 @@ export default function SAMConfigurations() {
                   <p className="text-rose-500 font-semibold">Removed: {deleted.join(', ')}</p>
                 )}
                 {modified.length > 0 && (
-                  <p className="text-[#2d8d9b] font-semibold">Modified: {modified.join(', ')}</p>
+                  <p className="text-[#C82A2B] font-semibold">Modified: {modified.join(', ')}</p>
                 )}
                 {added.length === 0 && deleted.length === 0 && modified.length === 0 && (
                   <p className="text-zinc-400 italic">Slab tier values / Status adjusted</p>
@@ -284,19 +284,19 @@ export default function SAMConfigurations() {
   if (isLoading) {
     return (
       <div className="h-[400px] flex items-center justify-center">
-        <div className="animate-spin text-[#2d8d9b] border-4 border-t-transparent rounded-full w-12 h-12" />
+        <div className="animate-spin text-[#C82A2B] border-4 border-t-transparent rounded-full w-12 h-12" />
       </div>
     );
   }
 
   if (!config) {
     return (
-      <div className="max-w-2xl mx-auto my-12 p-8 md:p-12 bg-white rounded-[2.5rem] border border-[#fce4d4] shadow-xl flex flex-col items-center text-center space-y-6">
+      <div className="max-w-2xl mx-auto my-12 p-8 md:p-12 bg-white rounded-[2.5rem] border border-[#C82A2B]/15 shadow-xl flex flex-col items-center text-center space-y-6">
         <div className="w-20 h-20 bg-rose-50 rounded-3xl flex items-center justify-center text-rose-500 shadow-inner">
           <Database size={38} />
         </div>
         <div className="space-y-2 max-w-md">
-          <h3 className="text-2xl font-black text-[#3a525d]">SAM Database Tables Not Found</h3>
+          <h3 className="text-2xl font-black text-zinc-900">SAM Database Tables Not Found</h3>
           <p className="text-sm text-zinc-500 font-medium leading-relaxed">
             The SAM configuration tables are not found in the database. Please ensure your database migrations have been executed.
           </p>
@@ -305,7 +305,7 @@ export default function SAMConfigurations() {
         <Button
           onClick={fetchGlobalConfig}
           variant="outline"
-          className="border-zinc-200 text-[#3a525d] hover:bg-zinc-50 px-5 py-3 rounded-2xl font-bold flex items-center gap-2"
+          className="border-zinc-200 text-zinc-900 hover:bg-zinc-50 px-5 py-3 rounded-2xl font-bold flex items-center gap-2"
         >
           <RefreshCw size={16} />
           Check Connection Again
@@ -319,8 +319,8 @@ export default function SAMConfigurations() {
       {/* Top Page Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 overflow-hidden">
         <div className="relative">
-          <h1 className="text-4xl font-black italic tracking-tighter text-[#3a525d]">SAM Configurations</h1>
-          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#2d8d9b] mt-1 opacity-70">
+          <h1 className="text-4xl font-black italic tracking-tighter text-zinc-900">SAM Configurations</h1>
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#C82A2B] mt-1 opacity-70">
             Standard Allowed Minutes (SAM) Cost Heads, Slabs &amp; Audit Trail
           </p>
         </div>
@@ -332,7 +332,7 @@ export default function SAMConfigurations() {
           onClick={() => setActiveTab('configure')}
           className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
             activeTab === 'configure'
-              ? 'bg-[#3a525d] text-white shadow-md'
+              ? 'bg-[#9E1B1D] text-white shadow-md'
               : 'text-zinc-500 hover:text-zinc-800'
           }`}
         >
@@ -342,7 +342,7 @@ export default function SAMConfigurations() {
           onClick={() => setActiveTab('audit')}
           className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
             activeTab === 'audit'
-              ? 'bg-[#3a525d] text-white shadow-md'
+              ? 'bg-[#9E1B1D] text-white shadow-md'
               : 'text-zinc-500 hover:text-zinc-800'
           }`}
         >
@@ -355,7 +355,7 @@ export default function SAMConfigurations() {
           {/* Header Row */}
           <div className="flex items-center justify-between border-b border-zinc-100 pb-4">
             <div>
-              <h3 className="text-lg font-black text-[#3a525d]">Readymade SAM Costing Matrix</h3>
+              <h3 className="text-lg font-black text-zinc-900">Readymade SAM Costing Matrix</h3>
               <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">
                 Define cost heads as percentages of the calculator base stitching value
               </p>
@@ -373,13 +373,13 @@ export default function SAMConfigurations() {
           {/* Configurable Cost Heads list */}
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-zinc-100 pb-2">
-              <h4 className="text-xs font-black text-[#3a525d] uppercase tracking-widest">
+              <h4 className="text-xs font-black text-zinc-900 uppercase tracking-widest">
                 1. Cost Head Components
               </h4>
               <button
                 type="button"
                 onClick={handleAddCostHead}
-                className="text-xs font-black uppercase tracking-wider text-[#2d8d9b] hover:text-[#2d8d9b]/80 flex items-center gap-1"
+                className="text-xs font-black uppercase tracking-wider text-[#C82A2B] hover:text-[#C82A2B]/80 flex items-center gap-1"
               >
                 <PlusCircle size={14} />
                 Add Cost Head
@@ -401,7 +401,7 @@ export default function SAMConfigurations() {
                         value={comp.name}
                         onChange={(e) => handleCostHeadChange(idx, 'name', e.target.value)}
                         placeholder="Cost Head Name (e.g. Profit)"
-                        className="w-full h-9 px-3 rounded-lg border border-zinc-200 bg-white text-xs font-bold text-[#3a525d] focus:border-[#2d8d9b] outline-none"
+                        className="w-full h-9 px-3 rounded-lg border border-zinc-200 bg-white text-xs font-bold text-zinc-900 focus:border-[#C82A2B] outline-none"
                       />
                     </div>
                     <div className="flex items-center gap-3">
@@ -412,9 +412,9 @@ export default function SAMConfigurations() {
                           min="0"
                           value={comp.value}
                           onChange={(e) => handleCostHeadChange(idx, 'value', e.target.value)}
-                          className="w-18 h-9 px-2 rounded-lg border border-zinc-200 bg-white text-xs font-bold text-right text-[#3a525d] focus:border-[#2d8d9b] outline-none"
+                          className="w-18 h-9 px-2 rounded-lg border border-zinc-200 bg-white text-xs font-bold text-right text-zinc-900 focus:border-[#C82A2B] outline-none"
                         />
-                        <span className="text-xs font-black text-[#3a525d]">%</span>
+                        <span className="text-xs font-black text-zinc-900">%</span>
                       </div>
                       <button
                         type="button"
@@ -443,7 +443,7 @@ export default function SAMConfigurations() {
                   <span className="text-center">Status</span>
                 </div>
                 {wholesaleSlabs.map((s, idx) => (
-                  <div key={idx} className="grid grid-cols-4 items-center text-xs font-semibold text-[#3a525d] py-2 border-b border-zinc-100/50">
+                  <div key={idx} className="grid grid-cols-4 items-center text-xs font-semibold text-zinc-900 py-2 border-b border-zinc-100/50">
                     <span className="col-span-2 font-mono">
                       {s.max_qty === null ? `${s.min_qty}+` : `${s.min_qty} - ${s.max_qty}`}
                     </span>
@@ -452,14 +452,14 @@ export default function SAMConfigurations() {
                       step="any"
                       value={s.adjustment_percent}
                       onChange={(e) => handleSlabChange('wholesale', idx, 'adjustment_percent', e.target.value)}
-                      className="w-16 h-8 px-2 rounded border border-zinc-200 text-xs font-semibold text-right justify-self-end focus:border-[#2d8d9b] outline-none"
+                      className="w-16 h-8 px-2 rounded border border-zinc-200 text-xs font-semibold text-right justify-self-end focus:border-[#C82A2B] outline-none"
                     />
                     <div className="text-center flex justify-center">
                       <input
                         type="checkbox"
                         checked={s.enabled}
                         onChange={(e) => handleSlabChange('wholesale', idx, 'enabled', e.target.checked)}
-                        className="w-4 h-4 rounded border-zinc-300 text-[#2d8d9b] focus:ring-[#2d8d9b]"
+                        className="w-4 h-4 rounded border-zinc-300 text-[#C82A2B] focus:ring-[#C82A2B]"
                       />
                     </div>
                   </div>
@@ -477,7 +477,7 @@ export default function SAMConfigurations() {
                   <span className="text-center">Status</span>
                 </div>
                 {retailSlabs.map((s, idx) => (
-                  <div key={idx} className="grid grid-cols-4 items-center text-xs font-semibold text-[#3a525d] py-2 border-b border-zinc-100/50">
+                  <div key={idx} className="grid grid-cols-4 items-center text-xs font-semibold text-zinc-900 py-2 border-b border-zinc-100/50">
                     <span className="col-span-2 font-mono">
                       {s.max_qty === null ? `${s.min_qty}+` : `${s.min_qty} - ${s.max_qty}`}
                     </span>
@@ -486,14 +486,14 @@ export default function SAMConfigurations() {
                       step="any"
                       value={s.adjustment_percent}
                       onChange={(e) => handleSlabChange('retail', idx, 'adjustment_percent', e.target.value)}
-                      className="w-16 h-8 px-2 rounded border border-zinc-200 text-xs font-semibold text-right justify-self-end focus:border-[#2d8d9b] outline-none"
+                      className="w-16 h-8 px-2 rounded border border-zinc-200 text-xs font-semibold text-right justify-self-end focus:border-[#C82A2B] outline-none"
                     />
                     <div className="text-center flex justify-center">
                       <input
                         type="checkbox"
                         checked={s.enabled}
                         onChange={(e) => handleSlabChange('retail', idx, 'enabled', e.target.checked)}
-                        className="w-4 h-4 rounded border-zinc-300 text-[#2d8d9b] focus:ring-[#2d8d9b]"
+                        className="w-4 h-4 rounded border-zinc-300 text-[#C82A2B] focus:ring-[#C82A2B]"
                       />
                     </div>
                   </div>
