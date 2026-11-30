@@ -123,6 +123,7 @@ const modules: ModuleItem[] = [
     subsections: [
       { label: 'Customer Invoices', href: '/billing/invoices' },
       { label: 'Customer Payments', href: '/marketing/initial-payment' },
+      { label: 'HSN Management', href: '/accounts/hsn' },
       { label: 'Vendor Payments & Expenses', href: '/coming-soon?feature=Vendor%20Payments%20%26%20Expenses&module=Accounts' },
       { label: 'Company Bank & Profile', href: '/admin/company' },
     ]

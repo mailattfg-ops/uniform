@@ -21,8 +21,8 @@ interface WizardStep1Props {
   setSalesType: (type: string) => void;
   customerType: string;
   setCustomerType: (type: string) => void;
-  brandTier: string;
-  setBrandTier: (tier: string) => void;
+  brandTier?: string;
+  setBrandTier?: (tier: string) => void;
   isAnalyzing: boolean;
   generateAutoCoverLetter: () => void;
   previousOrders: any[];
@@ -122,7 +122,7 @@ export default function WizardStep1({
           </div>
         )}
 
-        <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-5 pt-1">
+        <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-5 pt-1">
           <div className="space-y-2">
             <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Sales Channel Type</label>
             <Select
@@ -147,23 +147,6 @@ export default function WizardStep1({
               value={customerType}
               onChange={setCustomerType}
               placeholder="Select Customer Category..."
-            />
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Brand Category / Tier</label>
-              <span className="text-[9px] font-bold text-[#C82A2B]">SAM Margin</span>
-            </div>
-            <Select
-              options={[
-                { label: 'Branded', value: 'BRANDED' },
-                { label: 'Semi-Brand', value: 'SEMI_BRANDED' },
-                { label: 'Non-Brand', value: 'NON_BRANDED' }
-              ]}
-              value={brandTier}
-              onChange={setBrandTier}
-              placeholder="Select Brand Tier..."
             />
           </div>
         </div>

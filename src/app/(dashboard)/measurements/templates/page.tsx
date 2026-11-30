@@ -422,12 +422,12 @@ export default function IndustryTemplatesPage() {
       header: 'Template Name',
       accessor: (t) => (
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 bg-zinc-50 rounded-2xl flex items-center justify-center text-[#3a525d] border border-zinc-100 italic font-black shadow-inner">
+          <div className="w-12 h-12 bg-zinc-50 rounded-2xl flex items-center justify-center text-zinc-900 border border-zinc-100 italic font-black shadow-inner">
             {t.name.substring(0, 2).toUpperCase()}
           </div>
           <div>
-            <p className="font-black text-sm tracking-tight text-[#3a525d]">{t.name}</p>
-            <p className="text-[10px] font-black text-[#2d8d9b] uppercase tracking-widest mt-1">ID: #{t.id}</p>
+            <p className="font-black text-sm tracking-tight text-zinc-900">{t.name}</p>
+            <p className="text-[10px] font-black text-[#C82A2B] uppercase tracking-widest mt-1">ID: #{t.id}</p>
           </div>
         </div>
       )
@@ -439,7 +439,7 @@ export default function IndustryTemplatesPage() {
         return (
           <div className="flex flex-col items-start min-w-0">
             <div className="flex items-center gap-2 text-zinc-500">
-              <Building2 size={14} className="text-[#2d8d9b] shrink-0" />
+              <Building2 size={14} className="text-[#C82A2B] shrink-0" />
               <span className="text-xs font-bold text-zinc-800">{t.organizations?.name}</span>
             </div>
             {sector && (
@@ -454,7 +454,7 @@ export default function IndustryTemplatesPage() {
     {
       header: 'Male Config',
       accessor: (t) => (
-        <p className="text-[10px] font-black uppercase text-[#3a525d] bg-zinc-50 px-3 py-1 rounded-full border border-zinc-100 inline-block">
+        <p className="text-[10px] font-black uppercase text-zinc-900 bg-zinc-50 px-3 py-1 rounded-full border border-zinc-100 inline-block">
           {t.boys_config?.length || 0} Products
         </p>
       )
@@ -462,7 +462,7 @@ export default function IndustryTemplatesPage() {
     {
       header: 'Female Config',
       accessor: (t) => (
-        <p className="text-[10px] font-black uppercase text-[#2d8d9b] bg-zinc-50 px-3 py-1 rounded-full border border-zinc-100 inline-block">
+        <p className="text-[10px] font-black uppercase text-[#C82A2B] bg-zinc-50 px-3 py-1 rounded-full border border-zinc-100 inline-block">
           {t.girls_config?.length || 0} Products
         </p>
       )
@@ -474,7 +474,7 @@ export default function IndustryTemplatesPage() {
           <Button
             onClick={() => startEdit(t)}
             variant="secondary"
-            className="w-10 h-10 rounded-xl bg-[#2d8d9b]/5 text-[#2d8d9b] hover:bg-[#2d8d9b] hover:text-white transition-all flex items-center justify-center border border-[#2d8d9b]/10 shadow-none p-0"
+            className="w-10 h-10 rounded-xl bg-[#C82A2B]/5 text-[#C82A2B] hover:bg-[#C82A2B] hover:text-white transition-all flex items-center justify-center border border-[#C82A2B]/10 shadow-none p-0"
           >
             <Edit2 size={16} />
           </Button>
@@ -505,10 +505,10 @@ export default function IndustryTemplatesPage() {
       <div className="space-y-10 py-10 animate-in fade-in duration-700">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-4xl font-black italic tracking-tighter text-[#3a525d]">
+            <h2 className="text-4xl font-black italic tracking-tighter text-zinc-900">
               {editingTemplate ? 'Refine Logic' : 'Architect Template'}
             </h2>
-            <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#2d8d9b] mt-1 opacity-70">
+            <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#C82A2B] mt-1 opacity-70">
               Defining specialized bundles for industry sectors
             </p>
           </div>
@@ -520,8 +520,8 @@ export default function IndustryTemplatesPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
           {/* Left Column: Foundation Details & Applicable Departments */}
           <Card className="lg:col-span-1 p-8 space-y-6 h-fit">
-            <h3 className="font-black italic text-lg text-[#3a525d] flex items-center gap-3">
-              <Settings2 className="text-[#2d8d9b]" size={20} />
+            <h3 className="font-black italic text-lg text-zinc-900 flex items-center gap-3">
+              <Settings2 className="text-[#C82A2B]" size={20} />
               Foundation Details
             </h3>
             
@@ -540,12 +540,12 @@ export default function IndustryTemplatesPage() {
               {selectedOrgId && (
                 <div className="bg-zinc-50 border border-zinc-200/70 rounded-2xl p-4 space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-[#3a525d] flex items-center gap-1.5">
-                      <UserCheck size={14} className="text-[#2d8d9b]" />
+                    <span className="text-[10px] font-black uppercase tracking-wider text-zinc-900 flex items-center gap-1.5">
+                      <UserCheck size={14} className="text-[#C82A2B]" />
                       Customer Member Demographics
                     </span>
                     {entityDemographics?.isLoading && (
-                      <span className="text-[9px] text-[#2d8d9b] font-bold animate-pulse">Scanning...</span>
+                      <span className="text-[9px] text-[#C82A2B] font-bold animate-pulse">Scanning...</span>
                     )}
                   </div>
 
@@ -566,7 +566,7 @@ export default function IndustryTemplatesPage() {
                         </div>
                       </div>
                       <p className="text-[10px] text-zinc-500 font-bold text-center">
-                        Total Enrolled: <strong className="text-[#3a525d]">{entityDemographics.total} Members</strong>
+                        Total Enrolled: <strong className="text-zinc-900">{entityDemographics.total} Members</strong>
                       </p>
                     </div>
                   )}
@@ -591,7 +591,7 @@ export default function IndustryTemplatesPage() {
                   Applicable Departments
                 </label>
                 {selectedDepts.length > 0 && (
-                  <span className="text-[9px] font-extrabold text-[#2d8d9b] uppercase">
+                  <span className="text-[9px] font-extrabold text-[#C82A2B] uppercase">
                     {selectedDepts.length} Selected
                   </span>
                 )}
@@ -608,7 +608,7 @@ export default function IndustryTemplatesPage() {
                       variant="secondary"
                       className={`p-3 rounded-xl border text-[10px] font-black uppercase transition-all flex items-center justify-between shadow-none ${
                         selectedDepts.includes(dept.id) 
-                        ? 'bg-[#3a525d] text-white border-[#3a525d] shadow-lg shadow-[#3a525d]/20' 
+                        ? 'bg-[#9E1B1D] text-white border-[#9E1B1D] shadow-lg shadow-[#9E1B1D]/20' 
                         : 'bg-zinc-50 text-zinc-400 border-zinc-100 hover:bg-zinc-100'
                       }`}
                     >
@@ -666,7 +666,7 @@ export default function IndustryTemplatesPage() {
                   <Users size={32} />
                 </div>
                 <div className="space-y-1">
-                  <h4 className="text-base font-black uppercase tracking-wider text-[#3a525d]">
+                  <h4 className="text-base font-black uppercase tracking-wider text-zinc-900">
                     Select Department(s) To Configure Uniform Bundles
                   </h4>
                   <p className="text-xs text-zinc-400 font-bold max-w-md mx-auto">
@@ -714,7 +714,7 @@ export default function IndustryTemplatesPage() {
                           <UserCircle size={28} />
                         </div>
                         <div>
-                          <h3 className="font-black italic text-xl text-[#3a525d]">Male Member Set</h3>
+                          <h3 className="font-black italic text-xl text-zinc-900">Male Member Set</h3>
                           <div className="flex items-center gap-2 mt-0.5">
                             <p className="text-[9px] font-extrabold uppercase tracking-widest text-blue-600">
                               Primary Industry Config
@@ -793,8 +793,8 @@ export default function IndustryTemplatesPage() {
                                         }}
                                         className={`px-3 py-1.5 rounded-lg border text-[9px] font-black uppercase transition-all ${
                                           isActive 
-                                          ? 'bg-[#3a525d] text-white border-[#3a525d] shadow-md shadow-[#3a525d]/20' 
-                                          : 'bg-white text-zinc-400 border-zinc-200 hover:border-[#3a525d]/30 font-extrabold shadow-none'
+                                          ? 'bg-[#9E1B1D] text-white border-[#9E1B1D] shadow-md shadow-[#9E1B1D]/20' 
+                                          : 'bg-white text-zinc-400 border-zinc-200 hover:border-[#9E1B1D]/30 font-extrabold shadow-none'
                                         }`}
                                       >
                                         {method.replace(/_/g, ' ')}
@@ -820,7 +820,7 @@ export default function IndustryTemplatesPage() {
                           <UserCircle2 size={28} />
                         </div>
                         <div>
-                          <h3 className="font-black italic text-xl text-[#3a525d]">Female Member Set</h3>
+                          <h3 className="font-black italic text-xl text-zinc-900">Female Member Set</h3>
                           <div className="flex items-center gap-2 mt-0.5">
                             <p className="text-[9px] font-extrabold uppercase tracking-widest text-pink-600">
                               Primary Industry Config
@@ -937,8 +937,8 @@ export default function IndustryTemplatesPage() {
     <div className="space-y-6 animate-in fade-in duration-500">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-4xl font-black italic tracking-tighter text-[#3a525d]">Industry Templates</h1>
-          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#2d8d9b] mt-1 opacity-70">
+          <h1 className="text-4xl font-black italic tracking-tighter text-zinc-900">Industry Templates</h1>
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#C82A2B] mt-1 opacity-70">
             Design &amp; Manage industry-specific bundle templates
           </p>
         </div>

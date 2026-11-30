@@ -348,7 +348,7 @@ export default function InitialPaymentPage() {
                   variant="primary"
                   size="sm"
                   onClick={() => handleOpenPaymentModal(item)}
-                  className="rounded-lg flex items-center gap-1 text-[10px] font-black tracking-wider bg-[#2d8d9b] h-7 px-2"
+                  className="rounded-lg flex items-center gap-1 text-[10px] font-black tracking-wider bg-[#C82A2B] h-7 px-2"
                 >
                   <Plus size={11} strokeWidth={3} />
                   Record
@@ -396,7 +396,7 @@ export default function InitialPaymentPage() {
       {/* Stats Cards Section */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <Card variant="solid" className="p-6 rounded-3xl border border-zinc-100 flex items-center gap-4 bg-white shadow-sm">
-          <div className="w-12 h-12 rounded-2xl bg-[#2d8d9b]/10 flex items-center justify-center text-[#9E1B1D]">
+          <div className="w-12 h-12 rounded-2xl bg-[#C82A2B]/10 flex items-center justify-center text-[#9E1B1D]">
             <IndianRupee size={24} />
           </div>
           <div>
@@ -432,7 +432,7 @@ export default function InitialPaymentPage() {
         </Card>
 
         <Card variant="solid" className="p-6 rounded-3xl border border-zinc-100 flex items-center gap-4 bg-white shadow-sm">
-          <div className="w-12 h-12 rounded-2xl bg-[#2d8d9b]/10 flex items-center justify-center text-[#9E1B1D] shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-[#C82A2B]/10 flex items-center justify-center text-[#9E1B1D] shrink-0">
             <TrendingUp size={24} />
           </div>
           <div>
@@ -475,7 +475,7 @@ export default function InitialPaymentPage() {
           onClick={() => setActiveSubTab('awaiting')}
           className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 ${
             activeSubTab === 'awaiting'
-              ? 'bg-[#3a525d] text-white shadow-md'
+              ? 'bg-[#9E1B1D] text-white shadow-md'
               : 'text-zinc-500 hover:text-zinc-800'
           }`}
         >
@@ -501,7 +501,7 @@ export default function InitialPaymentPage() {
           onClick={() => setActiveSubTab('completed')}
           className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 ${
             activeSubTab === 'completed'
-              ? 'bg-[#3a525d] text-white shadow-md'
+              ? 'bg-[#9E1B1D] text-white shadow-md'
               : 'text-zinc-500 hover:text-zinc-800'
           }`}
         >
@@ -517,7 +517,7 @@ export default function InitialPaymentPage() {
           onClick={() => setActiveSubTab('cancelled')}
           className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 ${
             activeSubTab === 'cancelled'
-              ? 'bg-[#3a525d] text-white shadow-md'
+              ? 'bg-[#9E1B1D] text-white shadow-md'
               : 'text-zinc-500 hover:text-zinc-800'
           }`}
         >
@@ -565,7 +565,7 @@ export default function InitialPaymentPage() {
                 onClick={() => setPaymentStatusFilter('all')}
                 className={`px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 ${
                   paymentStatusFilter === 'all'
-                    ? 'bg-[#2d8d9b] text-white shadow-sm'
+                    ? 'bg-[#C82A2B] text-white shadow-sm'
                     : 'text-zinc-500 hover:text-zinc-800 hover:bg-zinc-50'
                 }`}
               >
@@ -741,7 +741,7 @@ export default function InitialPaymentPage() {
                   type="submit"
                   variant="primary"
                   isLoading={isSubmittingPayment}
-                  className="flex-1 rounded-2xl h-12 bg-[#2d8d9b]"
+                  className="flex-1 rounded-2xl h-12 bg-[#C82A2B]"
                 >
                   Record Payment
                 </Button>
@@ -799,7 +799,7 @@ export default function InitialPaymentPage() {
                   {paymentHistory.map((p) => (
                     <div
                       key={p.id}
-                      className="p-4 border border-zinc-100 rounded-2xl hover:bg-[#fce4d4]/5 transition-colors flex items-center justify-between gap-4"
+                      className="p-4 border border-zinc-100 rounded-2xl hover:bg-[#FFF1F1]/5 transition-colors flex items-center justify-between gap-4"
                     >
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">

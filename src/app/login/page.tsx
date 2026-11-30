@@ -161,7 +161,7 @@ export default function LoginPage() {
               </div>
 
               <div className="text-center pt-1">
-                <span className="text-[11px] font-bold text-[#3a525d] underline cursor-pointer hover:text-black">
+                <span className="text-[11px] font-bold text-zinc-900 underline cursor-pointer hover:text-black">
                   Forgot password?
                 </span>
               </div>

@@ -359,6 +359,7 @@ export default function FabricStockPage() {
               onChange={setGarmentCategoryFilter}
               options={uniqueGarmentCategories}
               maxWidth="max-w-[210px]"
+              searchable={true}
             />
             <FilterDropdown
               label="Brand Type"
@@ -375,6 +376,7 @@ export default function FabricStockPage() {
               onChange={setBrandFilter}
               options={uniqueBrands}
               maxWidth="max-w-[190px]"
+              searchable={true}
             />
             <FilterDropdown
               label="Quality Name"
@@ -383,6 +385,7 @@ export default function FabricStockPage() {
               onChange={setQualityFilter}
               options={uniqueQualities}
               maxWidth="max-w-[190px]"
+              searchable={true}
             />
             <FilterDropdown
               label="Shade"
@@ -391,6 +394,7 @@ export default function FabricStockPage() {
               onChange={setShadeFilter}
               options={uniqueShades}
               maxWidth="max-w-[180px]"
+              searchable={true}
             />
             <FilterDropdown
               label="Width"

@@ -116,6 +116,7 @@ export default function TrimsStockPage() {
   const [filterBrand, setFilterBrand] = useState<string>('ALL');
   const [filterSize, setFilterSize] = useState<string>('ALL');
   const [filterColour, setFilterColour] = useState<string>('ALL');
+  const [filterShade, setFilterShade] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'LOW_STOCK' | 'OUT_OF_STOCK' | 'IN_STOCK'>('ALL');
 
   // Adjustment Modal
@@ -295,6 +296,16 @@ export default function TrimsStockPage() {
     return Array.from(set).sort();
   }, [trims]);
 
+  const uniqueShades = useMemo(() => {
+    const set = new Set<string>();
+    trims.forEach(t => {
+      if (t.shade_no && t.shade_no.trim()) {
+        set.add(t.shade_no.trim());
+      }
+    });
+    return Array.from(set).sort();
+  }, [trims]);
+
   // Filtered Rows (category / brand / size / colour matching copied from the Trims Items page)
   const filteredRows = useMemo<TrimRow[]>(() => {
     return trims
@@ -314,6 +325,10 @@ export default function TrimsStockPage() {
           const text = `${t.name} ${t.description || ''} ${t.type || ''}`.toLowerCase();
           if (!text.includes(filterColour.toLowerCase()) && !itemColor.includes(filterColour.toLowerCase())) return false;
         }
+        if (filterShade !== 'ALL') {
+          const itemShade = (t.shade_no || '').toLowerCase();
+          if (itemShade !== filterShade.toLowerCase()) return false;
+        }
 
         // Status filter
         if (statusFilter !== 'ALL' && getStatus(t) !== statusFilter) return false;
@@ -321,10 +336,10 @@ export default function TrimsStockPage() {
         return true;
       })
       .map(item => ({ ...item, id: `${item.origin}-${item.id}`, item }));
-  }, [trims, categoryFilter, filterBrand, filterSize, filterColour, statusFilter]);
+  }, [trims, categoryFilter, filterBrand, filterSize, filterColour, filterShade, statusFilter]);
 
   const hasActiveFilters =
-    categoryFilter !== 'ALL' || filterBrand !== 'ALL' || filterColour !== 'ALL' || filterSize !== 'ALL' || statusFilter !== 'ALL';
+    categoryFilter !== 'ALL' || filterBrand !== 'ALL' || filterColour !== 'ALL' || filterShade !== 'ALL' || filterSize !== 'ALL' || statusFilter !== 'ALL';
 
   // Open Adjust Modal
   const handleOpenAdjust = (item: TrimStockItem) => {
@@ -476,6 +491,7 @@ export default function TrimsStockPage() {
                 value: c.id,
                 badge: trims.filter(t => t.category_id === c.id).length
               }))}
+              searchable={true}
             />
 
             {/* Brand Filter */}
@@ -485,6 +501,7 @@ export default function TrimsStockPage() {
               value={filterBrand}
               onChange={setFilterBrand}
               options={uniqueBrands}
+              searchable={true}
             />
 
             {/* Colour Filter */}
@@ -494,7 +511,20 @@ export default function TrimsStockPage() {
               value={filterColour}
               onChange={setFilterColour}
               options={uniqueColours}
+              searchable={true}
             />
+
+            {/* Shade Filter */}
+            {uniqueShades.length > 0 && (
+              <FilterDropdown
+                label="Shade"
+                allLabel="All Shades"
+                value={filterShade}
+                onChange={setFilterShade}
+                options={uniqueShades}
+                searchable={true}
+              />
+            )}
 
             {/* Size Filter */}
             <FilterDropdown
@@ -503,6 +533,7 @@ export default function TrimsStockPage() {
               value={filterSize}
               onChange={setFilterSize}
               options={uniqueSizes}
+              searchable={true}
             />
 
             {/* Stock Status Filter */}
@@ -526,6 +557,7 @@ export default function TrimsStockPage() {
                   setCategoryFilter('ALL');
                   setFilterBrand('ALL');
                   setFilterColour('ALL');
+                  setFilterShade('ALL');
                   setFilterSize('ALL');
                   setStatusFilter('ALL');
                 }}

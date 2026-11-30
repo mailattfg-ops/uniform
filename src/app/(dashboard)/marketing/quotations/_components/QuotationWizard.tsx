@@ -8,7 +8,7 @@ import { AlertTriangle, Check } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Organization, ProductType, SeparateFabricItem, ManualItem, TemplateLineItem } from '../page';
 import { formatFabricDisplayName } from '@/lib/fabricFormatter';
-import { getItemKind, getLineError, parseQty, toSeparateFabrics, fabricLineFromSeparate, formatProductDisplayName } from '../_lib/itemLines';
+import { getItemKind, getLineError, parseQty, toSeparateFabrics, fabricLineFromSeparate, formatProductDisplayName, getLineTaxPercent, lineTaxAmount } from '../_lib/itemLines';
 
 // Map a saved quotation item back into an editable item line.
 // legacyType is the old metrics_summary.quotation_type, used to infer the kind of older items.
@@ -50,6 +50,9 @@ const savedItemToLine = (item: any, legacyType?: string): ManualItem => {
     brand_tier: sb.brand_tier || '',
     quantity: String(item.quantity ?? ''),
     price: String(item.unit_price ?? ''),
+    hsn_code: sb.hsn_code || item.hsn_code || '',
+    tax_percent: sb.tax_percent !== undefined ? String(sb.tax_percent) : (item.tax_percent !== undefined ? String(item.tax_percent) : ''),
+    tax_amount: sb.tax_amount !== undefined ? String(sb.tax_amount) : (item.tax_amount !== undefined ? String(item.tax_amount) : ''),
     // Keep the saved rate as-is; the user can switch back to the calculated rate in the item modal
     rate_manual: true,
     qty_mode: 'direct_products',
@@ -418,16 +421,21 @@ export default function QuotationWizard({
   }, [editingQuotationId, revisedFromQuotationId, isRevisionMode]);
 
   const [allQuotations, setAllQuotations] = useState<any[]>([]);
+  const [hsnList, setHsnList] = useState<any[]>([]);
 
   useEffect(() => {
     const fetchAllQuotesAndCombinations = async () => {
       try {
-        const [quotesRes, groupDesignsRes] = await Promise.all([
+        const [quotesRes, groupDesignsRes, hsnRes] = await Promise.all([
           api.get('/quotations'),
-          api.get('/quotations/group-designs')
+          api.get('/quotations/group-designs'),
+          api.get('/hsn-masters').catch(() => ({ data: [] }))
         ]);
         setAllQuotations(quotesRes.data || []);
         setGroupDesignCombinations(groupDesignsRes.data || []);
+        if (Array.isArray(hsnRes.data)) {
+          setHsnList(hsnRes.data);
+        }
       } catch (err) {
         console.error('Failed to load startup registry data in wizard', err);
       }
@@ -834,6 +842,7 @@ export default function QuotationWizard({
 
     let preTaxSubtotal = 0;
     let qty = 0;
+    let totalLineTax = 0;
 
     // Legacy measurement-based quotations price the sizing template at cost + margin
     if (hasMeasurements) {
@@ -844,8 +853,14 @@ export default function QuotationWizard({
     // Item lines are priced at their own rate: Amount = Qty x Rate
     manualItems.forEach(item => {
       const q = parseQty(item);
-      preTaxSubtotal += q * (parseFloat(item.price) || 0);
+      const lineBase = q * (parseFloat(item.price) || 0);
+      preTaxSubtotal += lineBase;
       if (getItemKind(item) !== 'FABRIC') qty += q; // fabric meters are not garment units
+
+      // Per-item tax based on HSN code or custom tax %
+      const lineTaxPct = getLineTaxPercent(item, allProducts, fabricsList, hsnList);
+      const lineTaxVal = Math.round(lineBase * (lineTaxPct / 100) * 100) / 100;
+      totalLineTax += lineTaxVal;
     });
     if (qty === 0) qty = 1;
 
@@ -859,11 +874,15 @@ export default function QuotationWizard({
     preTaxSubtotal += totalExtraCharges;
 
     const gstRate = parseFloat(gstPercent) || 0;
-    let subtotal = 0;
+    let subtotal = Math.round(preTaxSubtotal * 100) / 100;
     let gstValue = 0;
     let finalValue = 0;
 
-    if (isTaxInclusive) {
+    if (manualItems.length > 0) {
+      // Per-item line tax calculation
+      gstValue = Math.round(totalLineTax * 100) / 100;
+      finalValue = Math.round((subtotal + gstValue) * 100) / 100;
+    } else if (isTaxInclusive) {
       // Contract Gross Price (MRP) already includes tax: calculate taxable base backwards
       finalValue = Math.round(preTaxSubtotal * 100) / 100;
       subtotal = Math.round((finalValue / (1 + gstRate / 100)) * 100) / 100;
@@ -936,6 +955,8 @@ export default function QuotationWizard({
       if (kind === 'FABRIC') {
         const fabric = fabricsList.find((f: any) => String(f.id) === String(item.fabric_id));
         const fabricName = formatFabricDisplayName(fabric) || 'Custom Fabric';
+        const lineTaxPct = getLineTaxPercent(item, allProducts, fabricsList, hsnList);
+        const lineTaxVal = Math.round(qty * rate * (lineTaxPct / 100) * 100) / 100;
         payloadItems.push({
           product_type_id: null,
           product_type_name: `Fabric: ${fabricName}`,
@@ -943,6 +964,9 @@ export default function QuotationWizard({
           unit_price: rate,
           total_price: qty * rate,
           is_manual: true,
+          hsn_code: item.hsn_code || fabric?.hsn_code || undefined,
+          tax_percent: lineTaxPct,
+          tax_amount: lineTaxVal,
           size_breakdown: {
             is_separate_fabric: true,
             item_kind: 'FABRIC',
@@ -950,6 +974,9 @@ export default function QuotationWizard({
             brand_tier: item.brand_tier || brandTier,
             meters: qty,
             rate: rate,
+            hsn_code: item.hsn_code || fabric?.hsn_code || undefined,
+            tax_percent: lineTaxPct,
+            tax_amount: lineTaxVal,
             ...dept
           },
           fabric_cost_per_item: calculateFabricCost(item.fabric_id, '1', '6.777', '', item.brand_tier),
@@ -961,6 +988,8 @@ export default function QuotationWizard({
 
       if (kind === 'CUSTOM') {
         const customName = (item.name || item.product_name || 'Custom Item').trim();
+        const customTaxPct = parseFloat(item.tax_percent || '5') || 0;
+        const customTaxVal = Math.round(qty * rate * (customTaxPct / 100) * 100) / 100;
         totalQty += qty;
         payloadItems.push({
           product_type_id: null,
@@ -972,6 +1001,9 @@ export default function QuotationWizard({
           total_price: qty * rate,
           is_manual: true,
           manual_item_name: customName,
+          hsn_code: item.hsn_code || undefined,
+          tax_percent: customTaxPct,
+          tax_amount: customTaxVal,
           size_breakdown: {
             is_manual: true,
             is_custom: true,
@@ -980,6 +1012,9 @@ export default function QuotationWizard({
             name: customName,
             quantity: qty,
             rate: rate,
+            hsn_code: item.hsn_code || undefined,
+            tax_percent: customTaxPct,
+            tax_amount: customTaxVal,
             computed_unit_cost: rate,
             ...dept
           },
@@ -999,8 +1034,10 @@ export default function QuotationWizard({
       const productId = item.product_id ? parseInt(item.product_id, 10) : (actualProduct?.id || null);
       const artNumber = item.art_number || actualProduct?.art_number || null;
       const materials = item.materials || actualProduct?.materials || null;
+      const lineTaxPct = getLineTaxPercent(item, allProducts, fabricsList, hsnList);
 
       if (kind === 'ACCESSORY') {
+        const lineTaxVal = Math.round(qty * rate * (lineTaxPct / 100) * 100) / 100;
         payloadItems.push({
           product_type_id: parseInt(item.product_type_id) || null,
           product_type_name: productType?.name || 'Accessory',
@@ -1014,6 +1051,9 @@ export default function QuotationWizard({
           art_number: artNumber,
           design_number: item.design_number || null,
           materials,
+          hsn_code: item.hsn_code || actualProduct?.hsn_code || undefined,
+          tax_percent: lineTaxPct,
+          tax_amount: lineTaxVal,
           size_breakdown: {
             is_manual: true,
             item_kind: 'ACCESSORY',
@@ -1026,6 +1066,9 @@ export default function QuotationWizard({
             selected_size: item.size_breakdown?.selected_size || null,
             gender: item.gender || null,
             materials,
+            hsn_code: item.hsn_code || actualProduct?.hsn_code || undefined,
+            tax_percent: lineTaxPct,
+            tax_amount: lineTaxVal,
             ...dept
           },
           fabric_cost_per_item: 0,
@@ -1037,6 +1080,7 @@ export default function QuotationWizard({
 
       // READYMADE (in-house): the line rate is what the customer is quoted
       const unitCost = item.price !== '' && !isNaN(parseFloat(item.price)) ? rate : computeItemUnitCost(item);
+      const lineTaxVal = Math.round(qty * unitCost * (lineTaxPct / 100) * 100) / 100;
       payloadItems.push({
         product_type_id: parseInt(item.product_type_id),
         product_type_name: productType?.name || 'Uniform Item',
@@ -1056,6 +1100,9 @@ export default function QuotationWizard({
         trims: item.trims || [],
         design_number: item.design_number || null,
         materials,
+        hsn_code: item.hsn_code || actualProduct?.hsn_code || undefined,
+        tax_percent: lineTaxPct,
+        tax_amount: lineTaxVal,
         size_breakdown: {
           is_manual: true,
           item_kind: 'READYMADE',
@@ -1087,6 +1134,9 @@ export default function QuotationWizard({
           class_name: item.size_breakdown?.class_name || null,
           gender: item.gender || null,
           materials,
+          hsn_code: item.hsn_code || actualProduct?.hsn_code || undefined,
+          tax_percent: lineTaxPct,
+          tax_amount: lineTaxVal,
           ...dept
         },
         fabric_cost_per_item: getItemFabricCost(item),
@@ -1324,59 +1374,42 @@ Forma Apparels Co.`;
   );
 
   return (
-    <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
-      <div className="space-y-6 min-w-0">
-        {/* SECTION LINKS */}
-        <div className="bg-[#FFF1F1] px-4 py-3 rounded-2xl border border-[#C82A2B]/15 flex flex-wrap gap-2">
-          {sections.map((s, i) => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => jumpTo(s.id)}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider text-zinc-600 hover:bg-white hover:text-[#C82A2B] transition-colors cursor-pointer"
-            >
-              <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] border-2 ${s.done ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-zinc-200 text-zinc-500'}`}>
-                {s.done ? <Check size={12} strokeWidth={3} /> : i + 1}
-              </span>
-              {s.label}
-            </button>
-          ))}
-        </div>
+    <div className="max-w-5xl mx-auto space-y-6">
+      {/* 1. CUSTOMER */}
+      <section id="qw-customer" className="scroll-mt-6">
+        <Card className="p-6 md:p-8 border border-zinc-100 rounded-[2rem] shadow-xl shadow-zinc-100 bg-white">
+          <WizardStep1
+            organizations={organizations}
+            selectedOrgId={selectedOrgId}
+            onOrgSelection={handleOrgSelection}
+            quoteTitle={quoteTitle}
+            setQuoteTitle={setQuoteTitle}
+            quoteNo={quoteNo}
+            setQuoteNo={setQuoteNo}
+            coverLetter={coverLetter}
+            setCoverLetter={setCoverLetter}
+            salesType={salesType}
+            setSalesType={setSalesType}
+            customerType={customerType}
+            setCustomerType={setCustomerType}
+            brandTier={brandTier}
+            setBrandTier={setBrandTier}
+            isAnalyzing={isAnalyzing}
+            generateAutoCoverLetter={generateAutoCoverLetter}
+            previousOrders={previousOrders}
+            onSelectPreviousOrder={handleSelectPreviousOrder}
+            groupDesignCombinations={groupDesignCombinations}
+            selectedGroupDesignId={selectedGroupDesignId}
+            onSelectGroupDesign={handleSelectGroupDesign}
+          />
+        </Card>
+      </section>
 
-        {/* 1. CUSTOMER */}
-        <section id="qw-customer" className="scroll-mt-6">
-          <Card className="p-6 md:p-8 border border-zinc-100 rounded-[2rem] shadow-xl shadow-zinc-100 bg-white">
-            <WizardStep1
-              organizations={organizations}
-              selectedOrgId={selectedOrgId}
-              onOrgSelection={handleOrgSelection}
-              quoteTitle={quoteTitle}
-              setQuoteTitle={setQuoteTitle}
-              quoteNo={quoteNo}
-              setQuoteNo={setQuoteNo}
-              coverLetter={coverLetter}
-              setCoverLetter={setCoverLetter}
-              salesType={salesType}
-              setSalesType={setSalesType}
-              customerType={customerType}
-              setCustomerType={setCustomerType}
-              brandTier={brandTier}
-              setBrandTier={setBrandTier}
-              isAnalyzing={isAnalyzing}
-              generateAutoCoverLetter={generateAutoCoverLetter}
-              previousOrders={previousOrders}
-              onSelectPreviousOrder={handleSelectPreviousOrder}
-              groupDesignCombinations={groupDesignCombinations}
-              selectedGroupDesignId={selectedGroupDesignId}
-              onSelectGroupDesign={handleSelectGroupDesign}
-            />
-          </Card>
-        </section>
-
-        {/* 2. ITEMS (needs the customer's departments) */}
-        <section id="qw-items" className="scroll-mt-6">
-          <Card className="p-6 md:p-8 border border-zinc-100 rounded-[2rem] shadow-xl shadow-zinc-100 bg-white">
-            {!selectedOrgId ? locked : (
+      {/* 2. ITEMS (needs the customer's departments) */}
+      <section id="qw-items" className="scroll-mt-6">
+        <Card className="p-6 md:p-8 border border-zinc-100 rounded-[2rem] shadow-xl shadow-zinc-100 bg-white space-y-6">
+          {!selectedOrgId ? locked : (
+            <>
               <WizardStep2
                 hasMeasurements={hasMeasurements}
                 orgAnalysis={orgAnalysis}
@@ -1406,102 +1439,150 @@ Forma Apparels Co.`;
                 isManualItemsValid={isManualItemsValid}
                 organizations={organizations}
                 selectedOrgId={selectedOrgId}
+                hsnList={hsnList}
               />
-            )}
-          </Card>
-        </section>
 
-        {/* 3. TIMELINE, CHARGES & TAX */}
-        <section id="qw-charges" className="scroll-mt-6">
-          <Card className="p-6 md:p-8 border border-zinc-100 rounded-[2rem] shadow-xl shadow-zinc-100 bg-white">
-            {!selectedOrgId ? locked : (
-              <WizardStep4
-                hasMeasurements={hasMeasurements}
-                baseProductionHours={baseProductionHours}
-                setBaseProductionHours={setBaseProductionHours}
-                extraCustomizationHours={extraCustomizationHours}
-                setExtraCustomizationHours={setExtraCustomizationHours}
-                projectStartDate={projectStartDate}
-                setProjectStartDate={setProjectStartDate}
-                deliveryDate={deliveryDate}
-                setDeliveryDate={setDeliveryDate}
-                profitMargin={profitMargin}
-                setProfitMargin={setProfitMargin}
-                orgAnalysis={orgAnalysis}
-                timeMetrics={getCalculatedTimeMetrics()}
-                quoteTotals={totals}
-                gstPercent={gstPercent}
-                setGstPercent={setGstPercent}
-                isTaxInclusive={isTaxInclusive}
-                setIsTaxInclusive={setIsTaxInclusive}
-                extraCharges={extraCharges}
-                setExtraCharges={setExtraCharges}
-                fabricsList={fabricsList}
-              />
-            )}
-          </Card>
-        </section>
-      </div>
+              {/* PRICE BREAKDOWN BELOW ITEM LINES */}
+              <div className="pt-6 border-t border-zinc-100">
+                <div className="bg-gradient-to-br from-zinc-50/80 via-white to-zinc-50/50 rounded-2xl border border-zinc-200 p-6 shadow-sm space-y-5">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-zinc-200 gap-3">
+                    <div>
+                      <h4 className="text-xs font-black uppercase tracking-wider text-zinc-900 flex items-center gap-2">
+                        <span>Quotation Price Breakdown</span>
+                        <span className="text-[10px] font-bold text-[#C82A2B] bg-[#FFF1F1] px-2.5 py-0.5 rounded-full border border-[#C82A2B]/10">
+                          {manualItems.length} Item Lines · {garmentQty} Units
+                        </span>
+                      </h4>
+                      <p className="text-[10px] font-semibold text-zinc-400 mt-0.5">
+                        Taxes calculated per line according to item HSN codes and custom tax rates
+                      </p>
+                    </div>
 
-      {/* LIVE SUMMARY + SAVE (replaces the old Review step) */}
-      <aside className="lg:sticky lg:top-6">
-        <Card className="p-5 border border-zinc-100 rounded-[2rem] shadow-xl shadow-zinc-100 bg-white space-y-4">
-          <div>
-            <p className="text-[10px] font-black uppercase tracking-widest text-zinc-400">
-              {isRevisionMode ? 'Revised Quotation' : editingQuotationId ? 'Editing Quotation' : 'New Quotation'}
-            </p>
-            <p className="text-sm font-black text-zinc-900 truncate">{quoteTitle.trim() || 'Untitled quotation'}</p>
-            <p className="text-xs font-semibold text-zinc-500 truncate">
-              {selectedOrgName || 'No customer selected'}{quoteNo ? ` • ${quoteNo}` : ''}
-            </p>
-          </div>
+                    <div className="flex items-center gap-3">
+                      <Button
+                        disabled={!canSave}
+                        onClick={onSave}
+                        className="h-11 px-6 bg-[#C82A2B] hover:bg-[#A81D1E] text-white rounded-xl font-black uppercase tracking-widest text-[11px] shadow-lg shadow-[#C82A2B]/20 disabled:opacity-50 transition-all cursor-pointer"
+                      >
+                        {isSaving ? 'Saving...' : editingQuotationId && !isRevisionMode ? 'Update Quotation' : 'Save Quotation'}
+                      </Button>
+                      <button
+                        type="button"
+                        onClick={onClose}
+                        className="h-11 px-5 rounded-xl border border-zinc-200 text-xs font-bold text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
 
-          <div className="space-y-1.5 text-xs border-t border-zinc-100 pt-3">
-            <div className="flex justify-between"><span className="text-zinc-500 font-semibold">Item lines</span><span className="font-bold text-zinc-900">{manualItems.length}</span></div>
-            <div className="flex justify-between"><span className="text-zinc-500 font-semibold">Garment qty</span><span className="font-bold text-zinc-900">{garmentQty}</span></div>
-            {deliveryDate && (
-              <div className="flex justify-between"><span className="text-zinc-500 font-semibold">Delivery</span><span className="font-bold text-zinc-900">{deliveryDate}</span></div>
-            )}
-          </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {/* 1. Taxable Subtotal */}
+                    <div className="bg-white p-4 rounded-xl border border-zinc-200/80 shadow-xs space-y-1">
+                      <span className="text-[9px] font-black uppercase tracking-widest text-zinc-400 block">Taxable Subtotal</span>
+                      <span className="font-mono font-black text-xl text-zinc-900 block">{money(totals.subtotal)}</span>
+                      <span className="text-[10px] text-zinc-400 font-semibold block">Exclusive of taxes</span>
+                    </div>
 
-          <div className="space-y-1.5 text-xs border-t border-zinc-100 pt-3">
-            <div className="flex justify-between"><span className="text-zinc-500 font-semibold">Taxable subtotal</span><span className="font-mono font-bold text-zinc-900">{money(totals.subtotal)}</span></div>
-            <div className="flex justify-between"><span className="text-zinc-500 font-semibold">GST {gstPercent || 0}%{isTaxInclusive ? ' (incl.)' : ''}</span><span className="font-mono font-bold text-zinc-900">{money(totals.gstValue)}</span></div>
-            <div className="flex justify-between items-baseline pt-1.5 border-t border-dashed border-zinc-200">
-              <span className="text-[11px] font-black uppercase tracking-wider text-zinc-900">Grand total</span>
-              <span className="font-mono font-black text-base text-[#C82A2B]">{money(totals.finalValue)}</span>
-            </div>
-          </div>
+                    {/* 2. Total Tax / GST */}
+                    <div className="bg-white p-4 rounded-xl border border-zinc-200/80 shadow-xs space-y-1">
+                      <span className="text-[9px] font-black uppercase tracking-widest text-zinc-400 block">Tax / GST Total</span>
+                      <span className="font-mono font-black text-xl text-zinc-900 block">{money(totals.gstValue)}</span>
+                      <span className="text-[10px] text-zinc-500 font-semibold block">CGST: {money(totals.cgst)} · SGST: {money(totals.sgst)}</span>
+                    </div>
 
-          {hasMeasurements && orgAnalysis.missing_count > 0 && (
-            <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 font-medium flex gap-2">
-              <AlertTriangle size={14} className="shrink-0 text-amber-600 mt-0.5" />
-              <span>{orgAnalysis.missing_count} missing measurements will be priced at standard size (M).</span>
-            </div>
+                    {/* 3. Delivery & Extra Charges */}
+                    <div className="bg-white p-4 rounded-xl border border-zinc-200/80 shadow-xs space-y-1">
+                      <span className="text-[9px] font-black uppercase tracking-widest text-zinc-400 block">Delivery & Extra Charges</span>
+                      <span className="font-mono font-black text-xl text-zinc-900 block">
+                        {money(extraCharges.reduce((sum, ec) => sum + (parseFloat(ec.quantity) || 0) * (parseFloat(ec.rate) || 0), 0))}
+                      </span>
+                      <span className="text-[10px] text-zinc-400 font-semibold block">{extraCharges.length} additional charges</span>
+                    </div>
+
+                    {/* 4. Grand Total */}
+                    <div className="bg-[#FFF1F1] p-4 rounded-xl border border-[#C82A2B]/20 shadow-xs space-y-1">
+                      <span className="text-[9px] font-black uppercase tracking-widest text-[#C82A2B] block">Total Contract Value</span>
+                      <span className="font-mono font-black text-2xl text-[#C82A2B] block">{money(totals.finalValue)}</span>
+                      <span className="text-[10px] text-[#C82A2B]/80 font-bold block">Grand Total Incl. Taxes</span>
+                    </div>
+                  </div>
+
+                  {hasMeasurements && orgAnalysis.missing_count > 0 && (
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 font-medium flex gap-2">
+                      <AlertTriangle size={15} className="shrink-0 text-amber-600 mt-0.5" />
+                      <span>{orgAnalysis.missing_count} missing measurements will be priced at standard size (M).</span>
+                    </div>
+                  )}
+
+                  {missing.length > 0 && (
+                    <ul className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 font-semibold space-y-1">
+                      {missing.map(m => <li key={m}>• {m}</li>)}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </>
           )}
+        </Card>
+      </section>
 
-          {missing.length > 0 && (
-            <ul className="p-2.5 rounded-xl bg-zinc-50 border border-zinc-200 text-[11px] text-zinc-600 font-semibold space-y-1">
-              {missing.map(m => <li key={m}>• {m}</li>)}
-            </ul>
+      {/* 3. TIMELINE, CHARGES & TAX */}
+      <section id="qw-charges" className="scroll-mt-6">
+        <Card className="p-6 md:p-8 border border-zinc-100 rounded-[2rem] shadow-xl shadow-zinc-100 bg-white">
+          {!selectedOrgId ? locked : (
+            <WizardStep4
+              hasMeasurements={hasMeasurements}
+              baseProductionHours={baseProductionHours}
+              setBaseProductionHours={setBaseProductionHours}
+              extraCustomizationHours={extraCustomizationHours}
+              setExtraCustomizationHours={setExtraCustomizationHours}
+              projectStartDate={projectStartDate}
+              setProjectStartDate={setProjectStartDate}
+              deliveryDate={deliveryDate}
+              setDeliveryDate={setDeliveryDate}
+              profitMargin={profitMargin}
+              setProfitMargin={setProfitMargin}
+              orgAnalysis={orgAnalysis}
+              timeMetrics={getCalculatedTimeMetrics()}
+              quoteTotals={totals}
+              gstPercent={gstPercent}
+              setGstPercent={setGstPercent}
+              isTaxInclusive={isTaxInclusive}
+              setIsTaxInclusive={setIsTaxInclusive}
+              extraCharges={extraCharges}
+              setExtraCharges={setExtraCharges}
+              fabricsList={fabricsList}
+            />
           )}
+        </Card>
+      </section>
 
+      {/* BOTTOM ACTION BAR */}
+      <div className="flex flex-col sm:flex-row items-center justify-between p-5 bg-white border border-zinc-200 rounded-2xl shadow-sm gap-4">
+        <div className="space-y-0.5">
+          <p className="text-xs font-black text-zinc-900 truncate">{quoteTitle.trim() || 'Untitled quotation'}</p>
+          <p className="text-[10px] font-bold text-zinc-400">
+            Total Contract Value: <span className="font-mono font-black text-base text-[#C82A2B]">{money(totals.finalValue)}</span>
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
           <Button
             disabled={!canSave}
             onClick={onSave}
-            className="w-full h-12 bg-[#C82A2B] hover:bg-[#A81D1E] text-white rounded-2xl font-black uppercase tracking-widest text-[11px] shadow-lg shadow-[#C82A2B]/20 disabled:opacity-50"
+            className="h-11 px-8 bg-[#C82A2B] hover:bg-[#A81D1E] text-white rounded-xl font-black uppercase tracking-widest text-[11px] shadow-lg shadow-[#C82A2B]/20 disabled:opacity-50 transition-all cursor-pointer"
           >
             {isSaving ? 'Saving...' : editingQuotationId && !isRevisionMode ? 'Update Quotation' : 'Save Quotation'}
           </Button>
           <button
             type="button"
             onClick={onClose}
-            className="w-full text-[11px] font-black uppercase tracking-wider text-zinc-400 hover:text-zinc-700 cursor-pointer"
+            className="h-11 px-5 rounded-xl border border-zinc-200 text-xs font-bold text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer"
           >
             Cancel
           </button>
-        </Card>
-      </aside>
+        </div>
+      </div>
     </div>
   );
 }

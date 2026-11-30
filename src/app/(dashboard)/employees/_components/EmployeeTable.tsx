@@ -322,45 +322,45 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({ onRegister, onEdit
     <div className="space-y-6">
       {/* Top HRMS KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-[2rem] border border-[#fce4d4] shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-[#3a525d]/10 text-[#3a525d] flex items-center justify-center shadow-inner">
+        <div className="bg-white p-5 rounded-[2rem] border border-[#C82A2B]/15 shadow-sm flex items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-[#9E1B1D]/10 text-zinc-900 flex items-center justify-center shadow-inner">
             <Users size={24} />
           </div>
           <div>
-            <p className="text-[10px] font-black uppercase tracking-widest text-[#8b6b5a]">Total Workforce</p>
-            <p className="text-2xl font-black text-[#3a525d] leading-none mt-1">{kpiTotal}</p>
+            <p className="text-[10px] font-black uppercase tracking-widest text-zinc-500">Total Workforce</p>
+            <p className="text-2xl font-black text-zinc-900 leading-none mt-1">{kpiTotal}</p>
             <p className="text-[9px] font-bold text-zinc-400 mt-1">{employees.filter(e => e.user_id).length} Portal Logins • {employees.filter(e => !e.user_id).length} Floor Only</p>
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-[2rem] border border-[#fce4d4] shadow-sm flex items-center gap-4">
+        <div className="bg-white p-5 rounded-[2rem] border border-[#C82A2B]/15 shadow-sm flex items-center gap-4">
           <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shadow-inner">
             <CheckCircle size={24} />
           </div>
           <div>
-            <p className="text-[10px] font-black uppercase tracking-widest text-[#8b6b5a]">Permanent Staff</p>
+            <p className="text-[10px] font-black uppercase tracking-widest text-zinc-500">Permanent Staff</p>
             <p className="text-2xl font-black text-emerald-600 leading-none mt-1">{kpiPermanent}</p>
             <p className="text-[9px] font-bold text-zinc-400 mt-1">{Math.round((kpiPermanent / (kpiTotal || 1)) * 100)}% of total team</p>
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-[2rem] border border-[#fce4d4] shadow-sm flex items-center gap-4">
+        <div className="bg-white p-5 rounded-[2rem] border border-[#C82A2B]/15 shadow-sm flex items-center gap-4">
           <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center shadow-inner">
             <Briefcase size={24} />
           </div>
           <div>
-            <p className="text-[10px] font-black uppercase tracking-widest text-[#8b6b5a]">Contract & Temp</p>
+            <p className="text-[10px] font-black uppercase tracking-widest text-zinc-500">Contract & Temp</p>
             <p className="text-2xl font-black text-purple-600 leading-none mt-1">{kpiContractTemp}</p>
             <p className="text-[9px] font-bold text-zinc-400 mt-1">Flexible Operations</p>
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-[2rem] border border-[#fce4d4] shadow-sm flex items-center gap-4">
+        <div className="bg-white p-5 rounded-[2rem] border border-[#C82A2B]/15 shadow-sm flex items-center gap-4">
           <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shadow-inner">
             <Factory size={24} />
           </div>
           <div>
-            <p className="text-[10px] font-black uppercase tracking-widest text-[#8b6b5a]">Factory Floor Unit</p>
+            <p className="text-[10px] font-black uppercase tracking-widest text-zinc-500">Factory Floor Unit</p>
             <p className="text-2xl font-black text-amber-600 leading-none mt-1">{kpiFactoryStaff}</p>
             <p className="text-[9px] font-bold text-zinc-400 mt-1">Production Hub Personnel</p>
           </div>
@@ -368,12 +368,12 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({ onRegister, onEdit
       </div>
 
       {/* Main HRMS Data Card */}
-      <div className="bg-white rounded-[2.5rem] md:rounded-[3rem] border border-[#fce4d4] overflow-hidden shadow-sm">
+      <div className="bg-white rounded-[2.5rem] md:rounded-[3rem] border border-[#C82A2B]/15 overflow-hidden shadow-sm">
         {/* Header & Primary Actions */}
-        <div className="p-6 md:p-8 border-b border-[#fce4d4] bg-[#fce4d4]/10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="p-6 md:p-8 border-b border-[#C82A2B]/15 bg-[#FFF1F1]/10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
-            <h3 className="text-2xl font-black tracking-tight text-[#3a525d]">Unified HRMS Staff Directory</h3>
-            <p className="text-[10px] text-[#2d8d9b] font-black uppercase tracking-[0.2em] mt-1">
+            <h3 className="text-2xl font-black tracking-tight text-zinc-900">Unified HRMS Staff Directory</h3>
+            <p className="text-[10px] text-[#C82A2B] font-black uppercase tracking-[0.2em] mt-1">
               Multi-Branch Workforce & Personnel Master Control
             </p>
           </div>
@@ -382,9 +382,9 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({ onRegister, onEdit
             <Button
               onClick={() => setShowAddBranch(true)}
               variant="outline"
-              className="gap-2 text-[10px] rounded-2xl h-11 uppercase font-black tracking-[0.15em] px-5 border-[#3a525d]/30 text-[#3a525d] hover:bg-[#3a525d]/10 hover:text-[#3a525d] transition-all"
+              className="gap-2 text-[10px] rounded-2xl h-11 uppercase font-black tracking-[0.15em] px-5 border-[#9E1B1D]/30 text-zinc-900 hover:bg-[#9E1B1D]/10 hover:text-zinc-900 transition-all"
             >
-              <Building2 size={15} className="text-[#2d8d9b]" />
+              <Building2 size={15} className="text-[#C82A2B]" />
               + Add New Branch
             </Button>
             <Button 
@@ -398,7 +398,7 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({ onRegister, onEdit
         </div>
 
         {/* Filter & Search Toolbar */}
-        <div className="p-6 border-b border-[#fce4d4] bg-[#fce4d4]/5 space-y-4">
+        <div className="p-6 border-b border-[#C82A2B]/15 bg-[#FFF1F1]/5 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             {/* Branch Filter */}
             <div>
@@ -453,13 +453,13 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({ onRegister, onEdit
 
             {/* Search Input */}
             <div className="relative group lg:col-span-2">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#2d8d9b]/60 group-focus-within:text-[#2d8d9b] transition-colors" size={16} />
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#C82A2B]/60 group-focus-within:text-[#C82A2B] transition-colors" size={16} />
               <input 
                 type="text" 
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
                 placeholder="Search" 
-                className="w-full bg-white border border-[#fce4d4] rounded-2xl py-3 pl-11 pr-10 text-xs font-bold outline-none focus:ring-4 focus:ring-[#fce4d4]/50 text-[#3a525d] shadow-sm transition-all"
+                className="w-full bg-white border border-[#C82A2B]/15 rounded-2xl py-3 pl-11 pr-10 text-xs font-bold outline-none focus:ring-4 focus:ring-[#C82A2B]/20 text-zinc-900 shadow-sm transition-all"
               />
               {searchTerm && (
                 <button 
@@ -475,15 +475,15 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({ onRegister, onEdit
           {/* Sub Toolbar: Status, Sort, Rows per page & Clear */}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[10px] font-black uppercase tracking-wider text-[#8b6b5a]">Status:</span>
+              <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500">Status:</span>
               {['all', 'Active', 'Notice', 'Deactivated'].map(status => (
                 <button
                   key={status}
                   onClick={() => setFilterStatus(status)}
                   className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition ${
                     filterStatus === status 
-                      ? 'bg-[#3a525d] text-white shadow-sm' 
-                      : 'bg-white border border-[#fce4d4] text-[#8b6b5a] hover:bg-slate-50'
+                      ? 'bg-[#9E1B1D] text-white shadow-sm' 
+                      : 'bg-white border border-[#C82A2B]/15 text-zinc-500 hover:bg-slate-50'
                   }`}
                 >
                   {status === 'all' ? 'All' : status}
@@ -501,9 +501,9 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({ onRegister, onEdit
             </div>
 
             <div className="flex items-center gap-3">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[#3a525d]">
-                <ArrowUpDown size={14} className="text-[#2d8d9b]" />
-                <span className="text-[10px] uppercase font-black text-[#8b6b5a]">Sort:</span>
+              <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-900">
+                <ArrowUpDown size={14} className="text-[#C82A2B]" />
+                <span className="text-[10px] uppercase font-black text-zinc-500">Sort:</span>
                 <Select
                   value={`${sortBy}-${sortOrder}`}
                   onChange={e => {
@@ -511,7 +511,7 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({ onRegister, onEdit
                     setSortBy(f as any);
                     setSortOrder(o as any);
                   }}
-                  className="bg-white border border-[#fce4d4] rounded-xl py-1.5 px-2 text-[11px] font-bold text-[#3a525d] outline-none"
+                  className="bg-white border border-[#C82A2B]/15 rounded-xl py-1.5 px-2 text-[11px] font-bold text-zinc-900 outline-none"
                 >
                   <option value="name-asc">Name (A → Z)</option>
                   <option value="name-desc">Name (Z → A)</option>
@@ -524,12 +524,12 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({ onRegister, onEdit
                 </Select>
               </div>
 
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[#3a525d]">
-                <span className="text-[10px] uppercase font-black text-[#8b6b5a]">Show:</span>
+              <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-900">
+                <span className="text-[10px] uppercase font-black text-zinc-500">Show:</span>
                 <Select
                   value={pageSize}
                   onChange={e => setPageSize(Number(e.target.value))}
-                  className="bg-white border border-[#fce4d4] rounded-xl py-1.5 px-2 text-[11px] font-bold text-[#3a525d] outline-none"
+                  className="bg-white border border-[#C82A2B]/15 rounded-xl py-1.5 px-2 text-[11px] font-bold text-zinc-900 outline-none"
                 >
                   <option value={10}>10</option>
                   <option value={25}>25</option>
@@ -544,26 +544,26 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({ onRegister, onEdit
         <div className="overflow-x-auto pb-2 relative">
           <table className="w-full text-left border-collapse min-w-full">
             <thead>
-              <tr className="bg-[#fce4d4]/20 border-b border-[#fce4d4]">
-                <th className="px-4 py-3.5 text-[10px] md:text-[11px] font-black tracking-[0.15em] uppercase text-[#8b6b5a] whitespace-nowrap text-center">
+              <tr className="bg-[#FFF1F1]/20 border-b border-[#C82A2B]/15">
+                <th className="px-4 py-3.5 text-[10px] md:text-[11px] font-black tracking-[0.15em] uppercase text-zinc-500 whitespace-nowrap text-center">
                   Employee Details
                 </th>
-                <th className="px-4 py-3.5 text-[10px] md:text-[11px] font-black tracking-[0.15em] uppercase text-[#8b6b5a] whitespace-nowrap text-center">
+                <th className="px-4 py-3.5 text-[10px] md:text-[11px] font-black tracking-[0.15em] uppercase text-zinc-500 whitespace-nowrap text-center">
                   Assigned Branch
                 </th>
-                <th className="px-4 py-3.5 text-[10px] md:text-[11px] font-black tracking-[0.15em] uppercase text-[#8b6b5a] whitespace-nowrap text-center">
+                <th className="px-4 py-3.5 text-[10px] md:text-[11px] font-black tracking-[0.15em] uppercase text-zinc-500 whitespace-nowrap text-center">
                   Designation & Dept
                 </th>
-                <th className="px-4 py-3.5 text-[10px] md:text-[11px] font-black tracking-[0.15em] uppercase text-[#8b6b5a] whitespace-nowrap text-center">
+                <th className="px-4 py-3.5 text-[10px] md:text-[11px] font-black tracking-[0.15em] uppercase text-zinc-500 whitespace-nowrap text-center">
                   Contract Type
                 </th>
-                <th className="px-4 py-3.5 text-[10px] md:text-[11px] font-black tracking-[0.15em] uppercase text-[#8b6b5a] whitespace-nowrap text-center">
+                <th className="px-4 py-3.5 text-[10px] md:text-[11px] font-black tracking-[0.15em] uppercase text-zinc-500 whitespace-nowrap text-center">
                   Contact Info
                 </th>
-                <th className="px-4 py-3.5 text-[10px] md:text-[11px] font-black tracking-[0.15em] uppercase text-[#8b6b5a] whitespace-nowrap text-center">
+                <th className="px-4 py-3.5 text-[10px] md:text-[11px] font-black tracking-[0.15em] uppercase text-zinc-500 whitespace-nowrap text-center">
                   Status
                 </th>
-                <th className="px-4 py-3.5 text-[10px] md:text-[11px] font-black tracking-[0.15em] uppercase text-[#8b6b5a] whitespace-nowrap text-center sticky right-0 bg-[#fef7f2] z-10 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.06)]">
+                <th className="px-4 py-3.5 text-[10px] md:text-[11px] font-black tracking-[0.15em] uppercase text-zinc-500 whitespace-nowrap text-center sticky right-0 bg-[#fef7f2] z-10 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.06)]">
                   Actions
                 </th>
               </tr>
@@ -586,14 +586,14 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({ onRegister, onEdit
                   const isOnDeputation = Boolean(e.temp_branch_id);
 
                   return (
-                    <tr key={e.id} className="hover:bg-[#fce4d4]/5 transition-colors group border-b border-zinc-200/50">
+                    <tr key={e.id} className="hover:bg-[#FFF1F1]/5 transition-colors group border-b border-zinc-200/50">
                       {/* Employee Details */}
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <div className="flex items-center gap-3">
                           <button
                             type="button"
                             onClick={() => setHistoryModal({ isOpen: true, employee: e })}
-                            className="w-10 h-10 rounded-2xl bg-[#2d8d9b]/10 border border-[#2d8d9b]/20 flex items-center justify-center font-black text-[#2d8d9b] text-xs shadow-xs uppercase hover:scale-105 hover:bg-[#2d8d9b] hover:text-white transition-all cursor-pointer"
+                            className="w-10 h-10 rounded-2xl bg-[#C82A2B]/10 border border-[#C82A2B]/20 flex items-center justify-center font-black text-[#C82A2B] text-xs shadow-xs uppercase hover:scale-105 hover:bg-[#C82A2B] hover:text-white transition-all cursor-pointer"
                             title="Click to view career & movement history"
                           >
                             {e.full_name?.charAt(0) || 'E'}
@@ -602,7 +602,7 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({ onRegister, onEdit
                             <button
                               type="button"
                               onClick={() => setHistoryModal({ isOpen: true, employee: e })}
-                              className="font-bold text-sm tracking-tight text-[#3a525d] hover:text-[#2d8d9b] hover:underline leading-none text-left cursor-pointer transition-colors"
+                              className="font-bold text-sm tracking-tight text-zinc-900 hover:text-[#C82A2B] hover:underline leading-none text-left cursor-pointer transition-colors"
                               title="Click to view career & movement history"
                             >
                               {e.full_name}
@@ -640,7 +640,7 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({ onRegister, onEdit
                                   </span>
                                 )}
                               </div>
-                              <div className="mt-1 flex items-center gap-1.5 text-xs font-bold text-[#3a525d]">
+                              <div className="mt-1 flex items-center gap-1.5 text-xs font-bold text-zinc-900">
                                 <span>{getTierIcon(tempBranch?.tier)}</span>
                                 <span className="truncate">{tempBranch?.name || `Branch #${e.temp_branch_id}`}</span>
                               </div>
@@ -668,13 +668,13 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({ onRegister, onEdit
                           </div>
                         ) : homeBranch ? (
                           <div className="flex flex-col gap-1">
-                            <div className="flex items-center gap-1.5 text-xs font-bold text-[#3a525d]">
+                            <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-900">
                               <span>{getTierIcon(homeBranch.tier)}</span>
                               <span className="truncate max-w-[190px]">{homeBranch.name}</span>
                               <span className="text-[9px] font-mono text-zinc-400 font-bold">({homeBranch.code})</span>
                             </div>
                             <div className="flex items-center gap-1.5">
-                              <span className="text-[9px] font-black uppercase tracking-wider text-[#2d8d9b] bg-[#2d8d9b]/10 border border-[#2d8d9b]/20 px-2 py-0.5 rounded-md">
+                              <span className="text-[9px] font-black uppercase tracking-wider text-[#C82A2B] bg-[#C82A2B]/10 border border-[#C82A2B]/20 px-2 py-0.5 rounded-md">
                                 {homeBranch.tier === 'Corporate' ? '🏢 HQ Corporate' : homeBranch.tier === 'Factory' ? '🏭 Factory Unit' : '🏪 Retail Outlet'}
                               </span>
                             </div>
@@ -690,11 +690,11 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({ onRegister, onEdit
                       {/* Designation & Dept */}
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <div className="flex flex-col gap-1">
-                          <div className="flex items-center gap-1.5 text-xs font-bold text-[#3a525d]">
-                            <Briefcase size={12} className="text-[#2d8d9b]" />
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-900">
+                            <Briefcase size={12} className="text-[#C82A2B]" />
                             {e.designation || 'Staff'}
                           </div>
-                          <p className="text-[10px] text-[#2d8d9b] font-black uppercase tracking-wider opacity-75">
+                          <p className="text-[10px] text-[#C82A2B] font-black uppercase tracking-wider opacity-75">
                             {e.department || 'General'}
                           </p>
                         </div>
@@ -711,7 +711,7 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({ onRegister, onEdit
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <div className="flex flex-col gap-1 text-xs font-medium text-zinc-600">
                           <div className="flex items-center gap-1.5">
-                            <Phone size={11} className="text-[#2d8d9b]" />
+                            <Phone size={11} className="text-[#C82A2B]" />
                             <span>{e.contact_mobile || 'No Phone'}</span>
                           </div>
                           {e.email && (
@@ -774,7 +774,7 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({ onRegister, onEdit
                           <Button
                             onClick={() => onEdit(e)}
                             variant="none"
-                            className="p-2 h-8 w-8 flex items-center justify-center rounded-lg bg-[#2d8d9b]/10 text-[#2d8d9b] hover:bg-[#2d8d9b] hover:text-white transition-all shadow-xs border border-[#2d8d9b]/20"
+                            className="p-2 h-8 w-8 flex items-center justify-center rounded-lg bg-[#C82A2B]/10 text-[#C82A2B] hover:bg-[#C82A2B] hover:text-white transition-all shadow-xs border border-[#C82A2B]/20"
                             title="Edit Profile"
                           >
                             <Edit2 size={14} className="shrink-0" />
@@ -796,11 +796,11 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({ onRegister, onEdit
                 <tr>
                   <td colSpan={7} className="p-16 text-center">
                     <div className="flex flex-col items-center gap-3 opacity-40">
-                      <Search size={36} className="text-[#2d8d9b]" />
-                      <p className="text-base font-black italic text-[#3a525d]">No staff records matching filters</p>
+                      <Search size={36} className="text-[#C82A2B]" />
+                      <p className="text-base font-black italic text-zinc-900">No staff records matching filters</p>
                       <button 
                         onClick={clearAllFilters}
-                        className="text-xs font-bold text-[#2d8d9b] underline"
+                        className="text-xs font-bold text-[#C82A2B] underline"
                       >
                         Reset All Filters
                       </button>
@@ -813,9 +813,9 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({ onRegister, onEdit
         </div>
 
         {/* Modern Pagination Footer */}
-        <div className="p-6 border-t border-[#fce4d4] flex flex-col md:flex-row justify-between items-center gap-4 bg-[#fce4d4]/5">
-          <span className="text-[10px] md:text-[11px] text-[#8b6b5a] font-black uppercase tracking-[0.2em] text-center md:text-left">
-            Showing <span className="text-[#2d8d9b] text-sm font-black">{Math.min(processedEmployees.length, (currentPage - 1) * pageSize + 1)}</span> to <span className="text-[#2d8d9b] text-sm font-black">{Math.min(processedEmployees.length, currentPage * pageSize)}</span> of <span className="text-[#2d8d9b] text-sm font-black">{processedEmployees.length}</span> staff members
+        <div className="p-6 border-t border-[#C82A2B]/15 flex flex-col md:flex-row justify-between items-center gap-4 bg-[#FFF1F1]/5">
+          <span className="text-[10px] md:text-[11px] text-zinc-500 font-black uppercase tracking-[0.2em] text-center md:text-left">
+            Showing <span className="text-[#C82A2B] text-sm font-black">{Math.min(processedEmployees.length, (currentPage - 1) * pageSize + 1)}</span> to <span className="text-[#C82A2B] text-sm font-black">{Math.min(processedEmployees.length, currentPage * pageSize)}</span> of <span className="text-[#C82A2B] text-sm font-black">{processedEmployees.length}</span> staff members
           </span>
 
           <div className="flex items-center gap-2">
@@ -829,7 +829,7 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({ onRegister, onEdit
               Prev
             </Button>
             
-            <div className="text-xs font-bold text-[#3a525d] px-2">
+            <div className="text-xs font-bold text-zinc-900 px-2">
               Page {currentPage} of {totalPages}
             </div>
 

@@ -180,7 +180,7 @@ export const StudentTable: React.FC<EntityTableProps> = ({ onRegister, onBulkUpl
         <div className="flex items-center gap-3">
           <div 
             onClick={() => setProfileModal({ isOpen: true, member: e })}
-            className="w-10 h-10 rounded-xl bg-[#3a525d]/5 hover:bg-[#3a525d]/15 border border-[#3a525d]/10 flex items-center justify-center font-bold text-[#3a525d] text-[10px] shadow-sm cursor-pointer transition-all"
+            className="w-10 h-10 rounded-xl bg-[#9E1B1D]/5 hover:bg-[#9E1B1D]/15 border border-[#9E1B1D]/10 flex items-center justify-center font-bold text-zinc-900 text-[10px] shadow-sm cursor-pointer transition-all"
             title="Click to view profile"
           >
             {e.full_name.charAt(0)}
@@ -189,12 +189,12 @@ export const StudentTable: React.FC<EntityTableProps> = ({ onRegister, onBulkUpl
             <button
               type="button"
               onClick={() => setProfileModal({ isOpen: true, member: e })}
-              className="font-bold text-[13px] tracking-tight text-[#3a525d] hover:text-[#2d8d9b] hover:underline leading-none text-left border-none bg-transparent p-0 outline-none cursor-pointer block"
+              className="font-bold text-[13px] tracking-tight text-zinc-900 hover:text-[#C82A2B] hover:underline leading-none text-left border-none bg-transparent p-0 outline-none cursor-pointer block"
               title="Click to view profile"
             >
               {e.full_name}
             </button>
-            <p className="text-[9px] text-[#2d8d9b] font-bold uppercase tracking-[0.1em] mt-1.5 opacity-80">Ref: #{e.admission_no}</p>
+            <p className="text-[9px] text-[#C82A2B] font-bold uppercase tracking-[0.1em] mt-1.5 opacity-80">Ref: #{e.admission_no}</p>
           </div>
         </div>
       ),
@@ -203,8 +203,8 @@ export const StudentTable: React.FC<EntityTableProps> = ({ onRegister, onBulkUpl
       header: 'Org & Registry',
       accessor: (e) => (
         <div className="flex flex-col gap-1">
-          <p className="font-bold text-[12px] tracking-tight text-[#3a525d]">{e.organizations?.name || 'Main Registry'}</p>
-          <p className="text-[9px] text-[#2d8d9b] font-black uppercase tracking-[0.1em] leading-none">
+          <p className="font-bold text-[12px] tracking-tight text-zinc-900">{e.organizations?.name || 'Main Registry'}</p>
+          <p className="text-[9px] text-[#C82A2B] font-black uppercase tracking-[0.1em] leading-none">
             {e.departments?.name || 'Unassigned'}
           </p>
         </div>
@@ -251,10 +251,10 @@ export const StudentTable: React.FC<EntityTableProps> = ({ onRegister, onBulkUpl
           <Button
             onClick={() => onEdit(e)}
             variant="none"
-            className="p-2 h-9 w-9 flex items-center justify-center rounded-lg bg-[#2d8d9b]/10 text-[#2d8d9b] hover:bg-[#2d8d9b] hover:text-white transition-all shadow-sm border border-[#2d8d9b]/20"
+            className="p-2 h-9 w-9 flex items-center justify-center rounded-lg bg-[#C82A2B]/10 text-[#C82A2B] hover:bg-[#C82A2B] hover:text-white transition-all shadow-sm border border-[#C82A2B]/20"
             title="Edit Entity"
           >
-            <Edit2 size={16} className="text-[#2d8d9b] shrink-0" />
+            <Edit2 size={16} className="text-[#C82A2B] shrink-0" />
           </Button>
           <Button
             onClick={() => setDeleteConfirm({ isOpen: true, id: e.id })}
@@ -274,8 +274,8 @@ export const StudentTable: React.FC<EntityTableProps> = ({ onRegister, onBulkUpl
     <>
       <div className="flex flex-col xl:flex-row gap-4 items-center justify-between bg-white p-6 rounded-[2.5rem] shadow-sm border border-zinc-100 mb-8">
           <div className="flex flex-col sm:flex-row items-center gap-4 w-full xl:w-auto">
-              <div className="p-3 bg-[#3a525d]/5 rounded-2xl hidden sm:block">
-                  <Filter size={20} className="text-[#3a525d]" />
+              <div className="p-3 bg-[#9E1B1D]/5 rounded-2xl hidden sm:block">
+                  <Filter size={20} className="text-zinc-900" />
               </div>
               <div className="w-full sm:w-[220px]">
                 <Select 
@@ -304,7 +304,7 @@ export const StudentTable: React.FC<EntityTableProps> = ({ onRegister, onBulkUpl
               <Button 
                 onClick={downloadCSV}
                 variant="secondary"
-                className="h-11 px-6 bg-[#3a525d]/5 text-[#3a525d] hover:bg-[#3a525d] hover:text-black rounded-2xl font-black uppercase tracking-widest text-[9px] border-none gap-2 shadow-sm"
+                className="h-11 px-6 bg-[#9E1B1D]/5 text-zinc-900 hover:bg-[#9E1B1D] hover:text-white rounded-2xl font-black uppercase tracking-widest text-[9px] border-none gap-2 shadow-sm"
               >
                 <Download size={14} /> Export
               </Button>
@@ -318,7 +318,7 @@ export const StudentTable: React.FC<EntityTableProps> = ({ onRegister, onBulkUpl
               <Button 
                 onClick={onBulkUpload}
                 variant="secondary" 
-                className="gap-2 text-[10px] rounded-2xl h-11 uppercase font-black tracking-[0.2em] px-6 border border-[#fce4d4] text-[#3a525d] bg-white hover:bg-[#fce4d4]"
+                className="gap-2 text-[10px] rounded-2xl h-11 uppercase font-black tracking-[0.2em] px-6 border border-[#C82A2B]/15 text-zinc-900 bg-white hover:bg-[#FFF1F1]"
               >
                 <FileUp size={14} strokeWidth={3} />
                 Import Data

@@ -164,11 +164,11 @@ export default function SAMReports() {
       header: 'Calculation Details',
       accessor: (h) => (
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#2d8d9b]/5 border border-[#2d8d9b]/15 flex items-center justify-center text-[#2d8d9b]">
+          <div className="w-9 h-9 rounded-xl bg-[#C82A2B]/5 border border-[#C82A2B]/15 flex items-center justify-center text-[#C82A2B]">
             <History size={16} />
           </div>
           <div>
-            <p className="font-black text-sm text-[#3a525d]">
+            <p className="font-black text-sm text-zinc-900">
               {h.product ? h.product.name : 'Baseline Estimation'}
             </p>
             <p className="text-[9px] font-black text-zinc-400 uppercase tracking-widest mt-0.5">
@@ -193,7 +193,7 @@ export default function SAMReports() {
     {
       header: 'Quantity',
       accessor: (h) => (
-        <span className="font-mono font-bold text-xs text-[#3a525d]">{h.quantity} units</span>
+        <span className="font-mono font-bold text-xs text-zinc-900">{h.quantity} units</span>
       )
     },
     {
@@ -235,12 +235,12 @@ export default function SAMReports() {
       header: 'Product Details',
       accessor: (p) => (
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-zinc-50 flex items-center justify-center text-[#3a525d] border border-zinc-100">
+          <div className="w-9 h-9 rounded-xl bg-zinc-50 flex items-center justify-center text-zinc-900 border border-zinc-100">
             <Layers size={16} />
           </div>
           <div>
-            <p className="font-black text-sm text-[#3a525d]">{p.name}</p>
-            <p className="text-[9px] font-black text-[#2d8d9b] uppercase tracking-widest mt-0.5">SN: {p.art_number}</p>
+            <p className="font-black text-sm text-zinc-900">{p.name}</p>
+            <p className="text-[9px] font-black text-[#C82A2B] uppercase tracking-widest mt-0.5">SN: {p.art_number}</p>
           </div>
         </div>
       )
@@ -254,7 +254,7 @@ export default function SAMReports() {
     {
       header: 'Costing Template',
       accessor: (p) => (
-        <span className="px-2.5 py-0.5 bg-zinc-50 border border-zinc-100 rounded-lg text-xs font-bold text-[#3a525d]">
+        <span className="px-2.5 py-0.5 bg-zinc-50 border border-zinc-100 rounded-lg text-xs font-bold text-zinc-900">
           {p.config_name}
         </span>
       )
@@ -262,7 +262,7 @@ export default function SAMReports() {
     {
       header: 'Base SAM Subtotal',
       accessor: (p) => (
-        <span className="font-mono text-xs font-bold text-[#3a525d]">₹{p.base_sam.toFixed(2)}</span>
+        <span className="font-mono text-xs font-bold text-zinc-900">₹{p.base_sam.toFixed(2)}</span>
       )
     },
     {
@@ -296,8 +296,8 @@ export default function SAMReports() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 overflow-hidden">
         <div className="relative">
-          <h1 className="text-4xl font-black italic tracking-tighter text-[#3a525d]">SAM Intelligence</h1>
-          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#2d8d9b] mt-1 opacity-70">
+          <h1 className="text-4xl font-black italic tracking-tighter text-zinc-900">SAM Intelligence</h1>
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#C82A2B] mt-1 opacity-70">
             Reports &amp; performance analysis cockpit
           </p>
         </div>
@@ -309,7 +309,7 @@ export default function SAMReports() {
           onClick={() => setActiveTab('history')}
           className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all ${
             activeTab === 'history'
-              ? 'bg-[#3a525d] text-white shadow-md'
+              ? 'bg-[#9E1B1D] text-white shadow-md'
               : 'text-zinc-500 hover:text-zinc-800'
           }`}
         >
@@ -320,7 +320,7 @@ export default function SAMReports() {
           onClick={() => setActiveTab('product-wise')}
           className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all ${
             activeTab === 'product-wise'
-              ? 'bg-[#3a525d] text-white shadow-md'
+              ? 'bg-[#9E1B1D] text-white shadow-md'
               : 'text-zinc-500 hover:text-zinc-800'
           }`}
         >
@@ -331,7 +331,7 @@ export default function SAMReports() {
           onClick={() => setActiveTab('slab-analysis')}
           className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all ${
             activeTab === 'slab-analysis'
-              ? 'bg-[#3a525d] text-white shadow-md'
+              ? 'bg-[#9E1B1D] text-white shadow-md'
               : 'text-zinc-500 hover:text-zinc-800'
           }`}
         >
@@ -342,7 +342,7 @@ export default function SAMReports() {
           onClick={() => setActiveTab('comparison')}
           className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-all ${
             activeTab === 'comparison'
-              ? 'bg-[#3a525d] text-white shadow-md'
+              ? 'bg-[#9E1B1D] text-white shadow-md'
               : 'text-zinc-500 hover:text-zinc-800'
           }`}
         >
@@ -355,11 +355,11 @@ export default function SAMReports() {
       {(activeTab === 'slab-analysis' || activeTab === 'comparison') && configs.length > 0 && (
         <div className="flex items-center gap-3 bg-white p-4 rounded-2xl border border-zinc-100 shadow-sm w-full md:w-fit">
           <Filter size={16} className="text-zinc-400" />
-          <span className="text-xs font-black text-[#3a525d] uppercase tracking-wider">Analysis configuration:</span>
+          <span className="text-xs font-black text-zinc-900 uppercase tracking-wider">Analysis configuration:</span>
           <Select
             value={selectedConfigId}
             onChange={(e) => setSelectedConfigId(e.target.value)}
-            className="h-10 px-3 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-bold text-[#3a525d] focus:border-[#2d8d9b] outline-none"
+            className="h-10 px-3 rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-bold text-zinc-900 focus:border-[#C82A2B] outline-none"
           >
             {configs.map(c => (
               <option key={c.id} value={c.id}>{c.name}</option>
@@ -371,7 +371,7 @@ export default function SAMReports() {
       {/* Tab Contents */}
       {isLoading ? (
         <div className="h-[300px] flex items-center justify-center bg-white rounded-3xl border border-zinc-100 shadow-sm">
-          <div className="animate-spin text-[#2d8d9b] border-4 border-t-transparent rounded-full w-10 h-10" />
+          <div className="animate-spin text-[#C82A2B] border-4 border-t-transparent rounded-full w-10 h-10" />
         </div>
       ) : (
         <div className="animate-in fade-in duration-500">
@@ -398,9 +398,9 @@ export default function SAMReports() {
           {activeTab === 'slab-analysis' && slabAnalysis && (
             <div className="bg-white rounded-[2rem] p-6 md:p-8 shadow-xl border border-zinc-100 space-y-8">
               <div>
-                <h3 className="text-lg font-black text-[#3a525d]">Slab Pricing Impact analysis</h3>
+                <h3 className="text-lg font-black text-zinc-900">Slab Pricing Impact analysis</h3>
                 <p className="text-xs font-semibold text-zinc-400 mt-0.5">
-                  Simulating cost changes for configuration <span className="font-bold text-[#2d8d9b]">"{slabAnalysis.config_name}"</span> (Base SAM: ₹{slabAnalysis.base_sam.toFixed(2)})
+                  Simulating cost changes for configuration <span className="font-bold text-[#C82A2B]">"{slabAnalysis.config_name}"</span> (Base SAM: ₹{slabAnalysis.base_sam.toFixed(2)})
                 </p>
               </div>
 
@@ -413,7 +413,7 @@ export default function SAMReports() {
                   </h4>
                   <div className="space-y-3">
                     {slabAnalysis.wholesale.map((row, idx) => (
-                      <div key={idx} className="flex items-center gap-4 text-xs font-bold text-[#3a525d]">
+                      <div key={idx} className="flex items-center gap-4 text-xs font-bold text-zinc-900">
                         <span className="w-24 font-mono">Qty: {row.range}</span>
                         <div className="flex-1 bg-zinc-50 border border-zinc-100 rounded-full h-8 overflow-hidden relative flex items-center px-4">
                           {/* Visual cost fill */}
@@ -437,7 +437,7 @@ export default function SAMReports() {
                   </h4>
                   <div className="space-y-3">
                     {slabAnalysis.retail.map((row, idx) => (
-                      <div key={idx} className="flex items-center gap-4 text-xs font-bold text-[#3a525d]">
+                      <div key={idx} className="flex items-center gap-4 text-xs font-bold text-zinc-900">
                         <span className="w-24 font-mono">Qty: {row.range}</span>
                         <div className="flex-1 bg-zinc-50 border border-zinc-100 rounded-full h-8 overflow-hidden relative flex items-center px-4">
                           {/* Visual cost fill */}
@@ -459,14 +459,14 @@ export default function SAMReports() {
           {activeTab === 'comparison' && comparison && (
             <div className="bg-white rounded-[2rem] p-6 md:p-8 shadow-xl border border-zinc-100 space-y-6">
               <div>
-                <h3 className="text-lg font-black text-[#3a525d]">Wholesale vs Retail Comparison</h3>
+                <h3 className="text-lg font-black text-zinc-900">Wholesale vs Retail Comparison</h3>
                 <p className="text-xs font-semibold text-zinc-400 mt-0.5">
-                  Markup comparative analysis for configuration <span className="font-bold text-[#2d8d9b]">"{comparison.config_name}"</span> (Base SAM: ₹{comparison.base_sam.toFixed(2)})
+                  Markup comparative analysis for configuration <span className="font-bold text-[#C82A2B]">"{comparison.config_name}"</span> (Base SAM: ₹{comparison.base_sam.toFixed(2)})
                 </p>
               </div>
 
               <div className="overflow-x-auto rounded-2xl border border-zinc-100">
-                <table className="w-full text-left text-xs font-semibold text-[#3a525d]">
+                <table className="w-full text-left text-xs font-semibold text-zinc-900">
                   <thead>
                     <tr className="bg-zinc-50 border-b border-zinc-100 text-[10px] font-black uppercase tracking-wider text-zinc-400">
                       <th className="p-4 text-center">Quantity Tier</th>

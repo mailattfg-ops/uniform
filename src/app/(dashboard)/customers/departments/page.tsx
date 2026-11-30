@@ -69,7 +69,7 @@ const MultiEntryInput: React.FC<{
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
           onKeyDown={handleKeyDown}
-          className="flex-1 h-11 bg-white border border-[#fce4d4] rounded-xl px-4 text-xs font-bold outline-none focus:ring-2 focus:ring-[#2d8d9b]/20 text-[#3a525d]"
+          className="flex-1 h-11 bg-white border border-[#C82A2B]/15 rounded-xl px-4 text-xs font-bold outline-none focus:ring-2 focus:ring-[#C82A2B]/20 text-zinc-900"
         />
         <button
           type="button"
@@ -85,7 +85,7 @@ const MultiEntryInput: React.FC<{
           {items.map((item, idx) => (
             <span
               key={idx}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-zinc-200 rounded-xl text-xs font-bold text-[#3a525d] shadow-sm animate-in zoom-in-95 duration-200"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-zinc-200 rounded-xl text-xs font-bold text-zinc-900 shadow-sm animate-in zoom-in-95 duration-200"
             >
               {item}
               <button
@@ -238,13 +238,13 @@ export default function DepartmentManagement() {
       header: 'Department / Unit',
       accessor: (d) => (
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 bg-[#2d8d9b]/5 rounded-lg flex items-center justify-center text-[#2d8d9b]">
+          <div className="w-8 h-8 bg-[#C82A2B]/5 rounded-lg flex items-center justify-center text-[#C82A2B]">
             <BookOpen size={16} />
           </div>
           <div>
-            <p className="font-black text-sm tracking-tight text-[#3a525d]">{d.name || 'N/A'}</p>
+            <p className="font-black text-sm tracking-tight text-zinc-900">{d.name || 'N/A'}</p>
             {(d.division || d.section) && (
-              <p className="text-[10px] font-black text-[#2d8d9b] uppercase tracking-widest mt-0.5 opacity-70">
+              <p className="text-[10px] font-black text-[#C82A2B] uppercase tracking-widest mt-0.5 opacity-70">
                 Div: {d.division || d.section}
               </p>
             )}
@@ -259,7 +259,7 @@ export default function DepartmentManagement() {
         const sector = fullOrg?.industries?.name || fullOrg?.industry;
         return (
           <div className="flex flex-col items-start min-w-0">
-            <span className="text-xs font-bold text-[#3a525d] truncate">{d.organizations?.name || fullOrg?.name || 'Main Office'}</span>
+            <span className="text-xs font-bold text-zinc-900 truncate">{d.organizations?.name || fullOrg?.name || 'Main Office'}</span>
             {sector && (
               <span className="text-[10px] font-bold text-[#9E1B1D] uppercase tracking-wider truncate mt-0.5">
                 {sector}
@@ -279,10 +279,10 @@ export default function DepartmentManagement() {
               setIsAdding(true);
             }}
             variant="none"
-            className="flex items-center justify-center w-9 h-9 rounded-xl bg-[#2d8d9b]/10 text-[#2d8d9b] border border-[#2d8d9b]/20 hover:bg-[#2d8d9b] hover:text-white transition-all shadow-sm p-0"
+            className="flex items-center justify-center w-9 h-9 rounded-xl bg-[#C82A2B]/10 text-[#C82A2B] border border-[#C82A2B]/20 hover:bg-[#C82A2B] hover:text-white transition-all shadow-sm p-0"
             title="Edit Department"
           >
-            <Edit2 size={16} className="text-[#2d8d9b] shrink-0" />
+            <Edit2 size={16} className="text-[#C82A2B] shrink-0" />
           </Button>
           <Button
             onClick={() => setDeleteConfirm({ isOpen: true, id: d.id.toString() })}
@@ -321,8 +321,8 @@ export default function DepartmentManagement() {
       {/* Top Page Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="relative">
-          <h1 className="text-4xl font-black italic tracking-tighter text-[#3a525d]">Departments</h1>
-          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#2d8d9b] mt-1 opacity-70">
+          <h1 className="text-4xl font-black italic tracking-tighter text-zinc-900">Departments</h1>
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#C82A2B] mt-1 opacity-70">
             Organize functional units &amp; divisions per organization
           </p>
         </div>

@@ -114,8 +114,9 @@ const STATUS_ICON: Record<ToastStatus, LucideIcon> = {
 
 const STATUS_CLASS: Record<ToastStatus, string> = {
   neutral: "text-zinc-600 bg-zinc-100",
-  info: "text-[#2d8d9b] bg-[#2d8d9b]/10",
-  loading: "text-[#2d8d9b] bg-[#2d8d9b]/10",
+  // Neutral dark grey: brand red here would look like the (rose) error toast
+  info: "text-zinc-800 bg-zinc-200/70",
+  loading: "text-zinc-800 bg-zinc-200/70",
   success: "text-emerald-600 bg-emerald-500/10",
   error: "text-rose-600 bg-rose-500/10",
 };
@@ -487,7 +488,7 @@ const ToastItem = memo(function ToastItem({
                 >
                   <p
                     className={cn(
-                      "text-[13px] font-black tracking-tight text-[#3a525d] leading-snug",
+                      "text-[13px] font-black tracking-tight text-zinc-900 leading-snug",
                       classNames?.title,
                     )}
                   >
@@ -511,7 +512,7 @@ const ToastItem = memo(function ToastItem({
                   type="button"
                   onClick={() => toast.action?.onClick(toast)}
                   className={cn(
-                    "mt-2.5 inline-flex h-7 items-center rounded-xl bg-zinc-100 px-3 text-[11px] font-black uppercase tracking-wider text-[#3a525d] transition-all hover:bg-zinc-200 active:scale-95",
+                    "mt-2.5 inline-flex h-7 items-center rounded-xl bg-zinc-100 px-3 text-[11px] font-black uppercase tracking-wider text-zinc-900 transition-all hover:bg-zinc-200 active:scale-95",
                     classNames?.action,
                   )}
                 >

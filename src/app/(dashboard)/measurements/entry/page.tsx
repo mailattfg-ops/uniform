@@ -351,14 +351,14 @@ function MeasurementEntryContent() {
       {/* Header & Advanced Filters */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-6">
         <div>
-           <h1 className="text-4xl font-black italic tracking-tighter text-[#3a525d]">Record Measurements</h1>
-           <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#2d8d9b] mt-1 opacity-70">Tailoring Intelligence</p>
+           <h1 className="text-4xl font-black italic tracking-tighter text-zinc-900">Record Measurements</h1>
+           <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#C82A2B] mt-1 opacity-70">Tailoring Intelligence</p>
         </div>
 
         {!selectedMember && (
-          <div className="flex flex-col sm:flex-row gap-4 flex-1 max-w-2xl bg-white p-4 rounded-[2rem] border border-[#fce4d4] shadow-sm">
+          <div className="flex flex-col sm:flex-row gap-4 flex-1 max-w-2xl bg-white p-4 rounded-[2rem] border border-[#C82A2B]/15 shadow-sm">
             <div className="flex-1">
-               <label className="text-[9px] font-black uppercase tracking-widest text-[#3a525d] mb-2 px-2 flex items-center gap-2">
+               <label className="text-[9px] font-black uppercase tracking-widest text-zinc-900 mb-2 px-2 flex items-center gap-2">
                  <Building2 size={10} /> Organization
                </label>
                <Select 
@@ -369,7 +369,7 @@ function MeasurementEntryContent() {
                />
             </div>
             <div className="flex-1">
-               <label className="text-[9px] font-black uppercase tracking-widest text-[#3a525d] mb-2 px-2 flex items-center gap-2">
+               <label className="text-[9px] font-black uppercase tracking-widest text-zinc-900 mb-2 px-2 flex items-center gap-2">
                  <Library size={10} /> Department
                </label>
                <Select 
@@ -425,11 +425,11 @@ function MeasurementEntryContent() {
           {members.map((m) => (
             <Card 
               key={m.id} 
-              className="p-6 cursor-pointer hover:border-[#2d8d9b] hover:shadow-2xl transition-all group border-2 border-transparent"
+              className="p-6 cursor-pointer hover:border-[#C82A2B] hover:shadow-2xl transition-all group border-2 border-transparent"
               onClick={() => setSelectedMember(m)}
             >
                <div className="flex items-start justify-between mb-4">
-                  <div className="w-12 h-12 bg-zinc-100 rounded-2xl flex items-center justify-center text-[#3a525d] font-black italic group-hover:bg-[#2d8d9b] group-hover:text-white transition-all">
+                  <div className="w-12 h-12 bg-zinc-100 rounded-2xl flex items-center justify-center text-zinc-900 font-black italic group-hover:bg-[#C82A2B] group-hover:text-white transition-all">
                     {m.full_name.charAt(0)}
                   </div>
                   <div className="flex flex-col items-end gap-2">
@@ -456,8 +456,8 @@ function MeasurementEntryContent() {
                     )}
                   </div>
                </div>
-               <h3 className="font-bold text-[#3a525d] text-base leading-tight">{m.full_name}</h3>
-               <p className="text-[9px] font-black text-[#2d8d9b] tracking-widest mt-1 opacity-60 uppercase">ID: {m.admission_no}</p>
+               <h3 className="font-bold text-zinc-900 text-base leading-tight">{m.full_name}</h3>
+               <p className="text-[9px] font-black text-[#C82A2B] tracking-widest mt-1 opacity-60 uppercase">ID: {m.admission_no}</p>
             </Card>
           ))}
           
@@ -470,7 +470,7 @@ function MeasurementEntryContent() {
 
           {isDataLoading && (
              <div className="col-span-full py-20 flex justify-center">
-                <div className="w-12 h-12 border-4 border-[#2d8d9b]/10 border-t-[#2d8d9b] rounded-full animate-spin" />
+                <div className="w-12 h-12 border-4 border-[#C82A2B]/10 border-t-[#C82A2B] rounded-full animate-spin" />
              </div>
           )}
         </div>
@@ -478,7 +478,7 @@ function MeasurementEntryContent() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 pb-20 animate-in zoom-in duration-500">
             {/* Member Profile & HISTORY */}
             <div className="lg:col-span-1 space-y-6">
-                <Card className="p-8 border-none bg-gradient-to-br from-[#3a525d] to-[#2d8d9b] text-white shadow-2xl relative overflow-hidden">
+                <Card className="p-8 border-none bg-gradient-to-br from-[#9E1B1D] to-[#C82A2B] text-white shadow-2xl relative overflow-hidden">
                    <div className="relative z-10">
                       <Button 
                         variant="secondary" 
@@ -503,7 +503,7 @@ function MeasurementEntryContent() {
                 {availableTemplates.length === 0 ? (
                   <Card className="p-6 border border-amber-200/80 bg-amber-50/40 shadow-xl rounded-[2rem] space-y-4">
                      <div className="flex items-center justify-between">
-                        <h3 className="text-[11px] font-black uppercase tracking-widest text-[#3a525d] flex items-center gap-2">
+                        <h3 className="text-[11px] font-black uppercase tracking-widest text-zinc-900 flex items-center gap-2">
                            <Library size={14} className="text-amber-600" />
                            Department Bundle
                         </h3>
@@ -526,32 +526,32 @@ function MeasurementEntryContent() {
                 ) : availableTemplates.length === 1 ? (
                   <Card className="p-6 border border-zinc-150 bg-white shadow-lg rounded-[2rem]">
                      <div className="flex items-center justify-between mb-3">
-                        <h3 className="text-[11px] font-black uppercase tracking-widest text-[#3a525d] flex items-center gap-2">
-                           <Library size={14} className="text-[#2d8d9b]" />
+                        <h3 className="text-[11px] font-black uppercase tracking-widest text-zinc-900 flex items-center gap-2">
+                           <Library size={14} className="text-[#C82A2B]" />
                            Department Bundle
                         </h3>
                         <span className="px-2.5 py-0.5 bg-emerald-50 text-emerald-700 text-[8px] font-black uppercase tracking-wider rounded-full border border-emerald-100 flex items-center gap-1">
                            <CheckCircle2 size={10} /> Auto-Linked
                         </span>
                      </div>
-                     <div className="p-4 rounded-2xl bg-[#2d8d9b]/5 border border-[#2d8d9b]/20 flex items-center justify-between">
+                     <div className="p-4 rounded-2xl bg-[#C82A2B]/5 border border-[#C82A2B]/20 flex items-center justify-between">
                         <div>
-                           <p className="font-black text-xs text-[#2d8d9b]">{selectedTemplate?.name}</p>
+                           <p className="font-black text-xs text-[#C82A2B]">{selectedTemplate?.name}</p>
                            <p className="text-[9px] font-bold text-zinc-400 uppercase tracking-widest mt-1">
                               {selectedMember.gender === 'Female' ? selectedTemplate?.girls_config?.length : selectedTemplate?.boys_config?.length} Products Assigned
                            </p>
                         </div>
-                        <div className="w-6 h-6 rounded-full bg-[#2d8d9b] flex items-center justify-center text-white">
+                        <div className="w-6 h-6 rounded-full bg-[#C82A2B] flex items-center justify-center text-white">
                            <CheckCircle2 size={14} />
                         </div>
                      </div>
                   </Card>
                 ) : (
-                  <Card className="p-6 border-2 border-[#2d8d9b]/30 bg-white shadow-xl rounded-[2rem]">
+                  <Card className="p-6 border-2 border-[#C82A2B]/30 bg-white shadow-xl rounded-[2rem]">
                      <div className="flex items-center justify-between mb-3">
                         <div>
-                           <h3 className="text-xs font-black uppercase tracking-widest text-[#3a525d] flex items-center gap-2">
-                              <Library size={15} className="text-[#2d8d9b]" />
+                           <h3 className="text-xs font-black uppercase tracking-widest text-zinc-900 flex items-center gap-2">
+                              <Library size={15} className="text-[#C82A2B]" />
                               Select Bundle Template
                            </h3>
                            <p className="text-[9px] text-zinc-400 font-bold mt-0.5">
@@ -574,12 +574,12 @@ function MeasurementEntryContent() {
                                  onClick={() => setSelectedTemplate(t)}
                                  className={`w-full p-4 rounded-2xl border-2 transition-all flex items-center justify-between text-left cursor-pointer ${
                                     isSelected 
-                                    ? 'border-[#2d8d9b] bg-[#2d8d9b]/10 shadow-md ring-2 ring-[#2d8d9b]/20' 
-                                    : 'border-zinc-200 bg-zinc-50/60 hover:border-[#2d8d9b]/40 hover:bg-white'
+                                    ? 'border-[#C82A2B] bg-[#C82A2B]/10 shadow-md ring-2 ring-[#C82A2B]/20' 
+                                    : 'border-zinc-200 bg-zinc-50/60 hover:border-[#C82A2B]/40 hover:bg-white'
                                  }`}
                               >
                                  <div>
-                                    <p className={`font-black text-xs ${isSelected ? 'text-[#2d8d9b]' : 'text-[#3a525d]'}`}>
+                                    <p className={`font-black text-xs ${isSelected ? 'text-[#C82A2B]' : 'text-zinc-900'}`}>
                                        {t.name}
                                     </p>
                                     <p className="text-[9px] font-bold text-zinc-400 uppercase tracking-widest mt-1">
@@ -587,7 +587,7 @@ function MeasurementEntryContent() {
                                     </p>
                                  </div>
                                  <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ${
-                                    isSelected ? 'border-[#2d8d9b] bg-[#2d8d9b] text-white shadow-sm' : 'border-zinc-300 bg-white'
+                                    isSelected ? 'border-[#C82A2B] bg-[#C82A2B] text-white shadow-sm' : 'border-zinc-300 bg-white'
                                  }`}>
                                     {isSelected ? <CheckCircle2 size={14} /> : <div className="w-2 h-2 rounded-full bg-zinc-200" />}
                                  </div>
@@ -606,7 +606,7 @@ function MeasurementEntryContent() {
                            <History size={20} />
                         </div>
                         <div>
-                           <h4 className="text-[11px] font-black uppercase tracking-widest text-[#3a525d]">Active Measurement Record</h4>
+                           <h4 className="text-[11px] font-black uppercase tracking-widest text-zinc-900">Active Measurement Record</h4>
                            <p className="text-[9px] font-bold text-zinc-400">
                              Recorded on {formatDate(lastMeasurement.recorded_at)}
                            </p>
@@ -634,11 +634,11 @@ function MeasurementEntryContent() {
                                      const unit = m.isStandardSize ? '' : (fieldConfig?.unit || 'In');
                                      return (
                                         <div key={m.label} className="flex justify-between items-end border-b border-orange-50/50 pb-1 group">
-                                           <span className="text-[9px] font-black uppercase tracking-widest text-[#3a525d] opacity-50 truncate max-w-[110px]" title={m.label}>
+                                           <span className="text-[9px] font-black uppercase tracking-widest text-zinc-900 opacity-50 truncate max-w-[110px]" title={m.label}>
                                               {m.label}
                                            </span>
                                            <div className="flex items-baseline gap-1 text-right">
-                                              <span className="text-xs font-black italic tracking-tight text-[#3a525d]">{m.value}</span>
+                                              <span className="text-xs font-black italic tracking-tight text-zinc-900">{m.value}</span>
                                               {unit && <span className="text-[7px] font-black uppercase text-zinc-300">{unit}</span>}
                                            </div>
                                         </div>
@@ -654,11 +654,11 @@ function MeasurementEntryContent() {
                             <div className="pt-3 flex justify-between items-center border-t border-orange-100/50 mt-4">
                                 <div className="flex flex-col">
                                     <span className="text-[10px] font-black text-orange-600 uppercase">Captured By</span>
-                                    <span className="text-[9px] font-bold text-[#3a525d] opacity-60">{lastMeasurement.user_profiles?.full_name || 'System'}</span>
+                                    <span className="text-[9px] font-bold text-zinc-900 opacity-60">{lastMeasurement.user_profiles?.full_name || 'System'}</span>
                                 </div>
                                 {/* <div className="flex flex-col items-end">
                                     <span className="text-[10px] font-black text-orange-600 uppercase">Suggested Size</span>
-                                    <span className="px-3 py-1 bg-white rounded-lg font-black text-[#3a525d] shadow-sm">{lastMeasurement.suggested_size}</span>
+                                    <span className="px-3 py-1 bg-white rounded-lg font-black text-zinc-900 shadow-sm">{lastMeasurement.suggested_size}</span>
                                 </div> */}
                             </div>
                             <div className="flex items-center gap-2 px-3 py-2 bg-green-50 text-green-700 rounded-xl border border-green-100 shadow-sm animate-in zoom-in duration-500">
@@ -683,7 +683,7 @@ function MeasurementEntryContent() {
                         </div>
                         <div>
                           <div className="flex flex-wrap items-center gap-2.5">
-                            <h3 className="text-2xl font-black italic tracking-tighter text-[#3a525d]">Active Measurement on File</h3>
+                            <h3 className="text-2xl font-black italic tracking-tighter text-zinc-900">Active Measurement on File</h3>
                             <span className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-wider border shadow-xs ${
                               lastMeasurement.status === 'Approved'
                                 ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
@@ -702,19 +702,19 @@ function MeasurementEntryContent() {
                       <div className="flex items-center gap-3 self-start md:self-auto">
                         <div className="px-5 py-2.5 bg-white rounded-2xl border border-emerald-200/80 shadow-sm text-right">
                           <p className="text-[8px] font-black uppercase tracking-widest text-zinc-400">Active Size</p>
-                          <p className="text-2xl font-black italic text-[#3a525d] leading-none mt-0.5">{lastMeasurement.suggested_size}</p>
+                          <p className="text-2xl font-black italic text-zinc-900 leading-none mt-0.5">{lastMeasurement.suggested_size}</p>
                         </div>
                       </div>
                     </div>
 
                     <div className="py-6 space-y-4">
                       {lastMeasurement.status === 'Approved' ? (
-                        <p className="text-xs text-[#3a525d] leading-relaxed font-medium">
+                        <p className="text-xs text-zinc-900 leading-relaxed font-medium">
                           <strong className="text-emerald-800 font-bold">Reusable for Subsequent Orders: </strong>
                           This member already has verified measurements in the ERP. These metrics are <strong>automatically reused</strong> whenever new dress orders, annual batches, or quotation allocations are created for {selectedMember.full_name}. No re-entry is necessary unless their physical fitting has changed.
                         </p>
                       ) : (
-                        <p className="text-xs text-[#3a525d] leading-relaxed font-medium">
+                        <p className="text-xs text-zinc-900 leading-relaxed font-medium">
                           <strong className="text-amber-800 font-bold">Awaiting Admin Approval: </strong>
                           These metrics have been recorded and are currently in the <strong>Admin Approvals Queue</strong>. Once approved by an Admin or Head Tailor at <code>Admin &gt; Approvals &gt; Measurements</code>, they will be released for repeat commercial orders and job cards.
                         </p>
@@ -728,14 +728,14 @@ function MeasurementEntryContent() {
                             return (
                               <div key={prodName} className="p-3.5 bg-white rounded-2xl border border-emerald-100 shadow-xs">
                                 <div className="flex items-center justify-between gap-1 mb-1">
-                                  <p className="text-[9px] font-black uppercase tracking-widest text-[#2d8d9b] truncate">{prodName}</p>
+                                  <p className="text-[9px] font-black uppercase tracking-widest text-[#C82A2B] truncate">{prodName}</p>
                                   <span className={`text-[7.5px] font-black uppercase px-1.5 py-0.5 rounded ${
                                     display.strategy === 'us_size_chart' ? 'bg-indigo-50 text-indigo-700' : 'bg-emerald-50 text-emerald-700'
                                   }`}>
                                     {display.strategy === 'us_size_chart' ? 'US Size' : 'Bespoke'}
                                   </span>
                                 </div>
-                                <p className="text-xs font-bold text-[#3a525d] leading-snug">{display.summaryText}</p>
+                                <p className="text-xs font-bold text-zinc-900 leading-snug">{display.summaryText}</p>
                               </div>
                             );
                           })}
@@ -756,7 +756,7 @@ function MeasurementEntryContent() {
                           type="button"
                           variant="secondary"
                           onClick={() => setSelectedMember(null)}
-                          className="h-11 px-5 rounded-2xl bg-white hover:bg-zinc-100 text-[#3a525d] font-black uppercase text-[10px] tracking-wider border border-zinc-200"
+                          className="h-11 px-5 rounded-2xl bg-white hover:bg-zinc-100 text-zinc-900 font-black uppercase text-[10px] tracking-wider border border-zinc-200"
                         >
                           Select Next Member
                         </Button>
@@ -778,14 +778,14 @@ function MeasurementEntryContent() {
                 <Card className="p-10 border-none shadow-2xl rounded-[3rem] animate-in fade-in slide-in-from-bottom-4 duration-500">
                    <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 mb-10">
                       <div className="flex items-center gap-3">
-                         <div className="w-10 h-10 rounded-xl bg-[#2d8d9b]/10 flex items-center justify-center text-[#2d8d9b]">
+                         <div className="w-10 h-10 rounded-xl bg-[#C82A2B]/10 flex items-center justify-center text-[#C82A2B]">
                             {lastMeasurement ? <Ruler size={20} /> : <Clock size={20} />}
                          </div>
                          <div>
-                            <h3 className="text-xl font-black italic tracking-tighter text-[#3a525d]">
+                            <h3 className="text-xl font-black italic tracking-tighter text-zinc-900">
                               {lastMeasurement ? 'Update Sizing / Log New Fitting' : 'New Sizing Entry'}
                             </h3>
-                            <p className="text-[9px] font-black uppercase tracking-[0.2em] text-[#2d8d9b] opacity-60">
+                            <p className="text-[9px] font-black uppercase tracking-[0.2em] text-[#C82A2B] opacity-60">
                               {lastMeasurement ? 'Pre-populated with previous metrics — only edit fields that changed' : 'Record initial metrics for this member'}
                             </p>
                          </div>
@@ -796,10 +796,10 @@ function MeasurementEntryContent() {
                            {(selectedMember.gender === 'Female' ? selectedTemplate.girls_config : selectedTemplate.boys_config)?.map((item: any) => {
                               const prod = products.find(p => p.id === item.product_id);
                               return (
-                                 <div key={item.product_id} className="px-3 py-1.5 bg-[#2d8d9b]/5 border border-[#2d8d9b]/10 rounded-xl flex items-center gap-2">
-                                    <Package size={10} className="text-[#2d8d9b]" />
-                                    <span className="text-[10px] font-black uppercase text-[#3a525d]">{prod?.name} ({prod?.art_number})</span>
-                                    <span className="text-[9px] font-bold text-[#2d8d9b] bg-white px-2 rounded-lg ml-1">x{item.quantity}</span>
+                                 <div key={item.product_id} className="px-3 py-1.5 bg-[#C82A2B]/5 border border-[#C82A2B]/10 rounded-xl flex items-center gap-2">
+                                    <Package size={10} className="text-[#C82A2B]" />
+                                    <span className="text-[10px] font-black uppercase text-zinc-900">{prod?.name} ({prod?.art_number})</span>
+                                    <span className="text-[9px] font-bold text-[#C82A2B] bg-white px-2 rounded-lg ml-1">x{item.quantity}</span>
                                  </div>
                               );
                            })}
@@ -816,7 +816,7 @@ function MeasurementEntryContent() {
                               const found = availableTemplates.find(t => String(t.id) === e.target.value);
                               if (found) setSelectedTemplate(found);
                             }}
-                            className="text-xs font-bold text-[#3a525d] bg-white border border-amber-200 rounded-lg px-2.5 py-1 focus:outline-none focus:ring-2 focus:ring-[#2d8d9b]"
+                            className="text-xs font-bold text-zinc-900 bg-white border border-amber-200 rounded-lg px-2.5 py-1 focus:outline-none focus:ring-2 focus:ring-[#C82A2B]"
                           >
                             {availableTemplates.map(t => (
                               <option key={t.id} value={t.id}>
@@ -839,7 +839,7 @@ function MeasurementEntryContent() {
                              <Library size={30} />
                           </div>
                           <div className="space-y-1">
-                             <h4 className="text-sm font-black uppercase tracking-widest text-[#3a525d]">
+                             <h4 className="text-sm font-black uppercase tracking-widest text-zinc-900">
                                 No Industry Template Assigned
                              </h4>
                              <p className="text-xs text-zinc-400 font-bold max-w-md mx-auto">
@@ -864,15 +864,15 @@ function MeasurementEntryContent() {
                              return (
                                <div key={prod.id} className="p-8 bg-zinc-50/50 rounded-[2.5rem] border border-zinc-100/50">
                                   <div className="flex items-center gap-3 mb-8">
-                                     <div className="w-12 h-12 rounded-2xl bg-white shadow-sm flex items-center justify-center text-[#2d8d9b]">
+                                     <div className="w-12 h-12 rounded-2xl bg-white shadow-sm flex items-center justify-center text-[#C82A2B]">
                                         <Package size={24} />
                                      </div>
                                      <div>
                                         <div className="flex items-center gap-2">
-                                           <h4 className="text-lg font-black italic tracking-tighter text-[#3a525d]">{prod.name} ({prod.art_number})</h4>
-                                           <span className="px-2 py-0.5 bg-[#2d8d9b] text-white text-[10px] font-black rounded-lg">x{item.quantity}</span>
+                                           <h4 className="text-lg font-black italic tracking-tighter text-zinc-900">{prod.name} ({prod.art_number})</h4>
+                                           <span className="px-2 py-0.5 bg-[#C82A2B] text-white text-[10px] font-black rounded-lg">x{item.quantity}</span>
                                         </div>
-                                        <p className="text-[9px] font-black uppercase tracking-widest text-[#2d8d9b] opacity-60">Sizing requirements</p>
+                                        <p className="text-[9px] font-black uppercase tracking-widest text-[#C82A2B] opacity-60">Sizing requirements</p>
                                      </div>
                                   </div>
 
@@ -884,7 +884,7 @@ function MeasurementEntryContent() {
                                        onClick={() => setProductSizingModes(prev => ({ ...prev, [prod.id]: 'us_size_chart' }))}
                                        className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer ${
                                          (productSizingModes[prod.id] || (item.entry_methods?.includes('us_size_chart') ? 'us_size_chart' : 'manual')) === 'us_size_chart'
-                                           ? 'bg-white text-[#3a525d] shadow-sm'
+                                           ? 'bg-white text-zinc-900 shadow-sm'
                                            : 'text-zinc-400 hover:text-zinc-700 disabled:opacity-30 disabled:cursor-not-allowed'
                                        }`}
                                      >
@@ -896,7 +896,7 @@ function MeasurementEntryContent() {
                                        onClick={() => setProductSizingModes(prev => ({ ...prev, [prod.id]: 'manual' }))}
                                        className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer ${
                                          (productSizingModes[prod.id] || (item.entry_methods?.includes('us_size_chart') ? 'us_size_chart' : 'manual')) === 'manual'
-                                           ? 'bg-white text-[#3a525d] shadow-sm'
+                                           ? 'bg-white text-zinc-900 shadow-sm'
                                            : 'text-zinc-400 hover:text-zinc-700'
                                        }`}
                                      >
@@ -916,9 +916,9 @@ function MeasurementEntryContent() {
                                                {/* Size Chart Switcher / Indicator Bar */}
                                                <div className="flex flex-wrap items-center justify-between gap-4 p-4 bg-zinc-100/70 rounded-2xl border border-zinc-200/60">
                                                  <div className="flex items-center gap-2">
-                                                   <Ruler size={16} className="text-[#2d8d9b]" />
-                                                   <span className="text-xs font-black uppercase tracking-wider text-[#3a525d]">Active Size Chart:</span>
-                                                   <span className="text-xs font-bold text-[#2d8d9b]">{chart?.name || 'Standard Chart'}</span>
+                                                   <Ruler size={16} className="text-[#C82A2B]" />
+                                                   <span className="text-xs font-black uppercase tracking-wider text-zinc-900">Active Size Chart:</span>
+                                                   <span className="text-xs font-bold text-[#C82A2B]">{chart?.name || 'Standard Chart'}</span>
                                                    {chart?.unit && <span className="text-[10px] text-zinc-400 font-bold">({chart.unit})</span>}
                                                  </div>
                                                  {sizeCharts.length > 1 && (
@@ -927,7 +927,7 @@ function MeasurementEntryContent() {
                                                      <Select
                                                        value={chart?.id || ''}
                                                        onChange={(e) => setProductAssignedChart(prev => ({ ...prev, [prod.id]: e.target.value }))}
-                                                       className="text-xs font-bold bg-white border border-zinc-200 rounded-xl px-3 py-1.5 text-[#3a525d] focus:outline-none focus:ring-2 focus:ring-[#2d8d9b]"
+                                                       className="text-xs font-bold bg-white border border-zinc-200 rounded-xl px-3 py-1.5 text-zinc-900 focus:outline-none focus:ring-2 focus:ring-[#C82A2B]"
                                                      >
                                                        {sizeCharts.map((c: any) => (
                                                          <option key={c.id} value={c.id}>
@@ -950,10 +950,10 @@ function MeasurementEntryContent() {
                                                  return (
                                                     <div key={group.label} className="space-y-6">
                                                        <div className="flex items-center justify-between">
-                                                          <label className="text-[10px] font-black uppercase tracking-widest text-[#3a525d]">
+                                                          <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">
                                                              Select {group.label}
                                                           </label>
-                                                          <div className="flex items-center gap-2 text-[#2d8d9b]">
+                                                          <div className="flex items-center gap-2 text-[#C82A2B]">
                                                              <Ruler size={12} />
                                                              <span className="text-[9px] font-black uppercase tracking-widest">{chart?.name || 'Standard Chart'}</span>
                                                           </div>
@@ -972,19 +972,19 @@ function MeasurementEntryContent() {
                                                                    onClick={() => setSelectedSizes(prev => ({...prev, [selectionKey]: size}))}
                                                                    className={`min-w-[84px] h-[72px] px-3 py-2 flex flex-col items-center justify-center border-2 rounded-2xl transition-all font-black relative group cursor-pointer ${
                                                                       isSelected 
-                                                                      ? 'bg-[#2d8d9b] border-[#2d8d9b] text-white shadow-xl scale-105 z-10' 
-                                                                      : 'bg-white border-zinc-100 text-[#3a525d] hover:border-[#2d8d9b]/30'
+                                                                      ? 'bg-[#C82A2B] border-[#C82A2B] text-white shadow-xl scale-105 z-10' 
+                                                                      : 'bg-white border-zinc-100 text-zinc-900 hover:border-[#C82A2B]/30'
                                                                    }`}
                                                                 >
                                                                    <span className="text-sm font-black">{size}</span>
                                                                    {dimVal && (
-                                                                      <span className={`text-[8.5px] font-bold tracking-tight mt-0.5 ${isSelected ? 'text-white/80' : 'text-zinc-400 group-hover:text-[#2d8d9b]'}`}>
+                                                                      <span className={`text-[8.5px] font-bold tracking-tight mt-0.5 ${isSelected ? 'text-white/80' : 'text-zinc-400 group-hover:text-[#C82A2B]'}`}>
                                                                          {dimVal}{chart.unit ? ` ${chart.unit}` : ''}
                                                                       </span>
                                                                    )}
                                                                    {isSelected && (
                                                                       <div className="absolute -top-1 -right-1 w-5 h-5 bg-white rounded-full flex items-center justify-center shadow-md animate-in zoom-in duration-300">
-                                                                         <ShieldCheck size={12} className="text-[#2d8d9b]" />
+                                                                         <ShieldCheck size={12} className="text-[#C82A2B]" />
                                                                       </div>
                                                                    )}
                                                                 </button>
@@ -996,10 +996,10 @@ function MeasurementEntryContent() {
                                                })}
 
                                               {/* Live Reference Card */}
-                                              <div className="bg-[#fcf8f5] p-8 rounded-[2.5rem] border border-[#fce4d4]/50 shadow-inner">
+                                              <div className="bg-[#fcf8f5] p-8 rounded-[2.5rem] border border-[#C82A2B]/10 shadow-inner">
                                                  <div className="flex items-center gap-3 mb-6">
-                                                    <div className="w-1.5 h-6 bg-[#2d8d9b] rounded-full" />
-                                                    <h5 className="text-[10px] font-black uppercase tracking-[0.2em] text-[#3a525d]">
+                                                    <div className="w-1.5 h-6 bg-[#C82A2B] rounded-full" />
+                                                    <h5 className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-900">
                                                        Live Chart Reference
                                                     </h5>
                                                  </div>
@@ -1011,11 +1011,11 @@ function MeasurementEntryContent() {
                                                        const metricValue = group.data.find((d: any) => d.size === currentVal)?.value || '--';
                                                        
                                                        return (
-                                                          <div key={group.label} className="bg-white p-6 rounded-3xl shadow-sm border border-[#fce4d4]/20 flex flex-col items-center group hover:bg-[#2d8d9b] transition-all">
+                                                          <div key={group.label} className="bg-white p-6 rounded-3xl shadow-sm border border-[#C82A2B]/10 flex flex-col items-center group hover:bg-[#C82A2B] transition-all">
                                                              <span className="text-[8px] font-black text-zinc-400 uppercase tracking-widest group-hover:text-white/60">{group.label}</span>
-                                                             {currentVal && <span className="text-[7px] font-bold text-[#2d8d9b] mb-1 group-hover:text-white/80">SIZE: {currentVal}</span>}
+                                                             {currentVal && <span className="text-[7px] font-bold text-[#C82A2B] mb-1 group-hover:text-white/80">SIZE: {currentVal}</span>}
                                                              <div className="flex items-baseline gap-1 mt-2">
-                                                                <span className="text-xl font-black italic tracking-tighter text-[#3a525d] group-hover:text-white">{metricValue}</span>
+                                                                <span className="text-xl font-black italic tracking-tighter text-zinc-900 group-hover:text-white">{metricValue}</span>
                                                                 <span className="text-[8px] font-black uppercase text-zinc-300 group-hover:text-white/40">{chart.unit}</span>
                                                              </div>
                                                           </div>
@@ -1038,12 +1038,12 @@ function MeasurementEntryContent() {
                                           return (
                                             <div key={`${prod.id}-${label}`} className="space-y-1.5">
                                               <div className="flex items-center justify-between">
-                                                <label className="text-[10px] font-black uppercase tracking-widest text-[#3a525d] flex items-center gap-1.5">
+                                                <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900 flex items-center gap-1.5">
                                                   <span>{label}</span>
                                                   {field?.description && (
                                                     <span 
                                                       title={field.description}
-                                                      className="cursor-help inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#2d8d9b]/10 text-[#2d8d9b] hover:bg-[#2d8d9b] hover:text-white transition-all text-[9px]"
+                                                      className="cursor-help inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#C82A2B]/10 text-[#C82A2B] hover:bg-[#C82A2B] hover:text-white transition-all text-[9px]"
                                                     >
                                                       <Info size={10} strokeWidth={2.5} />
                                                     </span>
@@ -1062,7 +1062,7 @@ function MeasurementEntryContent() {
                                                 type="number" 
                                                 step="0.1" 
                                                 required={field?.is_required}
-                                                className={historyVal ? 'border-[#2d8d9b]/20 bg-white shadow-sm' : 'bg-white shadow-sm border-zinc-100'}
+                                                className={historyVal ? 'border-[#C82A2B]/20 bg-white shadow-sm' : 'bg-white shadow-sm border-zinc-100'}
                                               />
                                               {field?.description && (
                                                 <p className="text-[10px] text-zinc-400 font-medium italic leading-tight pl-0.5">
@@ -1082,15 +1082,15 @@ function MeasurementEntryContent() {
 
                     <div className="md:col-span-2 pt-6 border-t border-zinc-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-zinc-50/80 p-4 rounded-2xl border border-zinc-200/60">
                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-[#2d8d9b]/10 border border-[#2d8d9b]/20 flex items-center justify-center text-[#2d8d9b] font-black text-sm shrink-0">
+                          <div className="w-10 h-10 rounded-xl bg-[#C82A2B]/10 border border-[#C82A2B]/20 flex items-center justify-center text-[#C82A2B] font-black text-sm shrink-0">
                              {currentUser?.fullName?.charAt(0) || <User size={18} />}
                           </div>
                           <div>
                              <div className="flex items-center gap-2">
-                                <span className="text-[12px] font-black uppercase text-[#3a525d] tracking-wide">
+                                <span className="text-[12px] font-black uppercase text-zinc-900 tracking-wide">
                                    {currentUser?.fullName || currentUser?.email || 'Active Staff'}
                                 </span>
-                                <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#2d8d9b]/15 text-[#2d8d9b]">
+                                <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#C82A2B]/15 text-[#C82A2B]">
                                    {currentUser?.role || 'Staff'}
                                 </span>
                              </div>
@@ -1119,7 +1119,7 @@ function MeasurementEntryContent() {
                              <Clock size={16} />
                           </div>
                           <div className="flex flex-col">
-                             <span className="text-xs font-black uppercase text-[#3a525d] tracking-wide">
+                             <span className="text-xs font-black uppercase text-zinc-900 tracking-wide">
                                 Submits to Admin Approval Queue
                              </span>
                              <span className="text-[10px] text-zinc-400 font-medium">
@@ -1134,7 +1134,7 @@ function MeasurementEntryContent() {
                                 type="button" 
                                 variant="secondary"
                                 onClick={() => setIsEditingMeasurement(false)}
-                                className="h-16 px-8 rounded-2xl bg-zinc-100 hover:bg-zinc-200 text-[#3a525d] font-black uppercase text-[10px] tracking-wider"
+                                className="h-16 px-8 rounded-2xl bg-zinc-100 hover:bg-zinc-200 text-zinc-900 font-black uppercase text-[10px] tracking-wider"
                              >
                                 Cancel
                              </Button>
@@ -1181,7 +1181,7 @@ export default function MeasurementEntryPage() {
       fallback={
         <div className="min-h-screen flex items-center justify-center p-8 bg-zinc-50/50">
           <div className="flex flex-col items-center gap-3">
-            <div className="w-10 h-10 border-4 border-[#2d8d9b] border-t-transparent rounded-full animate-spin" />
+            <div className="w-10 h-10 border-4 border-[#C82A2B] border-t-transparent rounded-full animate-spin" />
             <p className="text-xs font-black uppercase tracking-widest text-zinc-400">Loading Measurement Workspace...</p>
           </div>
         </div>

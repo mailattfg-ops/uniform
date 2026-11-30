@@ -213,7 +213,7 @@ export default function DashboardPage() {
     return (
       <div className="bg-white border border-zinc-200 rounded-[2rem] p-5 shadow-sm space-y-4">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-black uppercase tracking-wider text-[#3a525d]">
+          <span className="text-xs font-black uppercase tracking-wider text-zinc-900">
             {monthNames[month]} {year}
           </span>
           <div className="flex items-center gap-1.5">
@@ -416,10 +416,10 @@ export default function DashboardPage() {
           {/* Card 3: Total Recorded Sessions */}
           <div className="bg-white border border-zinc-100 rounded-[2rem] p-6 shadow-sm hover:shadow-xl transition-all space-y-3">
             <div className="flex items-center justify-between">
-              <div className="w-12 h-12 rounded-2xl bg-[#2d8d9b]/10 text-[#2d8d9b] flex items-center justify-center">
+              <div className="w-12 h-12 rounded-2xl bg-[#C82A2B]/10 text-[#C82A2B] flex items-center justify-center">
                 <History size={22} />
               </div>
-              <span className="px-2 py-0.5 rounded-md text-[8px] font-black uppercase tracking-wider bg-[#2d8d9b]/10 text-[#2d8d9b]">
+              <span className="px-2 py-0.5 rounded-md text-[8px] font-black uppercase tracking-wider bg-[#C82A2B]/10 text-[#C82A2B]">
                 Archive
               </span>
             </div>
@@ -562,7 +562,7 @@ export default function DashboardPage() {
             </Link>
 
             <div className="bg-white border border-zinc-100 rounded-[2rem] p-6 shadow-sm flex items-center gap-5">
-              <div className="w-14 h-14 rounded-2xl bg-[#2d8d9b] flex items-center justify-center shrink-0 shadow-lg shadow-[#2d8d9b]/20">
+              <div className="w-14 h-14 rounded-2xl bg-[#C82A2B] flex items-center justify-center shrink-0 shadow-lg shadow-[#C82A2B]/20">
                 <ShieldCheck size={22} className="text-white" />
               </div>
               <div className="flex-1 min-w-0">
@@ -609,7 +609,7 @@ export default function DashboardPage() {
     const quickLinks = [
       { icon: Users, label: 'Members Directory', sub: 'View all registered members', href: `/customers/${orgId}?tab=entities`, color: 'bg-[#9E1B1D]' },
       { icon: ReceiptText, label: 'Account Statement', sub: 'View invoices & payments', href: `/customers/${orgId}?tab=ledger`, color: 'bg-[#C82A2B]' },
-      { icon: History, label: 'Measurement History', sub: 'View captured measurements', href: '/measurements/history', color: 'bg-[#3a525d]' },
+      { icon: History, label: 'Measurement History', sub: 'View captured measurements', href: '/measurements/history', color: 'bg-[#9E1B1D]' },
     ];
 
     const statCards = [
@@ -808,7 +808,7 @@ export default function DashboardPage() {
       description: 'Production job cards, cutting, stitching and finishing lots, PO review gate',
       icon: Factory,
       href: '/factory/job-cards',
-      color: 'bg-slate-700/10 text-[#3a525d] border-slate-700/20 hover:border-[#3a525d]',
+      color: 'bg-slate-700/10 text-zinc-900 border-slate-700/20 hover:border-[#9E1B1D]',
       badge: `${stats?.jobCardsInProduction || 0} In Production`,
       allowed: isFactoryUser
     },
@@ -1210,18 +1210,18 @@ export default function DashboardPage() {
       </DashboardCardGroup>
 
       {/* ── 5. DELIVERY SCHEDULE REGISTRY & CALENDAR ─────────────────────────── */}
-      <div className="bg-white/80 backdrop-blur-xs rounded-[2rem] border border-[#fce4d4] p-6 shadow-xs hover:border-[#C82A2B]/30 transition-all duration-300 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#fce4d4]/60">
+      <div className="bg-white/80 backdrop-blur-xs rounded-[2rem] border border-[#C82A2B]/15 p-6 shadow-xs hover:border-[#C82A2B]/30 transition-all duration-300 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#C82A2B]/10">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-[#3a525d]/5 text-[#3a525d] flex items-center justify-center shrink-0 border border-[#3a525d]/10">
+            <div className="w-10 h-10 rounded-2xl bg-[#9E1B1D]/5 text-zinc-900 flex items-center justify-center shrink-0 border border-[#9E1B1D]/10">
               <Calendar size={20} strokeWidth={2.2} />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base font-black italic tracking-tight text-[#3a525d]">
+                <h2 className="text-base font-black italic tracking-tight text-zinc-900">
                   Delivery Schedule Registry
                 </h2>
-                <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-[#2d8d9b]/10 text-[#2d8d9b] border border-[#2d8d9b]/20">
+                <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-[#C82A2B]/10 text-[#C82A2B] border border-[#C82A2B]/20">
                   Timeline & Dispatch
                 </span>
               </div>
@@ -1231,7 +1231,7 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <span className="px-3.5 py-1.5 rounded-xl bg-white border border-[#fce4d4] text-[10px] font-black uppercase tracking-wider text-[#3a525d] shadow-xs">
+          <span className="px-3.5 py-1.5 rounded-xl bg-white border border-[#C82A2B]/15 text-[10px] font-black uppercase tracking-wider text-zinc-900 shadow-xs">
             {allQuotations.length} Orders Tracked
           </span>
         </div>
@@ -1260,16 +1260,16 @@ export default function DashboardPage() {
                     <div
                       key={q.id || idx}
                       onClick={() => q.id && handleOpenDetailModal(q.id)}
-                      className="bg-white border border-zinc-150 rounded-2xl p-4 flex justify-between items-center text-xs shadow-xs transition-all hover:border-[#2d8d9b] hover:shadow-md cursor-pointer active:scale-[0.99] select-none"
+                      className="bg-white border border-zinc-150 rounded-2xl p-4 flex justify-between items-center text-xs shadow-xs transition-all hover:border-[#C82A2B] hover:shadow-md cursor-pointer active:scale-[0.99] select-none"
                     >
                       <div>
-                        <p className="font-black text-[#3a525d] text-sm truncate max-w-[280px]">{q.title}</p>
+                        <p className="font-black text-zinc-900 text-sm truncate max-w-[280px]">{q.title}</p>
                         <p className="text-[10px] font-bold text-zinc-400 mt-0.5">
                           Client: {q.organizations?.name || q.organization?.name || 'Unknown'}
                         </p>
                       </div>
                       <div className="text-right flex flex-col items-end">
-                        <p className="font-black text-[#2d8d9b] text-sm font-mono">₹{parseFloat(q.final_quote_value || 0).toFixed(0)}</p>
+                        <p className="font-black text-[#C82A2B] text-sm font-mono">₹{parseFloat(q.final_quote_value || 0).toFixed(0)}</p>
                         <span className="px-2 py-0.5 mt-1 rounded text-[8.5px] font-black uppercase bg-emerald-50 text-emerald-600 border border-emerald-150">
                           {q.status || 'Pending'}
                         </span>
@@ -1279,9 +1279,9 @@ export default function DashboardPage() {
                 </div>
               </div>
             ) : (
-              <div className="bg-zinc-50/80 border border-[#fce4d4] border-dashed rounded-3xl p-10 text-center text-zinc-400 flex flex-col justify-center items-center min-h-[260px]">
+              <div className="bg-zinc-50/80 border border-[#C82A2B]/15 border-dashed rounded-3xl p-10 text-center text-zinc-400 flex flex-col justify-center items-center min-h-[260px]">
                 <Calendar className="text-zinc-300 mb-3" size={32} />
-                <p className="text-[10px] font-black uppercase tracking-wider text-[#3a525d]">Select a highlighted date</p>
+                <p className="text-[10px] font-black uppercase tracking-wider text-zinc-900">Select a highlighted date</p>
                 <p className="text-[11px] font-medium text-zinc-400 mt-1.5 max-w-[260px] mx-auto leading-relaxed">
                   Click on calendar dates marked with green dots to view scheduled delivery orders.
                 </p>
@@ -1328,15 +1328,15 @@ export default function DashboardPage() {
         </button>
 
         {/* Slide-out Drawer Panel */}
-        <div className="w-[360px] sm:w-[420px] h-full bg-white/95 backdrop-blur-md border-l border-y border-[#fce4d4] rounded-l-3xl shadow-2xl flex flex-col overflow-hidden">
+        <div className="w-[360px] sm:w-[420px] h-full bg-white/95 backdrop-blur-md border-l border-y border-[#C82A2B]/15 rounded-l-3xl shadow-2xl flex flex-col overflow-hidden">
           {/* Drawer Header */}
-          <div className="p-5 border-b border-[#fce4d4] bg-[#fdfbf7] flex items-center justify-between">
+          <div className="p-5 border-b border-[#C82A2B]/15 bg-[#fdfbf7] flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-[#C82A2B]/15 text-[#C82A2B] flex items-center justify-center">
                 <CheckSquare size={18} />
               </div>
               <div>
-                <h3 className="text-sm font-black italic tracking-tight text-[#3a525d]">
+                <h3 className="text-sm font-black italic tracking-tight text-zinc-900">
                   My Priority Tasks
                 </h3>
                 <p className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider">
@@ -1351,7 +1351,7 @@ export default function DashboardPage() {
                 onClick={() => setIsTaskDrawerPinned(prev => !prev)}
                 className={`p-1.5 rounded-lg border transition-all ${
                   isTaskDrawerPinned 
-                    ? 'bg-[#3a525d] text-white border-[#3a525d]' 
+                    ? 'bg-[#9E1B1D] text-white border-[#9E1B1D]' 
                     : 'bg-white text-zinc-400 border-zinc-200 hover:text-zinc-700'
                 }`}
                 title={isTaskDrawerPinned ? "Unpin drawer" : "Pin drawer open"}
@@ -1395,7 +1395,7 @@ export default function DashboardPage() {
                 onClick={() => setTaskFilter('all')}
                 className={`flex-1 py-1 text-[9px] font-black uppercase rounded-lg transition-all ${
                   taskFilter === 'all' 
-                    ? 'bg-[#3a525d] text-white' 
+                    ? 'bg-[#9E1B1D] text-white' 
                     : 'bg-zinc-100 text-zinc-500 hover:bg-zinc-200'
                 }`}
               >
@@ -1406,7 +1406,7 @@ export default function DashboardPage() {
                 onClick={() => setTaskFilter('pending')}
                 className={`flex-1 py-1 text-[9px] font-black uppercase rounded-lg transition-all ${
                   taskFilter === 'pending' 
-                    ? 'bg-[#3a525d] text-white' 
+                    ? 'bg-[#9E1B1D] text-white' 
                     : 'bg-zinc-100 text-zinc-500 hover:bg-zinc-200'
                 }`}
               >
@@ -1417,7 +1417,7 @@ export default function DashboardPage() {
                 onClick={() => setTaskFilter('completed')}
                 className={`flex-1 py-1 text-[9px] font-black uppercase rounded-lg transition-all ${
                   taskFilter === 'completed' 
-                    ? 'bg-[#3a525d] text-white' 
+                    ? 'bg-[#9E1B1D] text-white' 
                     : 'bg-zinc-100 text-zinc-500 hover:bg-zinc-200'
                 }`}
               >
@@ -1431,7 +1431,7 @@ export default function DashboardPage() {
             {filteredTasks.length === 0 ? (
               <div className="py-12 text-center text-zinc-400">
                 <CheckCircle2 size={32} className="mx-auto text-emerald-500 mb-2 opacity-70" />
-                <p className="text-xs font-bold text-[#3a525d]">All Caught Up!</p>
+                <p className="text-xs font-bold text-zinc-900">All Caught Up!</p>
                 <p className="text-[10px] text-zinc-400 mt-0.5">No tasks match this filter.</p>
               </div>
             ) : (
@@ -1443,7 +1443,7 @@ export default function DashboardPage() {
                     className={`p-3.5 rounded-2xl border transition-all ${
                       isDone 
                         ? 'bg-zinc-50/70 border-zinc-200 opacity-65' 
-                        : 'bg-white border-[#fce4d4] hover:border-[#C82A2B] shadow-2xs'
+                        : 'bg-white border-[#C82A2B]/15 hover:border-[#C82A2B] shadow-2xs'
                     }`}
                   >
                     <div className="flex items-start gap-3">
@@ -1470,7 +1470,7 @@ export default function DashboardPage() {
                             {task.badge}
                           </span>
                         </div>
-                        <h4 className={`text-xs font-bold text-[#3a525d] leading-snug ${isDone ? 'line-through text-zinc-400' : ''}`}>
+                        <h4 className={`text-xs font-bold text-zinc-900 leading-snug ${isDone ? 'line-through text-zinc-400' : ''}`}>
                           {task.title}
                         </h4>
                         <p className="text-[10px] text-zinc-400 mt-0.5 line-clamp-2">
@@ -1479,7 +1479,7 @@ export default function DashboardPage() {
                         <div className="mt-2 pt-2 border-t border-zinc-100 flex items-center justify-end">
                           <Link
                             href={task.actionHref}
-                            className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-[#2d8d9b] hover:text-[#3a525d] group"
+                            className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-[#C82A2B] hover:text-zinc-900 group"
                           >
                             <span>{task.actionText}</span>
                             <ArrowUpRight size={10} className="group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
@@ -1540,7 +1540,7 @@ export default function DashboardPage() {
                   <div className="grid grid-cols-2 gap-4">
                     <div className="p-4 bg-zinc-50/50 border border-zinc-150 rounded-2xl">
                       <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400">Quotation Type</p>
-                      <p className="text-xs font-black text-[#3a525d] mt-1">
+                      <p className="text-xs font-black text-zinc-900 mt-1">
                         {(selectedQuoteDetail.metrics_summary?.quotation_type === 'READYMADE' || selectedQuoteDetail.metrics_summary?.quotation_type === 'STANDARD' || !selectedQuoteDetail.metrics_summary?.quotation_type) && 'Readymades'}
                         {selectedQuoteDetail.metrics_summary?.quotation_type === 'FABRIC' && 'fabrics'}
                         {selectedQuoteDetail.metrics_summary?.quotation_type === 'ACCESSORIES' && 'accessories'}
@@ -1554,7 +1554,7 @@ export default function DashboardPage() {
 
                     <div className="p-4 bg-zinc-50/50 border border-zinc-150 rounded-2xl">
                       <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400">Total Production Time</p>
-                      <p className="text-xs font-black text-[#3a525d] mt-1">
+                      <p className="text-xs font-black text-zinc-900 mt-1">
                         {selectedQuoteDetail.total_estimated_time || `${selectedQuoteDetail.production_days_estimate * 8} Hours`}
                       </p>
                       <p className="text-[8px] font-bold text-zinc-400 uppercase tracking-widest mt-0.5">
@@ -1562,16 +1562,16 @@ export default function DashboardPage() {
                       </p>
                     </div>
 
-                    <div className="p-4 bg-[#2d8d9b]/5 border border-[#2d8d9b]/15 rounded-2xl">
-                      <p className="text-[9px] font-black uppercase tracking-widest text-[#2d8d9b]">Target Delivery Date</p>
-                      <p className="text-xs font-black text-[#2d8d9b] mt-1">
+                    <div className="p-4 bg-[#C82A2B]/5 border border-[#C82A2B]/15 rounded-2xl">
+                      <p className="text-[9px] font-black uppercase tracking-widest text-[#C82A2B]">Target Delivery Date</p>
+                      <p className="text-xs font-black text-[#C82A2B] mt-1">
                         {formatDate(selectedQuoteDetail.expected_delivery_date)}
                       </p>
                     </div>
 
                     <div className="p-4 bg-zinc-50/50 border border-zinc-150 rounded-2xl">
                       <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400">Group Design Collection</p>
-                      <p className="text-xs font-black text-[#2d8d9b] mt-1 font-mono">
+                      <p className="text-xs font-black text-[#C82A2B] mt-1 font-mono">
                         {selectedQuoteDetail.group_design_number?.code || '—'}
                       </p>
                     </div>
@@ -1579,11 +1579,11 @@ export default function DashboardPage() {
 
                   {/* Products / Sets Listing */}
                   <div className="space-y-3">
-                    <h4 className="text-[9px] font-black uppercase tracking-widest text-[#3a525d]">Garment Line Items Breakdown</h4>
+                    <h4 className="text-[9px] font-black uppercase tracking-widest text-zinc-900">Garment Line Items Breakdown</h4>
                     <div className="border border-zinc-150 rounded-2xl overflow-hidden bg-white shadow-sm">
                       <table className="w-full text-left border-collapse">
                         <thead>
-                          <tr className="bg-zinc-50 text-[9px] font-black uppercase tracking-widest text-[#3a525d] border-b border-zinc-150">
+                          <tr className="bg-zinc-50 text-[9px] font-black uppercase tracking-widest text-zinc-900 border-b border-zinc-150">
                             <th className="p-3 pl-4 text-center">Garment Line</th>
                             <th className="p-3 text-center">Fabric Style</th>
                             <th className="p-3 text-center">Design Ref</th>
@@ -1605,7 +1605,7 @@ export default function DashboardPage() {
                               const productsList = item.size_breakdown.products || [];
                               firstCell = (
                                 <div className="space-y-1 py-1">
-                                  <div className="font-black text-[#2d8d9b] uppercase text-[11px]">🎁 SET: {setName}</div>
+                                  <div className="font-black text-[#C82A2B] uppercase text-[11px]">🎁 SET: {setName}</div>
                                   <ul className="list-disc list-inside pl-2 text-zinc-500 text-[10px] space-y-0.5 font-bold">
                                     {productsList.map((p: any, pIdx: number) => (
                                       <li key={pIdx}>
@@ -1619,7 +1619,7 @@ export default function DashboardPage() {
                             } else if (deptName) {
                               firstCell = (
                                 <div className="space-y-0.5 py-1">
-                                  <div className="font-black text-[#3a525d] uppercase text-[11px]">{deptName}</div>
+                                  <div className="font-black text-zinc-900 uppercase text-[11px]">{deptName}</div>
                                   <div className="text-zinc-600 text-xs font-semibold">{pTypeName}</div>
                                 </div>
                               );
@@ -1627,7 +1627,7 @@ export default function DashboardPage() {
                               const fabric = fabricsList.find((f: any) => String(f.id) === String(fabricId));
                               fabricCell = <span className="text-zinc-600">{fabric?.brand_name || fabric?.name || 'Custom Fabric'}</span>;
                             } else {
-                              firstCell = <span className="font-black text-[#3a525d]">{pTypeName}</span>;
+                              firstCell = <span className="font-black text-zinc-900">{pTypeName}</span>;
                               const fabricId = item.size_breakdown?.fabric_id;
                               const fabric = fabricsList.find((f: any) => String(f.id) === String(fabricId));
                               fabricCell = <span className="text-zinc-650">{fabric?.brand_name || fabric?.name || 'Custom Fabric'}</span>;
@@ -1641,7 +1641,7 @@ export default function DashboardPage() {
                                   {item.size_breakdown?.product_design_number || item.size_breakdown?.design_number || '—'}
                                 </td>
                                 <td className="p-3 text-right font-black">{qty}</td>
-                                <td className="p-3 text-right font-black text-[#2d8d9b] font-mono pr-4">
+                                <td className="p-3 text-right font-black text-[#C82A2B] font-mono pr-4">
                                   ₹{Number(item.total_price || 0).toFixed(0)}
                                 </td>
                               </tr>
@@ -1654,9 +1654,9 @@ export default function DashboardPage() {
                 </div>
 
                 {/* Financial overview column */}
-                <div className="p-6 bg-[#2d8d9b]/5 border border-[#2d8d9b]/15 rounded-[2rem] flex flex-col justify-between h-full">
+                <div className="p-6 bg-[#C82A2B]/5 border border-[#C82A2B]/15 rounded-[2rem] flex flex-col justify-between h-full">
                   <div className="space-y-4">
-                    <div className="flex items-center gap-2 text-[#3a525d] border-b border-zinc-200/50 pb-3">
+                    <div className="flex items-center gap-2 text-zinc-900 border-b border-zinc-200/50 pb-3">
                       <Scale size={16} />
                       <h4 className="text-[10px] font-black uppercase tracking-widest">Financial Breakdown</h4>
                     </div>
@@ -1664,11 +1664,11 @@ export default function DashboardPage() {
                     <div className="space-y-3 font-semibold text-zinc-600">
                       <div className="flex justify-between">
                         <span>Total Items:</span>
-                        <span className="font-black text-[#3a525d]">{selectedQuoteDetail.metrics_summary?.total_entities || 0} Units</span>
+                        <span className="font-black text-zinc-900">{selectedQuoteDetail.metrics_summary?.total_entities || 0} Units</span>
                       </div>
                       <div className="flex justify-between">
                         <span>Total Expenses:</span>
-                        <span className="font-mono font-black text-[#3a525d]">₹{Number(selectedQuoteDetail.estimated_expenses || 0).toFixed(2)}</span>
+                        <span className="font-mono font-black text-zinc-900">₹{Number(selectedQuoteDetail.estimated_expenses || 0).toFixed(2)}</span>
                       </div>
                       <div className="flex justify-between text-green-600">
                         <span>Profit Markup:</span>
@@ -1684,8 +1684,8 @@ export default function DashboardPage() {
                   </div>
 
                   <div className="border-t border-zinc-200/60 pt-4 mt-6">
-                    <p className="text-[9px] font-black uppercase tracking-widest text-[#2d8d9b] opacity-60">Total Contract Value</p>
-                    <p className="text-3xl font-black italic tracking-tighter text-[#2d8d9b] font-mono mt-1">
+                    <p className="text-[9px] font-black uppercase tracking-widest text-[#C82A2B] opacity-60">Total Contract Value</p>
+                    <p className="text-3xl font-black italic tracking-tighter text-[#C82A2B] font-mono mt-1">
                       ₹{Number(selectedQuoteDetail.final_quote_value || 0).toLocaleString(undefined, {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2,
@@ -1716,7 +1716,7 @@ export default function DashboardPage() {
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-zinc-950/20 backdrop-blur-[1px]">
           <div className="bg-white px-6 py-4 rounded-2xl shadow-xl flex items-center gap-3 border border-zinc-150">
             <div className="w-5 h-5 border-2 border-[#C82A2B] border-t-transparent rounded-full animate-spin"></div>
-            <span className="font-bold text-xs text-[#3a525d]">Loading order details...</span>
+            <span className="font-bold text-xs text-zinc-900">Loading order details...</span>
           </div>
         </div>
       )}

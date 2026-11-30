@@ -33,7 +33,7 @@ export const SchoolTable: React.FC = () => {
           </div>
           <div>
             <p className="font-bold text-[13px] tracking-tight text-foreground leading-none">{s.name}</p>
-            <p className="text-[9px] text-[#2d8d9b] font-bold uppercase tracking-[0.1em] mt-1.5 opacity-80">ID-{s.id}</p>
+            <p className="text-[9px] text-[#C82A2B] font-bold uppercase tracking-[0.1em] mt-1.5 opacity-80">ID-{s.id}</p>
           </div>
         </div>
       ),

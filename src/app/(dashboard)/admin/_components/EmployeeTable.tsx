@@ -24,7 +24,7 @@ export const EmployeeTable: React.FC = () => {
       header: 'Employee Name',
       accessor: (e) => (
         <div className="flex items-center gap-4">
-          <div className="w-10 h-10 rounded-xl bg-[#2d8d9b]/10 flex items-center justify-center text-[#2d8d9b] shadow-sm">
+          <div className="w-10 h-10 rounded-xl bg-[#C82A2B]/10 flex items-center justify-center text-[#C82A2B] shadow-sm">
             <UserCheck size={18} />
           </div>
           <div>
@@ -38,8 +38,8 @@ export const EmployeeTable: React.FC = () => {
       header: 'Professional Role',
       accessor: (e) => (
         <div className="flex items-center gap-2">
-          <Briefcase size={12} className="text-[#8b6b5a]" />
-          <span className="text-[11px] font-bold text-[#8b6b5a] uppercase tracking-widest">{e.role}</span>
+          <Briefcase size={12} className="text-zinc-500" />
+          <span className="text-[11px] font-bold text-zinc-500 uppercase tracking-widest">{e.role}</span>
         </div>
       ),
     },

@@ -268,7 +268,7 @@ export const Select: React.FC<SelectProps> = ({
   return (
     <div className={`flex flex-col gap-1.5 w-full group relative ${wrapperClassName} ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`} ref={containerRef}>
       {label && (
-        <label className={`text-[10px] font-black uppercase tracking-[0.2em] text-[#8b6b5a] ml-1 transition-colors ${!disabled ? 'group-focus-within:text-[#C82A2B]' : ''}`}>
+        <label className={`text-[10px] font-black uppercase tracking-[0.2em] text-zinc-500 ml-1 transition-colors ${!disabled ? 'group-focus-within:text-[#C82A2B]' : ''}`}>
           {label} {required && <span className="text-red-500">*</span>}
         </label>
       )}

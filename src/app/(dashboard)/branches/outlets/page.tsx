@@ -355,11 +355,11 @@ export default function BranchOutletsPage() {
       {/* Summary KPI Cards in Forma Style */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-[2rem] border border-zinc-200 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-[#3a525d]/10 text-zinc-900 flex items-center justify-center shadow-inner">
+          <div className="w-12 h-12 rounded-2xl bg-[#9E1B1D]/10 text-zinc-900 flex items-center justify-center shadow-inner">
             <Building2 size={24} />
           </div>
           <div>
-            <p className="text-[10px] font-black uppercase tracking-widest text-[#8b6b5a]">
+            <p className="text-[10px] font-black uppercase tracking-widest text-zinc-500">
               {isAdmin ? 'Active Branch Network' : 'Assigned Branch'}
             </p>
             <p className="text-2xl font-black text-zinc-900 leading-none mt-1">
@@ -376,7 +376,7 @@ export default function BranchOutletsPage() {
             <MapPin size={24} />
           </div>
           <div>
-            <p className="text-[10px] font-black uppercase tracking-widest text-[#8b6b5a]">Regional Zones</p>
+            <p className="text-[10px] font-black uppercase tracking-widest text-zinc-500">Regional Zones</p>
             <p className="text-2xl font-black text-[#9E1B1D] leading-none mt-1">
               {isAdmin ? zones.length : zones.filter(z => z.branch_id === currentUser?.branchId).length}
             </p>
@@ -391,7 +391,7 @@ export default function BranchOutletsPage() {
             <Users size={24} />
           </div>
           <div>
-            <p className="text-[10px] font-black uppercase tracking-widest text-[#8b6b5a]">Workforce & Logins</p>
+            <p className="text-[10px] font-black uppercase tracking-widest text-zinc-500">Workforce & Logins</p>
             <p className="text-2xl font-black text-emerald-600 leading-none mt-1">
               {isAdmin ? branchEmployees.length : branchEmployees.filter(e => e.branch_id === currentUser?.branchId).length} Staff
             </p>
@@ -406,7 +406,7 @@ export default function BranchOutletsPage() {
             <ShieldCheck size={24} />
           </div>
           <div>
-            <p className="text-[10px] font-black uppercase tracking-widest text-[#8b6b5a]">Data & Stock Isolation</p>
+            <p className="text-[10px] font-black uppercase tracking-widest text-zinc-500">Data & Stock Isolation</p>
             <p className="text-2xl font-black text-purple-700 leading-none mt-1">Enforced</p>
             <p className="text-[9px] font-bold text-zinc-400 mt-1">Multi-tenant security per branch</p>
           </div>
@@ -500,7 +500,7 @@ export default function BranchOutletsPage() {
                 Reset Filters
               </button>
             )}
-            <span className="text-[10px] font-bold text-[#8b6b5a] uppercase tracking-widest bg-white px-3 py-1 rounded-full border border-zinc-200">
+            <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest bg-white px-3 py-1 rounded-full border border-zinc-200">
               Showing {filteredBranches.length} of {visibleBranches.length} {visibleBranches.length === 1 ? 'Location' : 'Locations'}
             </span>
           </div>
@@ -520,7 +520,7 @@ export default function BranchOutletsPage() {
             return (
               <div 
                 key={branch.id} 
-                className="bg-white rounded-[2.5rem] border border-zinc-200 shadow-sm overflow-hidden flex flex-col justify-between hover:shadow-xl hover:shadow-[#2d8d9b]/5 transition-all duration-300 group"
+                className="bg-white rounded-[2.5rem] border border-zinc-200 shadow-sm overflow-hidden flex flex-col justify-between hover:shadow-xl hover:shadow-[#C82A2B]/5 transition-all duration-300 group"
               >
                 <div className="p-6 space-y-4">
                   {/* Card Top / Header */}
@@ -553,9 +553,9 @@ export default function BranchOutletsPage() {
                   </div>
 
                   {/* Branch Assigned Personnel / Staff */}
-                  <div className="bg-[#fce4d4]/10 p-4 rounded-2xl border border-zinc-200 space-y-2">
+                  <div className="bg-[#FFF1F1]/10 p-4 rounded-2xl border border-zinc-200 space-y-2">
                     <div className="flex justify-between items-center text-xs font-black text-zinc-900">
-                      <span className="flex items-center gap-1.5 uppercase text-[10px] tracking-wider text-[#8b6b5a]">
+                      <span className="flex items-center gap-1.5 uppercase text-[10px] tracking-wider text-zinc-500">
                         <Users className="w-3.5 h-3.5 text-[#9E1B1D]" />
                         Assigned Personnel ({assignedEmployees.length})
                       </span>
@@ -646,9 +646,9 @@ export default function BranchOutletsPage() {
                   </div>
 
                   {/* Branch Assigned Zones */}
-                  <div className="bg-[#fce4d4]/10 p-4 rounded-2xl border border-zinc-200 space-y-2">
+                  <div className="bg-[#FFF1F1]/10 p-4 rounded-2xl border border-zinc-200 space-y-2">
                     <div className="flex justify-between items-center text-xs font-black text-zinc-900">
-                      <span className="flex items-center gap-1.5 uppercase text-[10px] tracking-wider text-[#8b6b5a]">
+                      <span className="flex items-center gap-1.5 uppercase text-[10px] tracking-wider text-zinc-500">
                         <MapPin className="w-3.5 h-3.5 text-[#9E1B1D]" />
                         Regional Zones ({branchZones.length})
                         {matchingZones.length > 0 && (
@@ -684,8 +684,8 @@ export default function BranchOutletsPage() {
                             key={zone.id} 
                             className={`flex justify-between items-center bg-white p-2.5 rounded-xl border text-xs transition-colors ${
                               isZoneMatch 
-                                ? 'border-[#2d8d9b] bg-zinc-900/5 ring-1 ring-[#2d8d9b]/30' 
-                                : 'border-zinc-100 hover:border-[#2d8d9b]/30'
+                                ? 'border-[#C82A2B] bg-zinc-900/5 ring-1 ring-[#C82A2B]/30' 
+                                : 'border-zinc-100 hover:border-[#C82A2B]/30'
                             }`}
                           >
                             <div className="min-w-0 pr-2">
@@ -749,9 +749,9 @@ export default function BranchOutletsPage() {
                   </div>
 
                   {/* Branch Credentials Preview */}
-                  <div className="bg-[#fce4d4]/10 p-4 rounded-2xl border border-zinc-200 space-y-2">
+                  <div className="bg-[#FFF1F1]/10 p-4 rounded-2xl border border-zinc-200 space-y-2">
                     <div className="flex justify-between items-center text-xs font-black text-zinc-900">
-                      <span className="flex items-center gap-1.5 uppercase text-[10px] tracking-wider text-[#8b6b5a]">
+                      <span className="flex items-center gap-1.5 uppercase text-[10px] tracking-wider text-zinc-500">
                         <Key className="w-3.5 h-3.5 text-[#9E1B1D]" />
                         Portal Login Accounts ({users.length})
                       </span>
@@ -801,7 +801,7 @@ export default function BranchOutletsPage() {
                       <button
                         type="button"
                         onClick={() => openAddZoneModal(branch)}
-                        className="flex items-center gap-1 text-xs font-black uppercase tracking-wider text-[#9E1B1D] hover:text-white hover:bg-zinc-900 px-3 py-1.5 rounded-xl transition border border-[#2d8d9b]/30 shadow-xs cursor-pointer"
+                        className="flex items-center gap-1 text-xs font-black uppercase tracking-wider text-[#9E1B1D] hover:text-white hover:bg-zinc-900 px-3 py-1.5 rounded-xl transition border border-[#C82A2B]/30 shadow-xs cursor-pointer"
                         title="Add Zone to this branch"
                       >
                         <MapPin className="w-3.5 h-3.5" />

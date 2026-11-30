@@ -75,7 +75,7 @@ export default function UserProfilePage() {
     return null;
   };
 
-  if (isLoading) return <div className="flex items-center justify-center p-20 min-h-[60vh]"><div className="w-12 h-12 border-4 border-[#2d8d9b]/10 border-t-[#2d8d9b] rounded-full animate-spin" /></div>;
+  if (isLoading) return <div className="flex items-center justify-center p-20 min-h-[60vh]"><div className="w-12 h-12 border-4 border-[#C82A2B]/10 border-t-[#C82A2B] rounded-full animate-spin" /></div>;
 
   const details = profile?.details;
   const role = profile?.role;
@@ -132,7 +132,7 @@ export default function UserProfilePage() {
       {/* PROFILE CORE */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <Card className="p-8 border-none bg-[#1e2a30] text-white relative overflow-hidden shadow-2xl">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-[#2d8d9b]/20 rounded-full translate-x-32 -translate-y-32 blur-3xl opacity-50" />
+          <div className="absolute top-0 right-0 w-64 h-64 bg-[#C82A2B]/20 rounded-full translate-x-32 -translate-y-32 blur-3xl opacity-50" />
           <div className="relative z-10 flex flex-col items-center">
              <div className="relative mb-8 group">
                 <div className="w-32 h-32 rounded-[3.5rem] bg-white/5 border border-white/10 p-1 backdrop-blur-xl group-hover:scale-105 transition-all">
@@ -149,7 +149,7 @@ export default function UserProfilePage() {
              
              <div className="mt-10 w-full grid grid-cols-2 gap-4 py-8 border-t border-white/5">
                 <div className="flex flex-col"><span className="text-[8px] font-black uppercase text-zinc-500 tracking-widest">STATUS</span><span className="text-xs font-black text-green-500 uppercase tracking-tighter">CORE_ACTIVE</span></div>
-                <div className="flex flex-col text-right"><span className="text-[8px] font-black uppercase text-zinc-500 tracking-widest">SECURITY</span><span className="text-xs font-black text-[#2d8d9b] uppercase tracking-tighter">V_ENCRYPTED</span></div>
+                <div className="flex flex-col text-right"><span className="text-[8px] font-black uppercase text-zinc-500 tracking-widest">SECURITY</span><span className="text-xs font-black text-[#C82A2B] uppercase tracking-tighter">V_ENCRYPTED</span></div>
              </div>
           </div>
         </Card>
@@ -158,10 +158,10 @@ export default function UserProfilePage() {
            <div className="grid grid-cols-1 sm:grid-cols-2 gap-12">
               {getDynamicDetails().map((item, i) => (
                 <div key={i} className="space-y-2 group">
-                   <div className="flex items-center gap-2 text-[10px] font-black text-[#2d8d9b] opacity-40 group-hover:opacity-100 transition-all uppercase tracking-widest">
+                   <div className="flex items-center gap-2 text-[10px] font-black text-[#C82A2B] opacity-40 group-hover:opacity-100 transition-all uppercase tracking-widest">
                       <item.icon size={12} /> {item.label}
                    </div>
-                   <p className="text-2xl font-black tracking-tighter text-[#3a525d] truncate leading-tight">{item.val || '--'}</p>
+                   <p className="text-2xl font-black tracking-tighter text-zinc-900 truncate leading-tight">{item.val || '--'}</p>
                 </div>
               ))}
            </div>
@@ -173,8 +173,8 @@ export default function UserProfilePage() {
         <div className="space-y-8">
            <div className="flex items-center justify-between border-b border-zinc-100 pb-10">
               <div>
-                 <h2 className="text-5xl font-black tracking-tighter text-[#3a525d]">Sizing Matrix</h2>
-                 <p className="text-[10px] font-black uppercase tracking-[0.4em] text-[#2d8d9b] mt-2 opacity-70">A.I POWERED FITTING INTELLIGENCE</p>
+                 <h2 className="text-5xl font-black tracking-tighter text-zinc-900">Sizing Matrix</h2>
+                 <p className="text-[10px] font-black uppercase tracking-[0.4em] text-[#C82A2B] mt-2 opacity-70">A.I POWERED FITTING INTELLIGENCE</p>
               </div>
               <div className="hidden md:flex gap-4">
                  <div className="w-16 h-16 bg-zinc-900 rounded-[2.5rem] flex items-center justify-center text-white shadow-2xl ring-4 ring-zinc-50">
@@ -193,8 +193,8 @@ export default function UserProfilePage() {
                           <div key={category} className="bg-white rounded-[2.5rem] border border-zinc-100 shadow-sm overflow-hidden flex flex-col p-8 space-y-6 transition-all hover:shadow-xl group">
                              <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-3">
-                                   <div className="w-1.5 h-6 bg-[#2d8d9b] rounded-full group-hover:h-8 transition-all" />
-                                   <h4 className="text-sm font-black uppercase tracking-widest text-[#3a525d]">{category}</h4>
+                                   <div className="w-1.5 h-6 bg-[#C82A2B] rounded-full group-hover:h-8 transition-all" />
+                                   <h4 className="text-sm font-black uppercase tracking-widest text-zinc-900">{category}</h4>
                                 </div>
                                 <div className="flex gap-2">
                                    <span className={`text-[9px] font-black uppercase px-3 py-1 rounded-lg border ${
@@ -210,10 +210,10 @@ export default function UserProfilePage() {
                              <div className="space-y-3">
                                 {display.metrics.length > 0 ? display.metrics.map((m: any) => {
                                    return (
-                                      <div key={m.label} className="flex justify-between items-center bg-zinc-50/50 p-4 rounded-2xl border border-zinc-100/50 hover:bg-white hover:border-[#2d8d9b]/20 hover:shadow-sm transition-all group/row">
-                                         <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider group-hover/row:text-[#2d8d9b] transition-colors">{m.label}</span>
+                                      <div key={m.label} className="flex justify-between items-center bg-zinc-50/50 p-4 rounded-2xl border border-zinc-100/50 hover:bg-white hover:border-[#C82A2B]/20 hover:shadow-sm transition-all group/row">
+                                         <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider group-hover/row:text-[#C82A2B] transition-colors">{m.label}</span>
                                          <div className="flex items-baseline gap-1">
-                                            <span className="text-sm font-black text-[#3a525d]">{m.value}</span>
+                                            <span className="text-sm font-black text-zinc-900">{m.value}</span>
                                          </div>
                                       </div>
                                    );
@@ -231,11 +231,11 @@ export default function UserProfilePage() {
                  {/* SPECIAL NOTES DATA NODE */}
                  <Card className="p-8 border-none bg-zinc-50 shadow-inner flex items-center gap-8 rounded-[2.5rem]">
                     <div className="w-16 h-16 bg-white rounded-2xl shadow-xl flex items-center justify-center shrink-0">
-                       <Box size={24} className="text-[#3a525d]" />
+                       <Box size={24} className="text-zinc-900" />
                     </div>
                     <div>
-                       <span className="text-[11px] font-black uppercase tracking-widest text-[#2d8d9b] block mb-2 opacity-60">TAILOR_INSTRUCTIONS</span>
-                       <p className="font-bold text-[#3a525d] italic text-sm">{latestFit.notes || 'Standard Enterprise Fitting. No custom adjustments current.'}</p>
+                       <span className="text-[11px] font-black uppercase tracking-widest text-[#C82A2B] block mb-2 opacity-60">TAILOR_INSTRUCTIONS</span>
+                       <p className="font-bold text-zinc-900 italic text-sm">{latestFit.notes || 'Standard Enterprise Fitting. No custom adjustments current.'}</p>
                     </div>
                  </Card>
               </div>
@@ -258,9 +258,9 @@ export default function UserProfilePage() {
                      <Card key={idx} className="p-6 border-none bg-white shadow-xl hover:shadow-2xl transition-all group flex items-center justify-between">
                         <div>
                            <p className="text-[10px] font-black text-zinc-300 uppercase leading-none mb-1">{formatDate(m.recorded_at)}</p>
-                           <p className="text-xl font-black text-[#3a525d]">SIZE_{m.suggested_size}</p>
+                           <p className="text-xl font-black text-zinc-900">SIZE_{m.suggested_size}</p>
                         </div>
-                        <div className="w-10 h-10 rounded-xl bg-zinc-50 flex items-center justify-center group-hover:bg-[#2d8d9b] group-hover:text-white transition-all">
+                        <div className="w-10 h-10 rounded-xl bg-zinc-50 flex items-center justify-center group-hover:bg-[#C82A2B] group-hover:text-white transition-all">
                            <ArrowRight size={18} />
                         </div>
                      </Card>

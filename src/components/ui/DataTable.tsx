@@ -844,7 +844,7 @@ export function DataTable<T extends { id: string | number }>({
                      <div className="w-12 h-12 rounded-2xl bg-zinc-50 border border-zinc-100 flex items-center justify-center text-zinc-300">
                        <Search size={24} />
                      </div>
-                     <p className="text-base font-black text-[#3a525d]">
+                     <p className="text-base font-black text-zinc-900">
                        {searchTerm 
                          ? `No records matching "${searchTerm}"` 
                          : (emptyMessage || (title ? `No ${title.toLowerCase().replace(/directory|table|registry|management|hub/gi, '').trim() || 'data'} available to display` : 'No data available to display'))}

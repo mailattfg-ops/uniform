@@ -173,7 +173,7 @@ export default function CompanySettingsPage() {
   if (isLoading) {
     return (
       <div className="p-8 flex flex-col items-center justify-center min-h-[60vh] gap-3">
-        <div className="animate-spin rounded-full h-10 w-10 border-4 border-[#2d8d9b] border-t-transparent" />
+        <div className="animate-spin rounded-full h-10 w-10 border-4 border-[#C82A2B] border-t-transparent" />
         <p className="text-xs font-black uppercase tracking-widest text-zinc-400">Loading Configuration...</p>
       </div>
     );
@@ -183,8 +183,8 @@ export default function CompanySettingsPage() {
     <div className="p-4 md:p-8 space-y-8 bg-zinc-50/50 min-h-screen">
       {/* Top Title Bar */}
       <div>
-        <h1 className="text-3xl font-black italic tracking-tight text-[#3a525d]">Company Profile Settings</h1>
-        <p className="text-xs text-[#2d8d9b] font-black uppercase tracking-[0.2em] mt-1">
+        <h1 className="text-3xl font-black italic tracking-tight text-zinc-900">Company Profile Settings</h1>
+        <p className="text-xs text-[#C82A2B] font-black uppercase tracking-[0.2em] mt-1">
           Admin Controls &gt; Company &amp; Bank Profile
         </p>
       </div>
@@ -200,7 +200,7 @@ export default function CompanySettingsPage() {
                 <Building2 size={20} />
               </div>
               <div>
-                <h3 className="text-lg font-black italic tracking-tight text-[#3a525d]">Address &amp; Contact</h3>
+                <h3 className="text-lg font-black italic tracking-tight text-zinc-900">Address &amp; Contact</h3>
                 <p className="text-[9px] text-zinc-400 font-bold uppercase tracking-wider">Public invoice &amp; proposal letterhead</p>
               </div>
             </div>
@@ -223,7 +223,7 @@ export default function CompanySettingsPage() {
                   onChange={(e) => handleInputChange('address', e.target.value)}
                   placeholder="Enter full street address, zip code..."
                   required
-                  className="w-full bg-zinc-50 border border-zinc-200 focus:border-[#2d8d9b] rounded-2xl p-4 text-xs font-bold text-zinc-700 focus:outline-none focus:ring-2 focus:ring-[#2d8d9b]/10 transition-all leading-relaxed"
+                  className="w-full bg-zinc-50 border border-zinc-200 focus:border-[#C82A2B] rounded-2xl p-4 text-xs font-bold text-zinc-700 focus:outline-none focus:ring-2 focus:ring-[#C82A2B]/10 transition-all leading-relaxed"
                 />
               </div>
 
@@ -266,7 +266,7 @@ export default function CompanySettingsPage() {
                 <Landmark size={20} />
               </div>
               <div>
-                <h3 className="text-lg font-black italic tracking-tight text-[#3a525d]">Bank Ledger Details</h3>
+                <h3 className="text-lg font-black italic tracking-tight text-zinc-900">Bank Ledger Details</h3>
                 <p className="text-[9px] text-zinc-400 font-bold uppercase tracking-wider">Printed client payment instructions</p>
               </div>
             </div>
@@ -320,7 +320,7 @@ export default function CompanySettingsPage() {
               {/* QR Code Upload Option */}
               <div className="space-y-2 mt-4 pt-4 border-t border-zinc-100">
                 <label className="text-[10px] font-black tracking-widest uppercase text-zinc-400">Payment QR Code Image</label>
-                <div className="flex flex-col sm:flex-row items-center gap-4 p-4 bg-zinc-50 rounded-2xl border-2 border-dashed border-zinc-200 hover:border-[#2d8d9b]/50 transition-all">
+                <div className="flex flex-col sm:flex-row items-center gap-4 p-4 bg-zinc-50 rounded-2xl border-2 border-dashed border-zinc-200 hover:border-[#C82A2B]/50 transition-all">
                   {settings.qr_image ? (
                     <div className="relative w-28 h-28 bg-white border border-zinc-150 rounded-xl flex items-center justify-center p-1.5 shadow-sm group flex-shrink-0">
                       <img 

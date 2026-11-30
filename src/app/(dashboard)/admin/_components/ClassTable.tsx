@@ -33,7 +33,7 @@ export const ClassTable: React.FC = () => {
           </div>
           <div>
             <p className="font-bold text-[13px] tracking-tight text-foreground leading-none">{c.name}</p>
-            <p className="text-[9px] text-[#8b6b5a] font-bold uppercase tracking-[0.1em] mt-1.5 opacity-80">Section {c.section}</p>
+            <p className="text-[9px] text-zinc-500 font-bold uppercase tracking-[0.1em] mt-1.5 opacity-80">Section {c.section}</p>
           </div>
         </div>
       ),
@@ -48,7 +48,7 @@ export const ClassTable: React.FC = () => {
        header: 'Students',
        accessor: (c) => (
          <div className="flex items-center gap-2">
-           <Grid size={12} className="text-[#2d8d9b]" />
+           <Grid size={12} className="text-[#C82A2B]" />
            <span className="text-[11px] font-black italic">{c.count}</span>
          </div>
        ),

@@ -64,18 +64,8 @@ export default function IndustryManagementPage() {
       return;
     }
 
-    if (!/^[a-zA-Z0-9\s\-\&]+$/.test(trimmedName)) {
-      toast.error('Sector Name can only contain letters, numbers, spaces, hyphens, and ampersands');
-      return;
-    }
-
-    if (trimmedType && trimmedType.length > 30) {
-      toast.error('Industry Type must be at most 30 characters');
-      return;
-    }
-
-    if (trimmedType && !/^[a-zA-Z0-9\s\-\/\&]+$/.test(trimmedType)) {
-      toast.error('Industry Type can only contain letters, numbers, spaces, hyphens, slashes, and ampersands');
+    if (trimmedType && trimmedType.length > 50) {
+      toast.error('Industry Type must be at most 50 characters');
       return;
     }
 
@@ -148,7 +138,7 @@ export default function IndustryManagementPage() {
           <Button
             onClick={() => startEdit(ind)}
             variant="none"
-            className="w-10 h-10 rounded-xl bg-[#FFF1F1] text-[#9E1B1D] hover:bg-[#2d8d9b] hover:text-white transition-all flex items-center justify-center border border-[#C82A2B]/20 p-0"
+            className="w-10 h-10 rounded-xl bg-[#FFF1F1] text-[#9E1B1D] hover:bg-[#C82A2B] hover:text-white transition-all flex items-center justify-center border border-[#C82A2B]/20 p-0"
             title="Edit Industry"
           >
             <Edit2 size={16} className="text-[#9E1B1D] shrink-0" />
@@ -229,11 +219,11 @@ export default function IndustryManagementPage() {
                         value={name}
                         onChange={(e) => {
                           const val = e.target.value;
-                          if (val.length <= 50 && /^[a-zA-Z0-9\s\-\&]*$/.test(val)) {
+                          if (val.length <= 50) {
                             setName(val);
                           }
                         }}
-                        maxLength={30}
+                        maxLength={50}
                         className="h-14 rounded-2xl border-zinc-200 focus:border-[#C82A2B] focus:ring-4 focus:ring-[#C82A2B]/10 transition-all"
                     />
                  </div>
@@ -244,11 +234,11 @@ export default function IndustryManagementPage() {
                         value={type}
                         onChange={(e) => {
                           const val = e.target.value;
-                          if (val.length <= 30 && /^[a-zA-Z0-9\s\-\/\&]*$/.test(val)) {
+                          if (val.length <= 50) {
                             setType(val);
                           }
                         }}
-                        maxLength={30}
+                        maxLength={50}
                         className="h-14 rounded-2xl border-zinc-200 focus:border-[#C82A2B] focus:ring-4 focus:ring-[#C82A2B]/10 transition-all"
                     />
                  </div>

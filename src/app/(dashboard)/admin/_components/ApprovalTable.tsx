@@ -28,7 +28,7 @@ export const ApprovalTable: React.FC = () => {
       accessor: (r) => (
         <div className="flex items-center gap-4">
           <div className={`w-10 h-10 rounded-xl flex items-center justify-center shadow-sm ${
-            r.priority === 'High' ? 'bg-error/10 text-error' : 'bg-[#2d8d9b]/10 text-[#2d8d9b]'
+            r.priority === 'High' ? 'bg-error/10 text-error' : 'bg-[#C82A2B]/10 text-[#C82A2B]'
           }`}>
             <ShieldAlert size={18} />
           </div>
@@ -44,7 +44,7 @@ export const ApprovalTable: React.FC = () => {
        accessor: (r) => (
          <div>
            <p className="font-bold text-[12px] tracking-tight">{r.studentName}</p>
-           <p className="text-[9px] text-[#2d8d9b] font-black uppercase tracking-[0.1em] mt-1">{r.module}</p>
+           <p className="text-[9px] text-[#C82A2B] font-black uppercase tracking-[0.1em] mt-1">{r.module}</p>
          </div>
        ),
     },
@@ -55,7 +55,7 @@ export const ApprovalTable: React.FC = () => {
            <div className="w-6 h-6 rounded-full bg-zinc-100 flex items-center justify-center text-[8px] font-black border border-zinc-200">
              {r.submittedBy.charAt(0)}
            </div>
-           <p className="text-[10px] font-black uppercase tracking-widest text-[#8b6b5a]">{r.submittedBy}</p>
+           <p className="text-[10px] font-black uppercase tracking-widest text-zinc-500">{r.submittedBy}</p>
          </div>
        ),
     },
@@ -78,12 +78,12 @@ export const ApprovalTable: React.FC = () => {
   return (
     <div className="space-y-6">
        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="p-8 bg-[#fce4d4]/40 border-2 border-white rounded-[2.5rem] flex items-center gap-6">
+          <div className="p-8 bg-[#FFF1F1]/40 border-2 border-white rounded-[2.5rem] flex items-center gap-6">
             <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center text-[#f2994a] shadow-sm">
               <History size={24} />
             </div>
             <div>
-              <p className="text-[10px] font-black uppercase tracking-widest text-[#8b6b5a]">Awaiting Review</p>
+              <p className="text-[10px] font-black uppercase tracking-widest text-zinc-500">Awaiting Review</p>
               <h4 className="text-3xl font-black italic tracking-tighter">14</h4>
             </div>
           </div>
