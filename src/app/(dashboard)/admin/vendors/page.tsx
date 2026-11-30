@@ -167,7 +167,7 @@ export default function VendorManagementPage() {
           <Button
             onClick={() => startEdit(v)}
             variant="none"
-            className="w-10 h-10 rounded-xl bg-[#FFF1F1] text-[#9E1B1D] hover:bg-[#2d8d9b] hover:text-white transition-all flex items-center justify-center border border-[#C82A2B]/20 p-0"
+            className="w-10 h-10 rounded-xl bg-[#FFF1F1] text-[#9E1B1D] hover:bg-[#C82A2B] hover:text-white transition-all flex items-center justify-center border border-[#C82A2B]/20 p-0"
             title="Edit Vendor"
           >
             <Edit2 size={16} className="text-[#9E1B1D] shrink-0" />

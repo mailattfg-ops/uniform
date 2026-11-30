@@ -1115,7 +1115,7 @@ export default function LeadsRegistryPage() {
         <td style="font-size: 10px; color: #4a5568; text-align: left;">
           <div style="font-weight: 600; color: #1a202c;">${formatContactPerson(l.contact_person, l.contact_title)}</div>
           ${l.contact_designation ? `<div style="color: #a0aec0; font-size: 8px;">${l.contact_designation}</div>` : ''}
-          ${l.phone ? `<div style="color: #2d8d9b; font-family: monospace; font-size: 9px; font-weight: bold; margin-top: 2px;">${formatPhoneNumber(l.phone, l.country || 'India')}</div>` : ''}
+          ${l.phone ? `<div style="color: #C82A2B; font-family: monospace; font-size: 9px; font-weight: bold; margin-top: 2px;">${formatPhoneNumber(l.phone, l.country || 'India')}</div>` : ''}
         </td>
         <td style="font-size: 10px; color: #4a5568;">${l.employees?.full_name || 'Unassigned'}</td>
         <td style="text-align: center;">
@@ -1138,11 +1138,11 @@ export default function LeadsRegistryPage() {
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #fff; color: #1a202c; padding: 24px; font-size: 11px; }
     @page { size: landscape; margin: 8mm; }
-    .report-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #3a525d; padding-bottom: 14px; margin-bottom: 14px; }
-    .brand-title { font-size: 22px; font-weight: 900; color: #3a525d; }
-    .brand-subtitle { font-size: 9px; text-transform: uppercase; letter-spacing: 2px; color: #2d8d9b; font-weight: 800; }
+    .report-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #9E1B1D; padding-bottom: 14px; margin-bottom: 14px; }
+    .brand-title { font-size: 22px; font-weight: 900; color: #9E1B1D; }
+    .brand-subtitle { font-size: 9px; text-transform: uppercase; letter-spacing: 2px; color: #C82A2B; font-weight: 800; }
     table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-    th { background: #f8fafc; border: 1px solid #cbd5e1; padding: 8px 10px; font-size: 9px; text-transform: uppercase; font-weight: 800; color: #3a525d; }
+    th { background: #f8fafc; border: 1px solid #cbd5e1; padding: 8px 10px; font-size: 9px; text-transform: uppercase; font-weight: 800; color: #9E1B1D; }
     td { border: 1px solid #e2e8f0; padding: 6px 10px; }
     tr:nth-child(even) { background: #f8fafc; }
   </style>
@@ -1152,7 +1152,7 @@ export default function LeadsRegistryPage() {
     <div>
       <div class="brand-title">FORMA APPARELS</div>
       <div class="brand-subtitle">CRM 11-Stage Commercial Sales Pipeline</div>
-      <div style="font-size: 14px; font-weight: 800; color: #2d8d9b; margin-top: 6px;">Leads Directory & Pipeline Status</div>
+      <div style="font-size: 14px; font-weight: 800; color: #C82A2B; margin-top: 6px;">Leads Directory & Pipeline Status</div>
     </div>
     <div style="text-align: right; font-size: 10px; color: #4a5568;">
       <div><strong>Printed:</strong> ${printedAt}</div>
@@ -1200,7 +1200,7 @@ export default function LeadsRegistryPage() {
           <div className="flex items-center gap-3 flex-wrap">
             <h1 className="text-4xl font-black italic tracking-tighter text-zinc-900">Leads</h1>
           </div>
-          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#2d8d9b] mt-1 opacity-70">
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#C82A2B] mt-1 opacity-70">
             Active Commercial Intake, Follow-ups &amp; Qualified Pipeline
           </p>
         </div>
@@ -3272,7 +3272,7 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
               e.stopPropagation();
               handleViewQuotation(undefined, part);
             }}
-            className="inline-flex items-center gap-1 font-mono font-black text-[#2d8d9b] hover:text-[#C82A2B] hover:underline bg-[#2d8d9b]/10 hover:bg-[#2d8d9b]/20 px-1.5 py-0.5 rounded cursor-pointer mx-0.5 align-baseline transition-colors"
+            className="inline-flex items-center gap-1 font-mono font-black text-[#C82A2B] hover:text-[#C82A2B] hover:underline bg-[#C82A2B]/10 hover:bg-[#C82A2B]/20 px-1.5 py-0.5 rounded cursor-pointer mx-0.5 align-baseline transition-colors"
             title={`Click to view quotation ${part}`}
           >
             <span>{part}</span>
@@ -3845,7 +3845,7 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
                 <div className="flex items-center gap-2">
                   <button
                     onClick={onFollowUp}
-                    className="px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider bg-teal-500 hover:bg-teal-600 text-white transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
+                    className="px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider bg-[#C82A2B] hover:bg-[#C82A2B] text-white transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
                   >
                     <MessageSquarePlus size={13} />
                     Log Order Note
@@ -4253,11 +4253,11 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
 
               {/* Feed & Commercial Stage Summary Banner */}
               {(selectedStageTab === 'Deals' || selectedStageTab === 'SO Converted' || selectedStageTab === 'Feeds') && (
-                <div className="mt-3.5 p-3 bg-gradient-to-r from-teal-50/80 via-emerald-50/40 to-slate-50 rounded-2xl border border-teal-200/60 space-y-1">
+                <div className="mt-3.5 p-3 bg-gradient-to-r from-[#FFF1F1]/80 via-emerald-50/40 to-slate-50 rounded-2xl border border-[#C82A2B]/25 space-y-1">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-teal-500 animate-pulse" />
-                      <span className="text-[10px] font-black uppercase tracking-wider text-teal-900">
+                      <span className="w-2 h-2 rounded-full bg-[#C82A2B] animate-pulse" />
+                      <span className="text-[10px] font-black uppercase tracking-wider text-[#801416]">
                         {selectedStageTab === 'Feeds' ? 'Pre-Pipeline Field Scouting Feeds' : selectedStageTab === 'Deals' ? 'Deals Commercial Stage & Feeds' : 'SO Converted Production Stage & Feeds'}
                       </span>
                     </div>

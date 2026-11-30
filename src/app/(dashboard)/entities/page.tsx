@@ -39,9 +39,9 @@ export default function EntitiesRoot() {
       description: 'Access entity member directories, manage active student/employee rosters by partner organization.',
       href: '/customers',
       icon: Building2,
-      color: 'bg-[#2d8d9b]',
-      lightColor: 'bg-[#2d8d9b]/10',
-      textColor: 'text-[#3a525d]',
+      color: 'bg-[#C82A2B]',
+      lightColor: 'bg-[#C82A2B]/10',
+      textColor: 'text-zinc-900',
       actionText: 'Open Directory'
     },
     {
@@ -59,9 +59,9 @@ export default function EntitiesRoot() {
       description: 'Review full history of member measurements, approval states, and historical fitting logs.',
       href: '/measurements/history',
       icon: History,
-      color: 'bg-[#3a525d]',
-      lightColor: 'bg-[#3a525d]/10',
-      textColor: 'text-[#3a525d]',
+      color: 'bg-[#9E1B1D]',
+      lightColor: 'bg-[#9E1B1D]/10',
+      textColor: 'text-zinc-900',
       actionText: 'View History'
     }
   ];
@@ -69,7 +69,7 @@ export default function EntitiesRoot() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
-        <div className="w-8 h-8 rounded-full border-2 border-[#2d8d9b] border-t-transparent animate-spin" />
+        <div className="w-8 h-8 rounded-full border-2 border-[#C82A2B] border-t-transparent animate-spin" />
       </div>
     );
   }
@@ -77,10 +77,10 @@ export default function EntitiesRoot() {
   return (
     <div className="space-y-8 md:space-y-12 py-4 md:py-6">
       <div className="space-y-2">
-        <h1 className="text-2xl md:text-4xl font-black italic tracking-tighter text-[#3a525d]">
+        <h1 className="text-2xl md:text-4xl font-black italic tracking-tighter text-zinc-900">
           Entity & Member Hub
         </h1>
-        <p className="text-[10px] md:text-sm font-bold text-[#2d8d9b] uppercase tracking-[0.2em] opacity-80">
+        <p className="text-[10px] md:text-sm font-bold text-[#C82A2B] uppercase tracking-[0.2em] opacity-80">
           Directory Management, Measurements & Rosters
         </p>
       </div>
@@ -109,7 +109,7 @@ export default function EntitiesRoot() {
               </p>
             </div>
 
-            <div className="relative z-10 flex items-center gap-2 text-[10px] md:text-xs font-black uppercase tracking-[0.2em] text-[#2d8d9b]">
+            <div className="relative z-10 flex items-center gap-2 text-[10px] md:text-xs font-black uppercase tracking-[0.2em] text-[#C82A2B]">
               {action.actionText}
               <ChevronRight size={14} className="group-hover:translate-x-2 transition-transform duration-300" />
             </div>

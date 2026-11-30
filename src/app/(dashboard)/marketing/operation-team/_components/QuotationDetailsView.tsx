@@ -477,7 +477,7 @@ Forma Apparels Co.`;
         <div className="flex justify-between items-start border-b border-zinc-100 pb-8 flex-wrap gap-4">
           <div className="space-y-3">
             <div className="flex items-center gap-3">
-              <span className="px-3 py-1.5 rounded-xl text-[10px] font-black uppercase bg-[#2d8d9b]/5 text-[#2d8d9b] border border-[#2d8d9b]/10 tracking-widest font-mono">
+              <span className="px-3 py-1.5 rounded-xl text-[10px] font-black uppercase bg-[#C82A2B]/5 text-[#C82A2B] border border-[#C82A2B]/10 tracking-widest font-mono">
                 {editMode ? 'Editing mode' : 'Read-only audit'}
               </span>
               <span className="px-3 py-1.5 rounded-xl text-[10px] font-black uppercase bg-zinc-50 text-zinc-500 border border-zinc-150 tracking-widest font-mono">
@@ -487,16 +487,16 @@ Forma Apparels Co.`;
 
             {editMode ? (
               <div className="space-y-2 max-w-xl">
-                <label className="text-[9px] font-black uppercase tracking-widest text-[#3a525d]">Quotation Name / Title</label>
+                <label className="text-[9px] font-black uppercase tracking-widest text-zinc-900">Quotation Name / Title</label>
                 <Input
                   value={editedTitle}
                   onChange={(e) => setEditedTitle(e.target.value)}
                   placeholder="Quotation Title"
-                  className="text-xl font-bold bg-zinc-50 focus:bg-white text-[#3a525d] rounded-xl"
+                  className="text-xl font-bold bg-zinc-50 focus:bg-white text-zinc-900 rounded-xl"
                 />
               </div>
             ) : (
-              <h3 className="text-3xl font-black tracking-tighter text-[#3a525d]">{selectedQuotation.title}</h3>
+              <h3 className="text-3xl font-black tracking-tighter text-zinc-900">{selectedQuotation.title}</h3>
             )}
             <p className="text-xs font-bold text-zinc-400">Registered: {new Date(selectedQuotation.created_at).toLocaleString()}</p>
           </div>
@@ -513,7 +513,7 @@ Forma Apparels Co.`;
                 ]}
                 value={editedStatus}
                 onChange={(val) => setEditedStatus(val)}
-                className="rounded-xl font-bold text-xs uppercase text-[#3a525d] focus:ring-[#2d8d9b]/30 w-36"
+                className="rounded-xl font-bold text-xs uppercase text-zinc-900 focus:ring-[#C82A2B]/30 w-36"
               />
             ) : (
               <span className={`px-5 py-2.5 rounded-2xl border text-xs font-black uppercase tracking-widest ${
@@ -538,7 +538,7 @@ Forma Apparels Co.`;
                   options={organizations.map(org => ({ label: org.name, value: String(org.id) }))}
                   value={editedOrgId}
                   onChange={(val) => setEditedOrgId(val)}
-                  className="bg-white border-zinc-200 rounded-xl font-bold text-xs mt-1 w-full text-[#3a525d]"
+                  className="bg-white border-zinc-200 rounded-xl font-bold text-xs mt-1 w-full text-zinc-900"
                 />
               </div>
             </Card>
@@ -606,14 +606,14 @@ Forma Apparels Co.`;
                     const orgId = selectedQuotation.organization_id || (selectedQuotation.organizations as any)?.id;
                     window.open(`/customers/${orgId}`, '_blank');
                   }}
-                  className="text-base font-black text-[#2d8d9b] hover:text-[#C82A2B] hover:underline flex items-center gap-1.5 cursor-pointer text-left group mt-1 transition-colors"
+                  className="text-base font-black text-[#C82A2B] hover:text-[#C82A2B] hover:underline flex items-center gap-1.5 cursor-pointer text-left group mt-1 transition-colors"
                   title="Open Customer Profile in new tab"
                 >
                   <span>{selectedQuotation.organizations?.name || 'Customer'}</span>
                   <ExternalLink size={14} className="opacity-70 group-hover:opacity-100" />
                 </button>
               ) : (
-                <p className="text-base font-black text-[#3a525d] mt-1">
+                <p className="text-base font-black text-zinc-900 mt-1">
                   {selectedQuotation.organizations?.name || 'Customer'}
                 </p>
               )}
@@ -621,14 +621,14 @@ Forma Apparels Co.`;
 
             <Card className="p-6 border border-zinc-100 rounded-2xl bg-zinc-50/50">
               <p className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Group Design Number</p>
-              <p className="text-base font-black text-[#2d8d9b] mt-1">
+              <p className="text-base font-black text-[#C82A2B] mt-1">
                 {selectedQuotation.group_design_number?.code || '—'}
               </p>
             </Card>
 
             <Card className="p-6 border border-zinc-100 rounded-2xl bg-zinc-50/50">
               <p className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Target Product</p>
-              <p className="text-base font-black text-[#3a525d] mt-1">
+              <p className="text-base font-black text-zinc-900 mt-1">
                 {selectedQuotation.items && selectedQuotation.items.some((item: any) => item.size_breakdown?.is_manual)
                   ? 'Multiple Manual Garment Lines'
                   : (selectedQuotation.items?.[0]?.product_types?.name || selectedQuotation.items?.[0]?.product_type_name || 'Uniform item')}
@@ -637,7 +637,7 @@ Forma Apparels Co.`;
 
             <Card className="p-6 border border-zinc-100 rounded-2xl bg-zinc-50/50">
               <p className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Total Production Time</p>
-              <p className="text-base font-black text-[#3a525d] mt-1">
+              <p className="text-base font-black text-zinc-900 mt-1">
                 {selectedQuotation.total_estimated_time || 'N/A'}
               </p>
               <p className="text-[9px] font-bold text-zinc-400 mt-1 uppercase tracking-widest">
@@ -646,15 +646,15 @@ Forma Apparels Co.`;
             </Card>
 
             <Card className="p-6 border border-zinc-100 rounded-2xl bg-zinc-50/50">
-              <p className="text-[10px] font-black uppercase tracking-widest text-[#2d8d9b]">Expected Delivery Schedule</p>
-              <p className="text-base font-black text-[#2d8d9b] mt-1">
+              <p className="text-[10px] font-black uppercase tracking-widest text-[#C82A2B]">Expected Delivery Schedule</p>
+              <p className="text-base font-black text-[#C82A2B] mt-1">
                 {formatDate(selectedQuotation.expected_delivery_date)}
               </p>
             </Card>
 
             <Card className="p-6 border border-zinc-100 rounded-2xl bg-zinc-50/50">
               <p className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Quotation Type</p>
-              <p className="text-base font-black text-[#3a525d] mt-1">
+              <p className="text-base font-black text-zinc-900 mt-1">
                 {(selectedQuotation.metrics_summary?.quotation_type === 'READYMADE' || selectedQuotation.metrics_summary?.quotation_type === 'STANDARD' || !selectedQuotation.metrics_summary?.quotation_type) && 'Readymades'}
                 {selectedQuotation.metrics_summary?.quotation_type === 'FABRIC' && 'fabrics'}
                 {selectedQuotation.metrics_summary?.quotation_type === 'ACCESSORIES' && 'accessories'}
@@ -691,10 +691,10 @@ Forma Apparels Co.`;
 
             {/* PROPOSAL COVER LETTER BANNER (READ-ONLY) */}
             {selectedQuotation.metrics_summary?.cover_letter && !editMode && (
-              <div className="p-8 bg-[#2d8d9b]/5 border border-[#2d8d9b]/15 rounded-[2rem] space-y-4 mb-6">
-                <div className="flex items-center gap-2 border-b border-[#2d8d9b]/10 pb-2">
-                  <Building2 size={16} className="text-[#2d8d9b]" />
-                  <span className="text-[10px] font-black uppercase tracking-widest text-[#3a525d]">Proposal Cover Letter</span>
+              <div className="p-8 bg-[#C82A2B]/5 border border-[#C82A2B]/15 rounded-[2rem] space-y-4 mb-6">
+                <div className="flex items-center gap-2 border-b border-[#C82A2B]/10 pb-2">
+                  <Building2 size={16} className="text-[#C82A2B]" />
+                  <span className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Proposal Cover Letter</span>
                 </div>
                 <p className="text-xs font-semibold text-zinc-600 whitespace-pre-wrap leading-relaxed italic">
                   {selectedQuotation.metrics_summary.cover_letter}
@@ -706,14 +706,14 @@ Forma Apparels Co.`;
             {editMode ? (
               <div className="space-y-4">
                 <div className="flex justify-between items-center">
-                  <h4 className="text-[10px] font-black uppercase tracking-widest text-[#3a525d]">
+                  <h4 className="text-[10px] font-black uppercase tracking-widest text-zinc-900">
                     Quotation Garment Line Items
                   </h4>
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={addItemRow}
-                    className="flex items-center gap-1 px-3 py-1.5 rounded-xl border border-[#2d8d9b] hover:bg-[#2d8d9b]/5 text-[#2d8d9b] font-black h-8 text-[9px]"
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-xl border border-[#C82A2B] hover:bg-[#C82A2B]/5 text-[#C82A2B] font-black h-8 text-[9px]"
                   >
                     <Plus size={10} />
                     Add Garment
@@ -723,7 +723,7 @@ Forma Apparels Co.`;
                 <div className="border border-zinc-150 rounded-2xl overflow-hidden text-xs bg-white shadow-sm overflow-x-auto">
                   <table className="w-full text-left border-collapse min-w-[700px]">
                     <thead>
-                      <tr className="bg-zinc-50 text-[9px] font-black uppercase tracking-widest text-[#3a525d] border-b border-zinc-150">
+                      <tr className="bg-zinc-50 text-[9px] font-black uppercase tracking-widest text-zinc-900 border-b border-zinc-150">
                         <th className="p-3 text-center">Product Type</th>
                         <th className="p-3 text-center">Fabric Catalog</th>
                         <th className="p-3 text-center">SAM Price (₹)</th>
@@ -745,7 +745,7 @@ Forma Apparels Co.`;
                           <tr key={idx} className="hover:bg-zinc-50/50">
                             {/* PRODUCT TYPE / PRODUCT NAME */}
                             <td className="p-2">
-                              <div className="font-bold text-[#3a525d] text-xs leading-tight">
+                              <div className="font-bold text-zinc-900 text-xs leading-tight">
                                 {item.product_name || item.size_breakdown?.product_name || item.manual_item_name || 'Garment'}
                               </div>
                               <Select
@@ -843,12 +843,12 @@ Forma Apparels Co.`;
                                 type="number"
                                 value={item.unit_price}
                                 onChange={(e) => handleItemChange(idx, 'unit_price', e.target.value)}
-                                className="bg-transparent border border-[#2d8d9b]/30 focus:border-[#2d8d9b] rounded-lg text-xs font-black text-right w-20 text-[#2d8d9b] font-mono"
+                                className="bg-transparent border border-[#C82A2B]/30 focus:border-[#C82A2B] rounded-lg text-xs font-black text-right w-20 text-[#C82A2B] font-mono"
                               />
                             </td>
 
                             {/* TOTAL PRICE */}
-                            <td className="p-2 text-right font-black text-[#2d8d9b] font-mono">
+                            <td className="p-2 text-right font-black text-[#C82A2B] font-mono">
                               ₹{Number(item.total_price || 0).toFixed(2)}
                             </td>
 
@@ -867,8 +867,8 @@ Forma Apparels Co.`;
                     </tbody>
                     {/* FOOTER TOTALS */}
                     <tfoot>
-                      <tr className="bg-zinc-50/50 font-black text-[#3a525d] border-t border-zinc-150">
-                        <td colSpan={2} className="p-4 uppercase text-[9px] tracking-widest text-[#3a525d]">Sum totals:</td>
+                      <tr className="bg-zinc-50/50 font-black text-zinc-900 border-t border-zinc-150">
+                        <td colSpan={2} className="p-4 uppercase text-[9px] tracking-widest text-zinc-900">Sum totals:</td>
                         <td className="p-4 font-mono font-black">
                           ₹{(editedItems.reduce((acc, it) => acc + ((it.size_breakdown?.sam_value || 0) * (it.quantity || 0)), 0)).toFixed(2)}
                         </td>
@@ -883,7 +883,7 @@ Forma Apparels Co.`;
                           }, 0)).toFixed(2)}
                         </td>
                         <td></td>
-                        <td className="p-4 text-right text-base text-[#2d8d9b] font-mono font-black">
+                        <td className="p-4 text-right text-base text-[#C82A2B] font-mono font-black">
                           ₹{(editedItems.reduce((acc, it) => acc + (it.total_price || 0), 0)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </td>
                         <td></td>
@@ -895,11 +895,11 @@ Forma Apparels Co.`;
             ) : (
               /* RICH READ-ONLY PRODUCT LINES BREAKDOWN (MATCHING QUOTATION HISTORY) */
               <div className="space-y-3">
-                <h4 className="text-[10px] font-black uppercase tracking-widest text-[#3a525d]">Product Lines Breakdown</h4>
+                <h4 className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Product Lines Breakdown</h4>
                 <div className="border border-zinc-150 rounded-2xl overflow-hidden text-xs bg-white shadow-sm overflow-x-auto">
                   <table className="w-full text-left border-collapse min-w-[700px]">
                     <thead>
-                      <tr className="bg-zinc-50 text-[9px] font-black uppercase tracking-widest text-[#3a525d] border-b border-zinc-100">
+                      <tr className="bg-zinc-50 text-[9px] font-black uppercase tracking-widest text-zinc-900 border-b border-zinc-100">
                         <th className="p-3 text-center">Product Type</th>
                         <th className="p-3 text-center">Fabric Options</th>
                         <th className="p-3 text-center">SAM Cost</th>
@@ -926,7 +926,7 @@ Forma Apparels Co.`;
                           });
 
                           return Object.entries(groups).flatMap(([cleanDeptName, groupItems]) => [
-                            <tr key={`header-${cleanDeptName}`} className="bg-zinc-50/80 border-t border-b border-zinc-150 text-[10px] font-black uppercase text-[#3a525d] tracking-wider">
+                            <tr key={`header-${cleanDeptName}`} className="bg-zinc-50/80 border-t border-b border-zinc-150 text-[10px] font-black uppercase text-zinc-900 tracking-wider">
                               <td colSpan={7} className="p-3 font-black">DEPARTMENT: {cleanDeptName}</td>
                             </tr>,
                             ...groupItems.map((item: any, idx: number) => {
@@ -967,7 +967,7 @@ Forma Apparels Co.`;
                               const firstCellJSX = (
                                 <div className="space-y-0.5 py-1 text-left">
                                   <div className="font-bold text-zinc-400 uppercase text-[9px] tracking-wider">{deptHeader}</div>
-                                  <div className="font-bold text-[#3a525d] text-xs">{productLine}</div>
+                                  <div className="font-bold text-zinc-900 text-xs">{productLine}</div>
                                 </div>
                               );
 
@@ -1015,7 +1015,7 @@ Forma Apparels Co.`;
                                   <td className="p-3 text-zinc-550 text-xs">{designNum}</td>
                                   <td className="p-3 text-right font-black">{qty}</td>
                                   <td className="p-3 text-right font-mono">₹{price.toFixed(2)}</td>
-                                  <td className="p-3 text-right font-black text-[#2d8d9b] font-mono">₹{total.toFixed(2)}</td>
+                                  <td className="p-3 text-right font-black text-[#C82A2B] font-mono">₹{total.toFixed(2)}</td>
                                 </tr>
                               );
                             })
@@ -1031,7 +1031,7 @@ Forma Apparels Co.`;
                             const selectedSize = item.size_breakdown?.selected_size;
                             const sizeLabel = selectedSize ? ` (Size: ${selectedSize})` : '';
                             
-                            const firstCellJSX = <span className="font-black text-[#3a525d]">{classPrefix}{pTypeName}{sizeLabel}</span>;
+                            const firstCellJSX = <span className="font-black text-zinc-900">{classPrefix}{pTypeName}{sizeLabel}</span>;
                             const fabricStyleJSX = (
                               <div className="space-y-0.5 text-xs font-semibold text-zinc-700">
                                 {fabricId ? <span>{getFabricTitle(fabric)}</span> : <span className="text-zinc-350">—</span>}
@@ -1050,7 +1050,7 @@ Forma Apparels Co.`;
                                 <td className="p-3 font-mono">{sam}</td>
                                 <td className="p-3">
                                   {item.size_breakdown?.product_design_number ? (
-                                    <span className="font-bold text-[#2d8d9b] block">{item.size_breakdown.product_design_number}</span>
+                                    <span className="font-bold text-[#C82A2B] block">{item.size_breakdown.product_design_number}</span>
                                   ) : null}
                                   {item.size_breakdown?.design_number ? (
                                     <span className="text-zinc-500 text-[10px] font-semibold">{item.size_breakdown.design_number}</span>
@@ -1058,7 +1058,7 @@ Forma Apparels Co.`;
                                 </td>
                                 <td className="p-3 text-right font-black">{item.quantity}</td>
                                 <td className="p-3 text-right font-mono">₹{price.toFixed(2)}</td>
-                                <td className="p-3 text-right font-black text-[#2d8d9b] font-mono">₹{total.toFixed(2)}</td>
+                                <td className="p-3 text-right font-black text-[#C82A2B] font-mono">₹{total.toFixed(2)}</td>
                               </tr>
                             );
                           });
@@ -1067,13 +1067,13 @@ Forma Apparels Co.`;
                     </tbody>
                     {/* FOOTER TOTALS */}
                     <tfoot>
-                      <tr className="bg-zinc-50/50 font-black text-[#3a525d] border-t border-zinc-150">
-                        <td colSpan={4} className="p-3 uppercase text-[9px] tracking-widest text-[#3a525d]">Total:</td>
+                      <tr className="bg-zinc-50/50 font-black text-zinc-900 border-t border-zinc-150">
+                        <td colSpan={4} className="p-3 uppercase text-[9px] tracking-widest text-zinc-900">Total:</td>
                         <td className="p-3 text-right font-black text-sm">
                           {(selectedQuotation.items || []).reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)} Qty
                         </td>
                         <td></td>
-                        <td className="p-3 text-right text-base text-[#2d8d9b] font-mono font-black">
+                        <td className="p-3 text-right text-base text-[#C82A2B] font-mono font-black">
                           ₹{((selectedQuotation.items || []).reduce((acc, it) => acc + (Number(it.total_price) || 0), 0)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </td>
                       </tr>
@@ -1086,11 +1086,11 @@ Forma Apparels Co.`;
             {/* SEPARATE FABRICS TABLE */}
             {!editMode && selectedQuotation.metrics_summary?.separate_fabrics && selectedQuotation.metrics_summary.separate_fabrics.length > 0 && (
               <div className="space-y-3 pt-4">
-                <h4 className="text-[10px] font-black uppercase tracking-widest text-[#3a525d]">Separate Fabric Materials Supplied</h4>
+                <h4 className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Separate Fabric Materials Supplied</h4>
                 <div className="border border-zinc-150 rounded-2xl overflow-hidden text-xs bg-white shadow-sm max-w-2xl">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="bg-zinc-50 text-[9px] font-black uppercase tracking-widest text-[#3a525d] border-b border-zinc-100">
+                      <tr className="bg-zinc-50 text-[9px] font-black uppercase tracking-widest text-zinc-900 border-b border-zinc-100">
                         <th className="p-3 pl-4 text-center">Fabric Details</th>
                         <th className="p-3 text-center">Meters</th>
                         <th className="p-3 text-center">Rate/Meter</th>
@@ -1107,10 +1107,10 @@ Forma Apparels Co.`;
 
                         return (
                           <tr key={idx} className="hover:bg-zinc-50/50 transition-colors">
-                            <td className="p-3 pl-4 font-black text-[#3a525d]">{fabricName}</td>
+                            <td className="p-3 pl-4 font-black text-zinc-900">{fabricName}</td>
                             <td className="p-3 text-right">{meters} m</td>
                             <td className="p-3 text-right font-mono">₹{rate.toFixed(2)}</td>
-                            <td className="p-3 text-right font-black text-[#2d8d9b] pr-4 font-mono">₹{total.toFixed(2)}</td>
+                            <td className="p-3 text-right font-black text-[#C82A2B] pr-4 font-mono">₹{total.toFixed(2)}</td>
                           </tr>
                         );
                       })}
@@ -1123,11 +1123,11 @@ Forma Apparels Co.`;
             {/* DEPARTMENTS INCLUDED TABLE */}
             {!editMode && selectedQuotation.metrics_summary?.departments && selectedQuotation.metrics_summary.departments.length > 0 && (
               <div className="space-y-3 pt-4">
-                <h4 className="text-[10px] font-black uppercase tracking-widest text-[#3a525d]">Departments Included</h4>
+                <h4 className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Departments Included</h4>
                 <div className="border border-zinc-150 rounded-2xl overflow-hidden text-xs bg-white shadow-sm max-w-2xl">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="bg-zinc-50 text-[9px] font-black uppercase tracking-widest text-[#3a525d] border-b border-zinc-100">
+                      <tr className="bg-zinc-50 text-[9px] font-black uppercase tracking-widest text-zinc-900 border-b border-zinc-100">
                         <th className="p-3 pl-4 text-center">Department Name</th>
                         <th className="p-3 text-center">Division</th>
                         <th className="p-3 text-center">No. of Persons</th>
@@ -1138,21 +1138,21 @@ Forma Apparels Co.`;
                     <tbody className="divide-y divide-zinc-100 font-semibold text-zinc-650">
                       {selectedQuotation.metrics_summary.departments.map((dept: any, idx: number) => (
                         <tr key={idx} className="hover:bg-zinc-50/50 transition-colors">
-                          <td className="p-3 pl-4 font-black text-[#3a525d]">{dept.name}</td>
+                          <td className="p-3 pl-4 font-black text-zinc-900">{dept.name}</td>
                           <td className="p-3 text-zinc-400">{dept.division || '—'}</td>
                           <td className="p-3 text-right">{dept.persons}</td>
                           <td className="p-3 text-right">{dept.sets}</td>
-                          <td className="p-3 text-right font-black text-[#2d8d9b] pr-4">{dept.persons * dept.sets}</td>
+                          <td className="p-3 text-right font-black text-[#C82A2B] pr-4">{dept.persons * dept.sets}</td>
                         </tr>
                       ))}
                       {/* Total Row */}
-                      <tr className="bg-zinc-50/50 border-t border-zinc-250/60 text-[10px] font-black uppercase text-[#3a525d]">
+                      <tr className="bg-zinc-50/50 border-t border-zinc-250/60 text-[10px] font-black uppercase text-zinc-900">
                         <td className="p-3 pl-4" colSpan={2}>Total</td>
                         <td className="p-3 text-right">
                           {selectedQuotation.metrics_summary.departments.reduce((sum: number, d: any) => sum + (d.persons || 0), 0)}
                         </td>
                         <td className="p-3"></td>
-                        <td className="p-3 text-right text-[#2d8d9b] pr-4">
+                        <td className="p-3 text-right text-[#C82A2B] pr-4">
                           {selectedQuotation.metrics_summary.departments.reduce((sum: number, d: any) => sum + ((d.persons || 0) * (d.sets || 0)), 0)}
                         </td>
                       </tr>
@@ -1166,13 +1166,13 @@ Forma Apparels Co.`;
             {editMode && (
               <div className="space-y-4 pt-6 border-t border-zinc-100 animate-in fade-in duration-500">
                 <div className="flex justify-between items-center flex-wrap gap-2">
-                  <h4 className="text-[10px] font-black uppercase tracking-widest text-[#3a525d]">
+                  <h4 className="text-[10px] font-black uppercase tracking-widest text-zinc-900">
                     Proposal Cover Letter (100% Customizable)
                   </h4>
                   <button
                     type="button"
                     onClick={generateAutoCoverLetter}
-                    className="px-3.5 py-1.5 bg-[#2d8d9b]/10 text-[#2d8d9b] hover:bg-[#2d8d9b] hover:text-white rounded-xl text-[10px] font-black uppercase tracking-wider transition-all"
+                    className="px-3.5 py-1.5 bg-[#C82A2B]/10 text-[#C82A2B] hover:bg-[#C82A2B] hover:text-white rounded-xl text-[10px] font-black uppercase tracking-wider transition-all"
                   >
                     ✨ Auto-Generate Cover Letter Template
                   </button>
@@ -1180,7 +1180,7 @@ Forma Apparels Co.`;
                 <textarea
                   rows={6}
                   placeholder="Enter custom cover letter introduction for the client proposal..."
-                  className="w-full bg-zinc-50 hover:bg-zinc-100 focus:bg-white border border-zinc-200 focus:border-[#2d8d9b] rounded-2xl p-4 text-xs font-semibold text-zinc-700 focus:outline-none focus:ring-2 focus:ring-[#2d8d9b]/20 transition-all leading-relaxed"
+                  className="w-full bg-zinc-50 hover:bg-zinc-100 focus:bg-white border border-zinc-200 focus:border-[#C82A2B] rounded-2xl p-4 text-xs font-semibold text-zinc-700 focus:outline-none focus:ring-2 focus:ring-[#C82A2B]/20 transition-all leading-relaxed"
                   value={editedCoverLetter}
                   onChange={(e) => setEditedCoverLetter(e.target.value)}
                 />
@@ -1193,9 +1193,9 @@ Forma Apparels Co.`;
           <div className="space-y-6">
 
             {/* REVENUE STATISTICS AUDIT */}
-            <Card className="p-8 border border-[#2d8d9b]/20 bg-[#2d8d9b]/5 rounded-[2.5rem] flex flex-col justify-between h-full space-y-6">
+            <Card className="p-8 border border-[#C82A2B]/20 bg-[#C82A2B]/5 rounded-[2.5rem] flex flex-col justify-between h-full space-y-6">
               <div className="space-y-4">
-                <div className="flex items-center gap-2 text-[#3a525d]">
+                <div className="flex items-center gap-2 text-zinc-900">
                   <Scale size={18} />
                   <h4 className="text-xs font-black uppercase tracking-widest">Financial Operations Audit</h4>
                 </div>
@@ -1203,14 +1203,14 @@ Forma Apparels Co.`;
                 <div className="space-y-3 divide-y divide-zinc-200/50 text-sm font-semibold">
                   <div className="flex justify-between py-2 text-zinc-500">
                     <span>Total Members Quantity:</span>
-                    <span className="text-[#3a525d] font-black">
+                    <span className="text-zinc-900 font-black">
                       {selectedQuotation.metrics_summary?.total_entities || (editMode ? editedItems : selectedQuotation.items || []).reduce((acc, it) => acc + (it.quantity || 0), 0)} Items
                     </span>
                   </div>
 
                   <div className="flex justify-between py-2 text-zinc-500">
                     <span>Accumulated Base Expenses:</span>
-                    <span className="font-mono text-[#3a525d]">
+                    <span className="font-mono text-zinc-900">
                       ₹{(editMode ? editedExpenses : selectedQuotation.estimated_expenses).toFixed(2)}
                     </span>
                   </div>
@@ -1222,9 +1222,9 @@ Forma Apparels Co.`;
                     </span>
                   </div>
 
-                  <div className="flex justify-between py-2 text-[#3a525d] font-bold">
+                  <div className="flex justify-between py-2 text-zinc-900 font-bold">
                     <span>Subtotal (Pre-Tax):</span>
-                    <span className="font-mono text-[#3a525d]">
+                    <span className="font-mono text-zinc-900">
                       ₹{(editMode
                         ? editedItems.reduce((acc, it) => acc + (it.total_price || 0), 0)
                         : pricing.subtotal
@@ -1240,7 +1240,7 @@ Forma Apparels Co.`;
                           type="number"
                           value={editedGstPercent}
                           onChange={(e) => handleGstChange(e.target.value)}
-                          className="bg-white border-[#2d8d9b]/20 text-[#3a525d] font-mono font-bold text-xs rounded-xl w-16 text-center h-8"
+                          className="bg-white border-[#C82A2B]/20 text-zinc-900 font-mono font-bold text-xs rounded-xl w-16 text-center h-8"
                         />
                         <span className="text-xs text-zinc-400 font-bold">%</span>
                       </div>
@@ -1263,7 +1263,7 @@ Forma Apparels Co.`;
 
                   <div className="flex justify-between py-2 text-zinc-500">
                     <span>Suggested Retail/Item (Pre-Tax):</span>
-                    <span className="font-mono text-[#2d8d9b] font-black">
+                    <span className="font-mono text-[#C82A2B] font-black">
                       ₹{(
                         (editMode
                           ? editedItems.reduce((acc, it) => acc + (it.total_price || 0), 0)
@@ -1276,21 +1276,21 @@ Forma Apparels Co.`;
               </div>
 
               <div className="border-t border-zinc-200 pt-6 space-y-2">
-                <p className="text-[10px] font-black uppercase tracking-widest text-[#2d8d9b] opacity-60">
+                <p className="text-[10px] font-black uppercase tracking-widest text-[#C82A2B] opacity-60">
                   Total Contract Value (With GST)
                 </p>
                 {editMode ? (
                   <div className="flex items-center gap-2">
-                    <span className="text-xl font-bold text-[#2d8d9b] font-mono">₹</span>
+                    <span className="text-xl font-bold text-[#C82A2B] font-mono">₹</span>
                     <Input
                       type="number"
                       value={editedFinalValue}
                       onChange={(e) => setEditedFinalValue(parseFloat(e.target.value) || 0)}
-                      className="bg-white border-[#2d8d9b]/30 focus:border-[#2d8d9b] text-xl font-mono font-black text-[#2d8d9b] rounded-xl"
+                      className="bg-white border-[#C82A2B]/30 focus:border-[#C82A2B] text-xl font-mono font-black text-[#C82A2B] rounded-xl"
                     />
                   </div>
                 ) : (
-                  <p className="text-4xl font-black tracking-tighter text-[#2d8d9b] font-mono">
+                  <p className="text-4xl font-black tracking-tighter text-[#C82A2B] font-mono">
                     ₹{Number(pricing.finalValue).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </p>
                 )}

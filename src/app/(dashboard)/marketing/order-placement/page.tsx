@@ -663,7 +663,7 @@ export default function OrderPlacementPage() {
       header: 'Ledger Value',
       className: 'whitespace-nowrap',
       accessor: (item) => (
-        <span className="font-black text-[#2d8d9b] text-xs md:text-sm font-mono">
+        <span className="font-black text-[#C82A2B] text-xs md:text-sm font-mono">
           ₹{parseFloat(item.final_quote_value as any || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </span>
       )
@@ -740,7 +740,7 @@ export default function OrderPlacementPage() {
               size={18} 
             />
             <span className="text-[9px] text-zinc-300 font-bold">|</span>
-            <span className="font-mono text-[9px] text-[#2d8d9b] font-bold shrink-0">
+            <span className="font-mono text-[9px] text-[#C82A2B] font-bold shrink-0">
               {item.quotations?.quotation_no}
             </span>
           </div>
@@ -808,7 +808,7 @@ export default function OrderPlacementPage() {
               variant="secondary"
               size="sm"
               onClick={() => handleOpenPrintDialog(item)}
-              className="rounded-lg flex items-center gap-1 border-[#fce4d4] text-[10px] font-black tracking-wider h-7 px-2"
+              className="rounded-lg flex items-center gap-1 border-[#C82A2B]/15 text-[10px] font-black tracking-wider h-7 px-2"
               title="Print Industrial Label Tag"
             >
               <Printer size={11} />
@@ -820,7 +820,7 @@ export default function OrderPlacementPage() {
               variant="secondary"
               size="sm"
               onClick={() => handleOpenNotifyModal(item)}
-              className="rounded-lg flex items-center gap-1 text-[10px] font-black tracking-wider text-teal-700 bg-teal-50 hover:bg-teal-100 border-teal-200 h-7 px-2"
+              className="rounded-lg flex items-center gap-1 text-[10px] font-black tracking-wider text-[#9E1B1D] bg-[#FFF1F1] hover:bg-[#C82A2B]/10 border-[#C82A2B]/25 h-7 px-2"
               title="Notify Customer of SO (PRD M5.7)"
             >
               <Mail size={11} />
@@ -849,18 +849,18 @@ export default function OrderPlacementPage() {
       {/* Top Title Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 overflow-hidden">
         <div className="relative">
-          <h1 className="text-4xl font-black italic tracking-tighter text-[#3a525d]">
+          <h1 className="text-4xl font-black italic tracking-tighter text-zinc-900">
             Order Placement &amp; Corporate Approval
           </h1>
-          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#2d8d9b] mt-1 opacity-70">
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#C82A2B] mt-1 opacity-70">
             Branch Confirmation &gt; Corporate Triage Pipeline
           </p>
         </div>
         <button
           onClick={fetchData}
-          className="h-14 px-8 bg-white border border-zinc-200/80 hover:border-[#2d8d9b]/30 rounded-[1.2rem] text-xs font-black uppercase tracking-wider text-[#3a525d] hover:text-[#2d8d9b] transition-all shadow-sm flex items-center gap-2.5 cursor-pointer"
+          className="h-14 px-8 bg-white border border-zinc-200/80 hover:border-[#C82A2B]/30 rounded-[1.2rem] text-xs font-black uppercase tracking-wider text-zinc-900 hover:text-[#C82A2B] transition-all shadow-sm flex items-center gap-2.5 cursor-pointer"
         >
-          <RefreshCw className={`w-4 h-4 text-[#2d8d9b] ${isLoading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`w-4 h-4 text-[#C82A2B] ${isLoading ? 'animate-spin' : ''}`} />
           Refresh Pipeline
         </button>
       </div>
@@ -868,7 +868,7 @@ export default function OrderPlacementPage() {
       {/* KPI Counters */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <Card variant="solid" className="p-6 rounded-3xl border border-zinc-100 flex items-center gap-4 bg-white shadow-sm">
-          <div className="w-12 h-12 rounded-2xl bg-[#2d8d9b]/10 flex items-center justify-center text-[#2d8d9b]">
+          <div className="w-12 h-12 rounded-2xl bg-[#C82A2B]/10 flex items-center justify-center text-[#C82A2B]">
             <Clock size={24} />
           </div>
           <div>
@@ -923,7 +923,7 @@ export default function OrderPlacementPage() {
           onClick={() => setActiveTab('awaiting')}
           className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 ${
             activeTab === 'awaiting'
-              ? 'bg-[#3a525d] text-white shadow-md'
+              ? 'bg-[#9E1B1D] text-white shadow-md'
               : 'text-zinc-500 hover:text-zinc-800'
           }`}
         >
@@ -993,7 +993,7 @@ export default function OrderPlacementPage() {
           onClick={() => setActiveTab('all')}
           className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 ${
             activeTab === 'all'
-              ? 'bg-[#3a525d] text-white shadow-md'
+              ? 'bg-[#9E1B1D] text-white shadow-md'
               : 'text-zinc-500 hover:text-zinc-800'
           }`}
         >
@@ -1036,11 +1036,11 @@ export default function OrderPlacementPage() {
       {/* 1. Modal Dialog: Create Order / Place Order */}
       {isPlaceOrderModalOpen && selectedQuotation && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[200] flex items-center justify-center p-4">
-          <Card variant="solid" className="w-full max-w-lg p-6 md:p-8 animate-in fade-in zoom-in-95 duration-200 rounded-[2.5rem] border border-[#fce4d4]">
-            <div className="flex items-center justify-between mb-6 border-b border-[#fce4d4]/60 pb-4">
+          <Card variant="solid" className="w-full max-w-lg p-6 md:p-8 animate-in fade-in zoom-in-95 duration-200 rounded-[2.5rem] border border-[#C82A2B]/15">
+            <div className="flex items-center justify-between mb-6 border-b border-[#C82A2B]/10 pb-4">
               <div>
-                <h3 className="text-xl font-black italic tracking-tight text-[#3a525d]">Convert to Sales Order</h3>
-                <p className="text-[10px] text-[#2d8d9b] font-black uppercase tracking-wider mt-0.5">
+                <h3 className="text-xl font-black italic tracking-tight text-zinc-900">Convert to Sales Order</h3>
+                <p className="text-[10px] text-[#C82A2B] font-black uppercase tracking-wider mt-0.5">
                   Quotation {selectedQuotation.quotation_no} &gt; Branch Re-confirmation
                 </p>
               </div>
@@ -1053,14 +1053,14 @@ export default function OrderPlacementPage() {
             </div>
 
             <form onSubmit={handlePlaceOrderSubmit} className="space-y-5">
-              <div className="space-y-3 bg-[#fce4d4]/10 rounded-2xl p-4 border border-[#fce4d4]/40">
+              <div className="space-y-3 bg-[#FFF1F1]/10 rounded-2xl p-4 border border-[#C82A2B]/10">
                 <div className="flex justify-between text-xs">
                   <span className="text-zinc-500 font-bold uppercase">Client Profile</span>
-                  <span className="font-black text-[#3a525d]">{selectedQuotation.organizations?.name}</span>
+                  <span className="font-black text-zinc-900">{selectedQuotation.organizations?.name}</span>
                 </div>
                 <div className="flex justify-between text-xs pt-2 border-t border-zinc-100">
                   <span className="text-zinc-500 font-bold uppercase">Contract Value</span>
-                  <span className="font-black text-[#2d8d9b]">₹{parseFloat(selectedQuotation.final_quote_value as any).toFixed(2)}</span>
+                  <span className="font-black text-[#C82A2B]">₹{parseFloat(selectedQuotation.final_quote_value as any).toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-xs pt-2 border-t border-zinc-100">
                   <span className="text-zinc-500 font-bold uppercase">Payment Status</span>
@@ -1073,12 +1073,12 @@ export default function OrderPlacementPage() {
               {/* Garment Line Items & Products Breakdown */}
               {selectedQuotation.items && selectedQuotation.items.length > 0 && (
                 <div className="space-y-1.5">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-[#8b6b5a]">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500">
                     Quotation Products &amp; Quantities ({selectedQuotation.items.length} items)
                   </span>
-                  <div className="max-h-36 overflow-y-auto rounded-2xl border border-[#fce4d4] bg-white p-1">
+                  <div className="max-h-36 overflow-y-auto rounded-2xl border border-[#C82A2B]/15 bg-white p-1">
                     <table className="w-full text-left text-xs">
-                      <thead className="bg-[#fce4d4]/30 text-[#3a525d] font-black text-[10px] uppercase border-b border-[#fce4d4]/60">
+                      <thead className="bg-[#FFF1F1]/30 text-zinc-900 font-black text-[10px] uppercase border-b border-[#C82A2B]/10">
                         <tr>
                           <th className="py-2 px-3 text-center">Product / Garment</th>
                           <th className="py-2 px-2 text-center">Qty</th>
@@ -1086,15 +1086,15 @@ export default function OrderPlacementPage() {
                           <th className="py-2 px-3 text-center">Total</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#fce4d4]/30 text-slate-800 text-[11px]">
+                      <tbody className="divide-y divide-[#C82A2B]/10 text-slate-800 text-[11px]">
                         {selectedQuotation.items.map((item: any, idx: number) => (
-                          <tr key={idx} className="hover:bg-[#fce4d4]/10">
-                            <td className="py-1.5 px-3 font-bold text-[#3a525d]">
+                          <tr key={idx} className="hover:bg-[#FFF1F1]/10">
+                            <td className="py-1.5 px-3 font-bold text-zinc-900">
                               {item.product_types?.name || item.product_type_name || 'Garment Item'}
                             </td>
                             <td className="py-1.5 px-2 text-right font-black text-zinc-700">{item.quantity} pcs</td>
                             <td className="py-1.5 px-2 text-right font-mono text-zinc-600">₹{parseFloat(item.unit_price || 0).toFixed(2)}</td>
-                            <td className="py-1.5 px-3 text-right font-mono font-bold text-[#2d8d9b]">₹{parseFloat(item.total_price || 0).toFixed(2)}</td>
+                            <td className="py-1.5 px-3 text-right font-mono font-bold text-[#C82A2B]">₹{parseFloat(item.total_price || 0).toFixed(2)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -1112,7 +1112,7 @@ export default function OrderPlacementPage() {
               </div>
 
               <div>
-                <label className="block text-[10px] font-black tracking-widest uppercase text-[#8b6b5a] mb-1.5">
+                <label className="block text-[10px] font-black tracking-widest uppercase text-zinc-500 mb-1.5">
                   Order &amp; Fulfillment Notes
                 </label>
                 <textarea
@@ -1120,11 +1120,11 @@ export default function OrderPlacementPage() {
                   placeholder="Special customer remarks, alteration deadlines, custom tags..."
                   value={orderNotes}
                   onChange={(e) => setOrderNotes(e.target.value)}
-                  className="w-full bg-white border border-[#fce4d4] rounded-2xl p-3.5 text-xs font-bold outline-none focus:ring-4 focus:ring-[#fce4d4]/50 transition-all text-foreground shadow-sm"
+                  className="w-full bg-white border border-[#C82A2B]/15 rounded-2xl p-3.5 text-xs font-bold outline-none focus:ring-4 focus:ring-[#C82A2B]/20 transition-all text-foreground shadow-sm"
                 />
               </div>
 
-              <div className="flex gap-4 pt-4 border-t border-[#fce4d4]/60">
+              <div className="flex gap-4 pt-4 border-t border-[#C82A2B]/10">
                 <Button
                   type="button"
                   variant="secondary"
@@ -1395,11 +1395,11 @@ export default function OrderPlacementPage() {
       {/* 3. Modal Dialog: Printing Label tag preview */}
       {isPrintLabelOpen && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[200] flex items-center justify-center p-4 no-print-view">
-          <Card variant="solid" className="w-full max-w-lg p-6 md:p-8 animate-in fade-in zoom-in-95 duration-200 rounded-[2.5rem] border border-[#fce4d4] flex flex-col max-h-[90vh]">
-            <div className="flex items-center justify-between mb-4 border-b border-[#fce4d4]/60 pb-3 shrink-0">
+          <Card variant="solid" className="w-full max-w-lg p-6 md:p-8 animate-in fade-in zoom-in-95 duration-200 rounded-[2.5rem] border border-[#C82A2B]/15 flex flex-col max-h-[90vh]">
+            <div className="flex items-center justify-between mb-4 border-b border-[#C82A2B]/10 pb-3 shrink-0">
               <div>
-                <h3 className="text-xl font-black italic tracking-tight text-[#3a525d]">Label Tag Exporter</h3>
-                <p className="text-[10px] text-[#2d8d9b] font-black uppercase tracking-wider mt-0.5">
+                <h3 className="text-xl font-black italic tracking-tight text-zinc-900">Label Tag Exporter</h3>
+                <p className="text-[10px] text-[#C82A2B] font-black uppercase tracking-wider mt-0.5">
                   Print Tag Preview (4in x 3in size aligned)
                 </p>
               </div>
@@ -1413,13 +1413,13 @@ export default function OrderPlacementPage() {
 
             {isLoadingPrintDetails ? (
               <div className="flex-1 flex flex-col items-center justify-center py-24 gap-3">
-                <div className="animate-spin rounded-full h-8 w-8 border-2 border-[#2d8d9b] border-t-transparent" />
+                <div className="animate-spin rounded-full h-8 w-8 border-2 border-[#C82A2B] border-t-transparent" />
                 <span className="text-xs font-bold text-zinc-400 uppercase tracking-widest">Compiling specifications...</span>
               </div>
             ) : printOrder ? (
               <div className="flex-1 flex flex-col overflow-hidden">
                 <div className="flex-1 overflow-y-auto pr-2 no-scrollbar py-2">
-                  <div className="border border-dashed border-[#8b6b5a]/30 rounded-3xl p-4 bg-white shadow-inner flex flex-col items-center justify-center">
+                  <div className="border border-dashed border-zinc-500/30 rounded-3xl p-4 bg-white shadow-inner flex flex-col items-center justify-center">
                     <span className="text-[9px] font-black tracking-widest text-zinc-300 uppercase mb-2">Print Area Boundary</span>
 
                     <div id="print-label-container" className="w-[3.8in] h-[2.8in] border-2 border-zinc-900 p-2.5 bg-white text-zinc-900 box-sizing-border-box flex flex-col justify-between select-none font-sans text-left">
@@ -1427,7 +1427,7 @@ export default function OrderPlacementPage() {
                       <div className="flex justify-between items-start border-b-2 border-zinc-900 pb-1.5">
                         <div className="flex flex-col">
                           <div className="flex items-center gap-1.5">
-                            <span className="text-[11px] font-black uppercase tracking-wider text-[#2d8d9b]">FORMA APPARELS</span>
+                            <span className="text-[11px] font-black uppercase tracking-wider text-[#C82A2B]">FORMA APPARELS</span>
                             <span className="text-[6.5px] font-black bg-zinc-900 text-white px-1 py-0.5 rounded uppercase">ORDER DISPATCH TAG</span>
                           </div>
                           <span className="text-[6px] text-zinc-500 font-bold uppercase mt-0.5">Commercial Fulfillment • Logistics Barcode Tag</span>
@@ -1435,7 +1435,7 @@ export default function OrderPlacementPage() {
                         <div className="text-right flex flex-col items-end">
                           <span className="font-mono text-[11px] font-black leading-none text-zinc-900">{printOrder.order_no}</span>
                           <span className="text-[6px] font-bold text-zinc-600 uppercase mt-0.5">
-                            Status: <strong className="text-[#2d8d9b]">{printOrder.status}</strong>
+                            Status: <strong className="text-[#C82A2B]">{printOrder.status}</strong>
                           </span>
                         </div>
                       </div>
@@ -1446,7 +1446,7 @@ export default function OrderPlacementPage() {
                         return (
                           <div className="border-b border-zinc-300 py-1.5 flex justify-between gap-2 bg-zinc-50/90 px-2 rounded mt-1">
                             <div className="flex flex-col flex-1 min-w-0">
-                              <span className="text-[5.5px] text-[#2d8d9b] font-black uppercase tracking-widest">DELIVERY ADDRESS (SHIP TO)</span>
+                              <span className="text-[5.5px] text-[#C82A2B] font-black uppercase tracking-widest">DELIVERY ADDRESS (SHIP TO)</span>
                               <span className="text-[9px] font-black text-zinc-900 leading-tight mt-0.5 truncate" title={del.orgName}>
                                 {del.orgName}
                               </span>
@@ -1469,7 +1469,7 @@ export default function OrderPlacementPage() {
                               <span className="text-[8px] font-black text-zinc-900 leading-none mt-0.5">
                                 {formatDate(printOrder.quotations?.expected_delivery_date)}
                               </span>
-                              <span className="text-[6px] font-mono text-[#2d8d9b] font-bold mt-1">Quote: {printOrder.quotations?.quotation_no}</span>
+                              <span className="text-[6px] font-mono text-[#C82A2B] font-bold mt-1">Quote: {printOrder.quotations?.quotation_no}</span>
                               <span className="text-[6px] font-bold text-zinc-700 mt-0.5">
                                 Units: {printOrder.items?.reduce((s, it) => s + (Number(it.quantity) || 0), 0) || 0} Pcs
                               </span>
@@ -1501,7 +1501,7 @@ export default function OrderPlacementPage() {
                                     <td className="py-0.5 px-1.5 truncate max-w-[140px]">
                                       <div className="font-bold text-zinc-900 truncate">{specs.title}</div>
                                       {specs.artOrDesign && (
-                                        <div className="text-[5.5px] font-mono text-[#2d8d9b]">Style/Art: {specs.artOrDesign}</div>
+                                        <div className="text-[5.5px] font-mono text-[#C82A2B]">Style/Art: {specs.artOrDesign}</div>
                                       )}
                                     </td>
                                     <td className="py-0.5 px-1.5 text-zinc-600 truncate max-w-[130px]">
@@ -1544,7 +1544,7 @@ export default function OrderPlacementPage() {
                   </div>
                 </div>
 
-                <div className="flex gap-4 pt-4 border-t border-[#fce4d4]/60 mt-4 shrink-0">
+                <div className="flex gap-4 pt-4 border-t border-[#C82A2B]/10 mt-4 shrink-0">
                   <Button
                     type="button"
                     variant="secondary"

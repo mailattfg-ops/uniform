@@ -67,13 +67,8 @@ export default function DressPrefixManagementPage() {
       return;
     }
 
-    if (!/^[a-zA-Z0-9\-]+$/.test(trimmedCode)) {
-      toast.error('Dress Prefix can only contain alphanumeric characters and hyphens');
-      return;
-    }
-
-    if (trimmedCode.length > 10) {
-      toast.error('Dress Prefix must be 10 characters or less');
+    if (trimmedCode.length > 20) {
+      toast.error('Dress Prefix must be 20 characters or less');
       return;
     }
 
@@ -126,11 +121,11 @@ export default function DressPrefixManagementPage() {
       header: 'Dress Prefix Code',
       accessor: (dp) => (
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 bg-teal-50 rounded-2xl flex items-center justify-center text-teal-600 border border-teal-100 shadow-sm">
+          <div className="w-12 h-12 bg-[#FFF1F1] rounded-2xl flex items-center justify-center text-[#C82A2B] border border-[#C82A2B]/15 shadow-sm">
             <Scissors size={20} />
           </div>
           <div>
-            <p className="font-black text-sm tracking-tight text-[#3a525d]">{dp.code}</p>
+            <p className="font-black text-sm tracking-tight text-zinc-900">{dp.code}</p>
             <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-0.5">UID: DRS-{dp.id}</p>
           </div>
         </div>
@@ -138,7 +133,7 @@ export default function DressPrefixManagementPage() {
     },
     {
       header: 'Dress Category Name',
-      accessor: (dp) => <span className="text-sm font-bold text-[#3a525d]">{dp.name}</span>
+      accessor: (dp) => <span className="text-sm font-bold text-zinc-900">{dp.name}</span>
     },
     {
       header: 'Description',
@@ -154,7 +149,7 @@ export default function DressPrefixManagementPage() {
             className="w-10 h-10 rounded-xl bg-[#FFF1F1] text-[#9E1B1D] hover:bg-[#C82A2B] hover:text-white transition-all flex items-center justify-center border border-[#C82A2B]/20 p-0"
             title="Edit Prefix"
           >
-            <Edit2 size={16} className="text-[#2d8d9b] shrink-0" />
+            <Edit2 size={16} className="text-[#C82A2B] shrink-0" />
           </Button>
           <Button
             onClick={() => setDeleteCandidate(dp)}
@@ -186,8 +181,8 @@ export default function DressPrefixManagementPage() {
     <div className="space-y-6 animate-in fade-in duration-500">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="relative">
-          <h1 className="text-4xl font-black italic tracking-tighter text-[#3a525d]">Dress Prefixes</h1>
-          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#2d8d9b] mt-1 opacity-70">
+          <h1 className="text-4xl font-black italic tracking-tighter text-zinc-900">Dress Prefixes</h1>
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#C82A2B] mt-1 opacity-70">
             Manage Dress Prefix codes for dynamic catalog generation
           </p>
         </div>
@@ -220,7 +215,7 @@ export default function DressPrefixManagementPage() {
                 <Scissors size={24} />
               </div>
               <div>
-                <h3 className="text-2xl font-black italic text-[#3a525d] tracking-tight">
+                <h3 className="text-2xl font-black italic text-zinc-900 tracking-tight">
                   {editingPrefix ? 'Modify Dress Prefix' : 'Define New Dress Prefix'}
                 </h3>
                 <p className="text-[10px] font-black uppercase tracking-widest text-[#9E1B1D] opacity-80">
@@ -231,13 +226,13 @@ export default function DressPrefixManagementPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-[#3a525d]">Prefix Code</label>
+                <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Prefix Code</label>
                 <Input
                   placeholder="e.g. 4J, JK, SH"
                   value={code}
                   onChange={(e) => {
                     const val = e.target.value;
-                    if (val.length <= 10 && /^[a-zA-Z0-9\-]*$/.test(val)) {
+                    if (val.length <= 20) {
                       setCode(val.toUpperCase());
                     }
                   }}
@@ -246,7 +241,7 @@ export default function DressPrefixManagementPage() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-[#3a525d]">Dress Category Name</label>
+                <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Dress Category Name</label>
                 <Input
                   placeholder="e.g. Cotton Shirt, Blazer"
                   value={name}
@@ -257,7 +252,7 @@ export default function DressPrefixManagementPage() {
               </div>
 
               <div className="space-y-2 md:col-span-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-[#3a525d]">Description</label>
+                <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Description</label>
                 <Input
                   placeholder="Detailed description of the dress prefix..."
                   value={description}

@@ -204,20 +204,20 @@ export default function SAMCalculator() {
   if (isLoading) {
     return (
       <div className="h-[400px] flex items-center justify-center">
-        <div className="animate-spin text-[#2d8d9b] border-4 border-t-transparent rounded-full w-12 h-12" />
+        <div className="animate-spin text-[#C82A2B] border-4 border-t-transparent rounded-full w-12 h-12" />
       </div>
     );
   }
 
   if (!config) {
     return (
-      <div className="max-w-2xl mx-auto my-12 p-8 md:p-12 bg-white rounded-[2.5rem] border border-[#fce4d4] shadow-xl flex flex-col items-center text-center space-y-6">
+      <div className="max-w-2xl mx-auto my-12 p-8 md:p-12 bg-white rounded-[2.5rem] border border-[#C82A2B]/15 shadow-xl flex flex-col items-center text-center space-y-6">
         <div className={`w-20 h-20 rounded-3xl flex items-center justify-center shadow-inner ${isSchemaMissing ? 'bg-rose-50 text-rose-500' : 'bg-amber-50 text-amber-500'}`}>
           {isSchemaMissing ? <Database size={38} /> : <Sliders size={38} />}
         </div>
 
         <div className="space-y-2 max-w-md">
-          <h3 className="text-2xl font-black text-[#3a525d]">
+          <h3 className="text-2xl font-black text-zinc-900">
             {isSchemaMissing ? 'SAM Database Tables Not Found' : 'No SAM Configurations Available'}
           </h3>
           <p className="text-sm text-zinc-500 font-medium leading-relaxed">
@@ -231,7 +231,7 @@ export default function SAMCalculator() {
         <div className="flex items-center justify-center gap-3 pt-2">
           <Link href="/sam-management/configurations">
             <Button
-              className="bg-[#2d8d9b] hover:bg-[#257480] text-white px-6 py-3 rounded-2xl font-bold shadow-md shadow-[#2d8d9b]/20 flex items-center gap-2"
+              className="bg-[#C82A2B] hover:bg-[#257480] text-white px-6 py-3 rounded-2xl font-bold shadow-md shadow-[#C82A2B]/20 flex items-center gap-2"
             >
               <SlidersHorizontal size={16} />
               Set Up in SAM Configurations
@@ -241,7 +241,7 @@ export default function SAMCalculator() {
           <Button
             onClick={fetchData}
             variant="outline"
-            className="border-zinc-200 text-[#3a525d] hover:bg-zinc-50 px-5 py-3 rounded-2xl font-bold flex items-center gap-2"
+            className="border-zinc-200 text-zinc-900 hover:bg-zinc-50 px-5 py-3 rounded-2xl font-bold flex items-center gap-2"
             title="Refresh"
           >
             <RefreshCw size={16} />
@@ -256,8 +256,8 @@ export default function SAMCalculator() {
     <div className="space-y-8 animate-in fade-in duration-700">
       {/* Page Header */}
       <div>
-        <h1 className="text-4xl font-black tracking-tighter text-[#3a525d]">SAM Cost Calculator</h1>
-        <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#2d8d9b] mt-1 opacity-70">
+        <h1 className="text-4xl font-black tracking-tighter text-zinc-900">SAM Cost Calculator</h1>
+        <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#C82A2B] mt-1 opacity-70">
           Standard Allowed Minutes costing engine
         </p>
       </div>
@@ -268,11 +268,11 @@ export default function SAMCalculator() {
           {/* Costing Settings Card */}
           <div className="bg-white rounded-[2rem] p-6 md:p-8 shadow-xl border border-zinc-100/80 space-y-6">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#2d8d9b]/10 flex items-center justify-center text-[#2d8d9b]">
+              <div className="w-10 h-10 rounded-xl bg-[#C82A2B]/10 flex items-center justify-center text-[#C82A2B]">
                 <Package size={20} />
               </div>
               <div>
-                <h3 className="text-lg font-black text-[#3a525d]">Scope and Parameters</h3>
+                <h3 className="text-lg font-black text-zinc-900">Scope and Parameters</h3>
                 <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Set stitching base and quantities</p>
               </div>
             </div>
@@ -280,11 +280,11 @@ export default function SAMCalculator() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {/* Product Selector */}
               <div className="space-y-2 md:col-span-1">
-                <label className="text-xs font-black text-[#3a525d] uppercase tracking-wider block">Target Product (Optional)</label>
+                <label className="text-xs font-black text-zinc-900 uppercase tracking-wider block">Target Product (Optional)</label>
                 <Select
                   value={selectedProductId}
                   onChange={(e) => setSelectedProductId(e.target.value)}
-                  className="w-full h-12 px-4 rounded-xl border border-zinc-200 bg-zinc-50 text-sm font-semibold text-[#3a525d] focus:border-[#2d8d9b] focus:bg-white outline-none transition-all"
+                  className="w-full h-12 px-4 rounded-xl border border-zinc-200 bg-zinc-50 text-sm font-semibold text-zinc-900 focus:border-[#C82A2B] focus:bg-white outline-none transition-all"
                 >
                   <option value="">-- Baseline Costing --</option>
                   {products.map((p) => (
@@ -297,39 +297,39 @@ export default function SAMCalculator() {
 
               {/* Base Value Input */}
               <div className="space-y-2">
-                <label className="text-xs font-black text-[#3a525d] uppercase tracking-wider block">Base Value</label>
+                <label className="text-xs font-black text-zinc-900 uppercase tracking-wider block">Base Value</label>
                 <input
                   type="number"
                   min="0"
                   step="any"
                   value={baseValue}
                   onChange={(e) => setBaseValue(Math.max(0, parseFloat(e.target.value) || 0))}
-                  className="w-full h-12 px-4 rounded-xl border border-zinc-200 bg-zinc-50 text-sm font-semibold text-[#3a525d] focus:border-[#2d8d9b] focus:bg-white outline-none transition-all"
+                  className="w-full h-12 px-4 rounded-xl border border-zinc-200 bg-zinc-50 text-sm font-semibold text-zinc-900 focus:border-[#C82A2B] focus:bg-white outline-none transition-all"
                 />
               </div>
 
               {/* Quantity Input */}
               <div className="space-y-2">
-                <label className="text-xs font-black text-[#3a525d] uppercase tracking-wider block">Order Quantity</label>
+                <label className="text-xs font-black text-zinc-900 uppercase tracking-wider block">Order Quantity</label>
                 <input
                   type="number"
                   min="1"
                   value={quantity}
                   onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
-                  className="w-full h-12 px-4 rounded-xl border border-zinc-200 bg-zinc-50 text-sm font-semibold text-[#3a525d] focus:border-[#2d8d9b] focus:bg-white outline-none transition-all"
+                  className="w-full h-12 px-4 rounded-xl border border-zinc-200 bg-zinc-50 text-sm font-semibold text-zinc-900 focus:border-[#C82A2B] focus:bg-white outline-none transition-all"
                 />
               </div>
             </div>
 
             {/* Channel category */}
             <div className="space-y-3">
-              <label className="text-xs font-black text-[#3a525d] uppercase tracking-wider block">Sales Channel Category</label>
+              <label className="text-xs font-black text-zinc-900 uppercase tracking-wider block">Sales Channel Category</label>
               <div className="grid grid-cols-2 gap-4">
                 <button
                   type="button"
                   onClick={() => setSalesType('wholesale')}
                   className={`h-14 rounded-2xl border-2 flex items-center justify-center gap-3 transition-all ${salesType === 'wholesale'
-                      ? 'border-[#2d8d9b] bg-[#2d8d9b]/5 text-[#2d8d9b] shadow-md font-black'
+                      ? 'border-[#C82A2B] bg-[#C82A2B]/5 text-[#C82A2B] shadow-md font-black'
                       : 'border-zinc-200 bg-white text-zinc-500 hover:bg-zinc-50 font-bold'
                     }`}
                 >
@@ -340,7 +340,7 @@ export default function SAMCalculator() {
                   type="button"
                   onClick={() => setSalesType('retail')}
                   className={`h-14 rounded-2xl border-2 flex items-center justify-center gap-3 transition-all ${salesType === 'retail'
-                      ? 'border-[#2d8d9b] bg-[#2d8d9b]/5 text-[#2d8d9b] shadow-md font-black'
+                      ? 'border-[#C82A2B] bg-[#C82A2B]/5 text-[#C82A2B] shadow-md font-black'
                       : 'border-zinc-200 bg-white text-zinc-500 hover:bg-zinc-50 font-bold'
                     }`}
                 >
@@ -358,7 +358,7 @@ export default function SAMCalculator() {
                 <Calculator size={20} />
               </div>
               <div>
-                <h3 className="text-lg font-black text-[#3a525d]">Cost Component contributions</h3>
+                <h3 className="text-lg font-black text-zinc-900">Cost Component contributions</h3>
                 <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">
                   Percentage breakdown relative to Base Value (₹{baseValue.toFixed(2)})
                 </p>
@@ -373,27 +373,27 @@ export default function SAMCalculator() {
               </div>
 
               {/* Base Stitching Value Row */}
-              <div className="grid grid-cols-3 p-4 text-xs font-semibold text-[#3a525d] items-center bg-white border-b">
+              <div className="grid grid-cols-3 p-4 text-xs font-semibold text-zinc-900 items-center bg-white border-b">
                 <span className="font-bold">Base Value (Stitching)</span>
                 <span className="text-right font-mono font-bold text-zinc-400">Baseline</span>
-                <span className="text-right font-mono font-black text-[#2d8d9b]">
+                <span className="text-right font-mono font-black text-[#C82A2B]">
                   ₹{baseValue.toFixed(2)}
                 </span>
               </div>
 
               {(calculation?.componentsDetails || []).map((comp, idx) => (
-                <div key={idx} className="grid grid-cols-3 p-4 text-xs font-semibold text-[#3a525d] items-center bg-white hover:bg-zinc-50/50 transition-all">
+                <div key={idx} className="grid grid-cols-3 p-4 text-xs font-semibold text-zinc-900 items-center bg-white hover:bg-zinc-50/50 transition-all">
                   <span className="font-bold">{comp.name}</span>
                   <span className="text-right font-mono font-bold text-zinc-400">
                     {comp.percentage}%
                   </span>
-                  <span className="text-right font-mono font-black text-[#2d8d9b]">
+                  <span className="text-right font-mono font-black text-[#C82A2B]">
                     ₹{(comp.contribution || 0).toFixed(2)}
                   </span>
                 </div>
               ))}
 
-              <div className="grid grid-cols-3 p-4 bg-zinc-50 font-black text-sm text-[#3a525d] border-t-2 border-zinc-100">
+              <div className="grid grid-cols-3 p-4 bg-zinc-50 font-black text-sm text-zinc-900 border-t-2 border-zinc-100">
                 <span className="col-span-2">Base SAM Subtotal</span>
                 <span className="text-right font-mono text-orange-500">
                   ₹{(calculation?.baseSAM ?? 0).toFixed(2)}
@@ -412,7 +412,7 @@ export default function SAMCalculator() {
                 <Percent size={18} />
               </div>
               <div>
-                <h3 className="text-base font-black text-[#3a525d]">Adjustment Slabs</h3>
+                <h3 className="text-base font-black text-zinc-900">Adjustment Slabs</h3>
                 <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">
                   Active slabs for {salesType}
                 </p>
@@ -435,7 +435,7 @@ export default function SAMCalculator() {
                   <div
                     key={idx}
                     className={`flex items-center justify-between p-2.5 rounded-xl border text-[11px] font-bold transition-all ${isSlabActive
-                        ? 'border-[#2d8d9b] bg-[#2d8d9b]/10 text-[#2d8d9b] scale-[1.02] shadow-sm font-black'
+                        ? 'border-[#C82A2B] bg-[#C82A2B]/10 text-[#C82A2B] scale-[1.02] shadow-sm font-black'
                         : slab.enabled
                           ? 'border-zinc-100 text-zinc-600'
                           : 'border-zinc-50 text-zinc-300 line-through bg-zinc-50/20'
@@ -445,7 +445,7 @@ export default function SAMCalculator() {
                       <span className="font-mono">Qty: {rangeLabel}</span>
                       {!slab.enabled && <span className="text-[8px] bg-zinc-100 text-zinc-400 px-1 rounded uppercase">Disabled</span>}
                     </div>
-                    <span className={`font-mono ${isSlabActive ? 'text-[#2d8d9b] text-xs' : 'text-zinc-500'}`}>
+                    <span className={`font-mono ${isSlabActive ? 'text-[#C82A2B] text-xs' : 'text-zinc-500'}`}>
                       {(slab.adjustment_percent || 0) >= 0 ? `+${slab.adjustment_percent}%` : `${slab.adjustment_percent}%`}
                     </span>
                   </div>
@@ -455,7 +455,7 @@ export default function SAMCalculator() {
           </div>
 
           {/* Pricing Checkout */}
-          <div className="bg-[#3a525d] text-white rounded-[2rem] p-6 shadow-2xl relative overflow-hidden flex flex-col justify-between min-h-[360px]">
+          <div className="bg-[#9E1B1D] text-white rounded-[2rem] p-6 shadow-2xl relative overflow-hidden flex flex-col justify-between min-h-[360px]">
             <div className="absolute right-0 top-0 w-32 h-32 bg-white/5 rounded-bl-[8rem] pointer-events-none" />
             <div className="absolute left-4 bottom-4 text-white/5 pointer-events-none">
               <Sparkles size={120} />
@@ -474,14 +474,14 @@ export default function SAMCalculator() {
 
                 <div className="flex justify-between items-center text-xs border-b border-white/5 pb-2">
                   <span className="text-white/60 font-semibold">Wholesale Slab Modifier:</span>
-                  <span className="font-mono font-bold text-[#fce4d4]">
+                  <span className="font-mono font-bold text-[#FFF1F1]">
                     {(calculation?.wholesaleSlabPercent ?? 0) >= 0 ? `+${calculation?.wholesaleSlabPercent ?? 0}%` : `${calculation?.wholesaleSlabPercent ?? 0}%`}
                   </span>
                 </div>
 
                 <div className="flex justify-between items-center text-xs pt-1">
                   <span className="text-white/60 font-semibold">Wholesale SAM Price (B2B):</span>
-                  <span className="font-mono font-bold text-[#fce4d4]">₹{(calculation?.wholesaleSAM ?? 0).toFixed(2)}</span>
+                  <span className="font-mono font-bold text-[#FFF1F1]">₹{(calculation?.wholesaleSAM ?? 0).toFixed(2)}</span>
                 </div>
 
                 {salesType === 'retail' && (
@@ -511,7 +511,7 @@ export default function SAMCalculator() {
             <div className="mt-8 space-y-4 relative z-10">
               <div className="text-center bg-white/10 rounded-2xl p-4 border border-white/10">
                 <p className="text-[10px] font-black text-white/60 uppercase tracking-[0.2em]">Final SAM Price</p>
-                <p className="text-3xl font-black font-mono text-[#fce4d4] mt-1">
+                <p className="text-3xl font-black font-mono text-[#FFF1F1] mt-1">
                   ₹{(calculation?.finalCost ?? 0).toFixed(2)}
                 </p>
               </div>
@@ -525,7 +525,7 @@ export default function SAMCalculator() {
                   type="button"
                   onClick={handleSaveCalculation}
                   disabled={isSaving}
-                  className="w-full h-12 bg-white text-[#3a525d] hover:bg-[#fce4d4] disabled:bg-white/50 transition-all font-black text-xs uppercase tracking-widest rounded-xl flex items-center justify-center gap-2 shadow-lg cursor-pointer"
+                  className="w-full h-12 bg-white text-zinc-900 hover:bg-[#FFF1F1] disabled:bg-white/50 transition-all font-black text-xs uppercase tracking-widest rounded-xl flex items-center justify-center gap-2 shadow-lg cursor-pointer"
                 >
                   <Save size={14} />
                   {isSaving ? 'Saving...' : 'Apply & Save to History'}

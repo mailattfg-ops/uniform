@@ -121,6 +121,7 @@ export default function AccessoriesStockPage() {
   const [genderFilter, setGenderFilter] = useState('ALL');
   const [filterBrand, setFilterBrand] = useState('ALL');
   const [filterColour, setFilterColour] = useState('ALL');
+  const [filterShade, setFilterShade] = useState('ALL');
   const [filterSize, setFilterSize] = useState('ALL');
 
   // Adjustment Modal
@@ -269,6 +270,14 @@ export default function AccessoriesStockPage() {
     return Array.from(set).sort();
   }, [accessories]);
 
+  const uniqueShades = useMemo(() => {
+    const set = new Set<string>();
+    accessories.forEach(i => {
+      if (i.shade_no && i.shade_no.trim()) set.add(i.shade_no.trim());
+    });
+    return Array.from(set).sort();
+  }, [accessories]);
+
   const categoryOptions = useMemo(() => {
     const list: { label: string; value: string; badge?: number }[] = [];
     const seen = new Set<string>();
@@ -316,9 +325,14 @@ export default function AccessoriesStockPage() {
         if (!itemColor.includes(filterColour.toLowerCase())) return false;
       }
 
+      if (filterShade !== 'ALL') {
+        const itemShade = (item.shade_no || '').toLowerCase();
+        if (itemShade !== filterShade.toLowerCase()) return false;
+      }
+
       return true;
     });
-  }, [rows, genders, genderFilter, selectedCategory, filterBrand, filterSize, filterColour, categories]);
+  }, [rows, genders, genderFilter, selectedCategory, filterBrand, filterSize, filterColour, filterShade, categories]);
 
   const statusCounts = useMemo(() => {
     const c = { IN_STOCK: 0, LOW_STOCK: 0, OUT_OF_STOCK: 0 };
@@ -332,7 +346,7 @@ export default function AccessoriesStockPage() {
   );
 
   const hasActiveFilters = selectedCategory !== 'ALL' || genderFilter !== 'ALL' || filterBrand !== 'ALL' ||
-    filterColour !== 'ALL' || filterSize !== 'ALL' || filterStatus !== 'ALL';
+    filterColour !== 'ALL' || filterShade !== 'ALL' || filterSize !== 'ALL' || filterStatus !== 'ALL';
 
   const handleOpenAdjust = (product: Product, sizeToAdjust: string) => {
     setSelectedAccessory(product);
@@ -458,6 +472,7 @@ export default function AccessoriesStockPage() {
               value={selectedCategory}
               onChange={setSelectedCategory}
               options={categoryOptions}
+              searchable={true}
             />
 
             {uniqueGenders.length > 0 && (
@@ -476,6 +491,7 @@ export default function AccessoriesStockPage() {
               value={filterBrand}
               onChange={setFilterBrand}
               options={uniqueBrands}
+              searchable={true}
             />
 
             <FilterDropdown
@@ -484,7 +500,19 @@ export default function AccessoriesStockPage() {
               value={filterColour}
               onChange={setFilterColour}
               options={uniqueColours}
+              searchable={true}
             />
+
+            {uniqueShades.length > 0 && (
+              <FilterDropdown
+                label="Shade"
+                allLabel="All Shades"
+                value={filterShade}
+                onChange={setFilterShade}
+                options={uniqueShades}
+                searchable={true}
+              />
+            )}
 
             <FilterDropdown
               label="Size"
@@ -492,6 +520,7 @@ export default function AccessoriesStockPage() {
               value={filterSize}
               onChange={setFilterSize}
               options={uniqueSizes}
+              searchable={true}
             />
 
             <FilterDropdown
@@ -516,6 +545,7 @@ export default function AccessoriesStockPage() {
                   setGenderFilter('ALL');
                   setFilterBrand('ALL');
                   setFilterColour('ALL');
+                  setFilterShade('ALL');
                   setFilterSize('ALL');
                   setFilterStatus('ALL');
                 }}

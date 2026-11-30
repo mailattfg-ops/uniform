@@ -571,7 +571,7 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
   <title>Fabric Catalog</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 24px; color: #1e293b; }
-    h1 { margin: 0 0 6px 0; color: #3a525d; font-size: 22px; font-style: italic; }
+    h1 { margin: 0 0 6px 0; color: #9E1B1D; font-size: 22px; font-style: italic; }
     p { margin: 0 0 16px 0; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #64748b; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
     th { border: 1px solid #cbd5e1; background: #f8fafc; padding: 8px 10px; text-align: left; font-size: 10px; font-weight: 800; text-transform: uppercase; color: #475569; }
@@ -687,7 +687,7 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
     { 
       header: type === 'buttons' ? 'Button Number' : 'Thread Number', 
       accessor: 'code', 
-      className: 'font-black text-[#2d8d9b]' 
+      className: 'font-black text-[#C82A2B]' 
     },
     { 
       header: type === 'buttons' ? 'Button Name' : 'Thread Name', 
@@ -704,7 +704,7 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
       {
         header: 'Thread Type',
         accessor: ((item: Item) => (
-          <span className="px-2.5 py-1 bg-[#2d8d9b]/5 border border-[#2d8d9b]/15 rounded-xl text-[11px] font-black text-[#2d8d9b]">
+          <span className="px-2.5 py-1 bg-[#C82A2B]/5 border border-[#C82A2B]/15 rounded-xl text-[11px] font-black text-[#C82A2B]">
             {item.type || '—'}
           </span>
         )) as any
@@ -755,7 +755,7 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
               setView('edit');
             }}
             variant="secondary"
-            className="!p-0 h-9 w-9 flex items-center justify-center rounded-lg bg-[#2d8d9b]/10 text-[#2d8d9b] hover:bg-[#2d8d9b] hover:text-white transition-all shadow-sm p-0 border-none cursor-pointer"
+            className="!p-0 h-9 w-9 flex items-center justify-center rounded-lg bg-[#C82A2B]/10 text-[#C82A2B] hover:bg-[#C82A2B] hover:text-white transition-all shadow-sm p-0 border-none cursor-pointer"
           >
             <Edit2 size={16} />
           </Button>
@@ -1101,6 +1101,7 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
                   onChange={setGarmentCategoryFilter}
                   options={uniqueGarmentCategories}
                   maxWidth="max-w-[210px]"
+                  searchable={true}
                 />
 
                 {/* Brand Type Filter */}
@@ -1121,6 +1122,7 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
                   onChange={setBrandFilter}
                   options={uniqueBrands}
                   maxWidth="max-w-[190px]"
+                  searchable={true}
                 />
 
                 {/* Quality Name Filter */}
@@ -1131,6 +1133,7 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
                   onChange={setQualityFilter}
                   options={uniqueQualities}
                   maxWidth="max-w-[190px]"
+                  searchable={true}
                 />
 
                 {/* Shade Filter */}
@@ -1141,6 +1144,7 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
                   onChange={setShadeFilter}
                   options={uniqueShades}
                   maxWidth="max-w-[180px]"
+                  searchable={true}
                 />
 
                 {/* Width Filter */}
@@ -1363,7 +1367,7 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
                           </div>
                           <div className="p-3.5 bg-zinc-50 rounded-2xl border border-zinc-200">
                             <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400 block">Fabric Width</span>
-                            <span className="text-sm font-black text-[#2d8d9b] font-mono mt-0.5 block">
+                            <span className="text-sm font-black text-[#C82A2B] font-mono mt-0.5 block">
                               {selectedItemForDetails.width ? `${selectedItemForDetails.width}"` : '—'}
                             </span>
                           </div>

@@ -511,6 +511,7 @@ export default function AccessoriesAndTradeCatalogPage() {
   const [filterSize, setFilterSize] = useState('ALL');
   const [filterBrand, setFilterBrand] = useState('ALL');
   const [filterColour, setFilterColour] = useState('ALL');
+  const [filterShade, setFilterShade] = useState('ALL');
   const [searchTerm, setSearchTerm] = useState('');
   const [isLoading, setIsLoading] = useState(true);
 
@@ -845,6 +846,14 @@ export default function AccessoriesAndTradeCatalogPage() {
     return Array.from(set).sort();
   }, [items]);
 
+  const uniqueShades = useMemo(() => {
+    const set = new Set<string>();
+    items.forEach(i => {
+      if (i.shade_no && i.shade_no.trim()) set.add(i.shade_no.trim());
+    });
+    return Array.from(set).sort();
+  }, [items]);
+
   const categoryOptions = useMemo(() => {
     const list: { label: string; value: string; badge?: number }[] = [];
     const all = [...categories, ...tradeCategories];
@@ -922,6 +931,14 @@ export default function AccessoriesAndTradeCatalogPage() {
         }
       }
 
+      // Shade filter
+      if (filterShade !== 'ALL') {
+        const itemShade = (item.shade_no || '').toLowerCase();
+        if (itemShade !== filterShade.toLowerCase()) {
+          return false;
+        }
+      }
+
       // Search term
       if (searchTerm.trim()) {
         const term = searchTerm.toLowerCase();
@@ -940,7 +957,7 @@ export default function AccessoriesAndTradeCatalogPage() {
       }
       return true;
     });
-  }, [items, activeCatalogTab, selectedCategory, genderFilter, filterBrand, filterSize, filterColour, searchTerm, categories, genders]);
+  }, [items, activeCatalogTab, selectedCategory, genderFilter, filterBrand, filterSize, filterColour, filterShade, searchTerm, categories, genders]);
 
   // --- UNIFIED ARTICLE MODAL ACTIONS ---
   const getPrefixForCategory = (catName: string): string => {
@@ -1080,7 +1097,7 @@ export default function AccessoriesAndTradeCatalogPage() {
   <title>Accessories Catalog</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 24px; color: #1e293b; }
-    h1 { margin: 0 0 6px 0; color: #3a525d; font-size: 22px; font-style: italic; }
+    h1 { margin: 0 0 6px 0; color: #9E1B1D; font-size: 22px; font-style: italic; }
     p { margin: 0 0 16px 0; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #64748b; }
     table { width: 100%; border-collapse: collapse; font-size: 11px; }
     th { border: 1px solid #cbd5e1; background: #f8fafc; padding: 6px 8px; text-align: left; font-size: 9px; font-weight: 800; text-transform: uppercase; color: #475569; }
@@ -1683,6 +1700,7 @@ export default function AccessoriesAndTradeCatalogPage() {
               value={selectedCategory}
               onChange={setSelectedCategory}
               options={categoryOptions}
+              searchable={true}
             />
 
             {/* Gender Filter */}
@@ -1703,6 +1721,7 @@ export default function AccessoriesAndTradeCatalogPage() {
               value={filterBrand}
               onChange={setFilterBrand}
               options={uniqueBrands}
+              searchable={true}
             />
 
             {/* Colour Filter */}
@@ -1712,7 +1731,20 @@ export default function AccessoriesAndTradeCatalogPage() {
               value={filterColour}
               onChange={setFilterColour}
               options={uniqueColours}
+              searchable={true}
             />
+
+            {/* Shade Filter */}
+            {uniqueShades.length > 0 && (
+              <FilterDropdown
+                label="Shade"
+                allLabel="All Shades"
+                value={filterShade}
+                onChange={setFilterShade}
+                options={uniqueShades}
+                searchable={true}
+              />
+            )}
 
             {/* Size Filter */}
             <FilterDropdown
@@ -1721,9 +1753,10 @@ export default function AccessoriesAndTradeCatalogPage() {
               value={filterSize}
               onChange={setFilterSize}
               options={uniqueSizes}
+              searchable={true}
             />
 
-            {(selectedCategory !== 'ALL' || genderFilter !== 'ALL' || filterBrand !== 'ALL' || filterColour !== 'ALL' || filterSize !== 'ALL') && (
+            {(selectedCategory !== 'ALL' || genderFilter !== 'ALL' || filterBrand !== 'ALL' || filterColour !== 'ALL' || filterShade !== 'ALL' || filterSize !== 'ALL') && (
               <button
                 type="button"
                 onClick={() => {
@@ -1731,6 +1764,7 @@ export default function AccessoriesAndTradeCatalogPage() {
                   setGenderFilter('ALL');
                   setFilterBrand('ALL');
                   setFilterColour('ALL');
+                  setFilterShade('ALL');
                   setFilterSize('ALL');
                 }}
                 className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-[#C82A2B] text-xs font-bold rounded-xl border border-red-200 transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"

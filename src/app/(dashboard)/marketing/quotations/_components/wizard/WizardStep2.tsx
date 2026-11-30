@@ -9,6 +9,7 @@ import api from '@/lib/api';
 import { convertFabricMetersByWidth } from '../../_lib/fabricWidthConverter';
 import { formatFabricDisplayName } from '@/lib/fabricFormatter';
 import { formatSpecificationDisplay } from '@/lib/formatters';
+import { generateDefaultSizeMatrix, normalizeSize, getGarmentDimensions } from '@/lib/sizing';
 import { getItemKind, createBlankLine, getLineError, parseQty, ITEM_KIND_LABELS, newLocalId, formatProductDisplayName, formatSpecificationDisplayName, getLineDisplayView } from '../../_lib/itemLines';
 import ItemLinesTable, { ItemLineView } from './ItemLinesTable';
 import ItemLineModal from './ItemLineModal';
@@ -45,15 +46,18 @@ export const resolveClassConsumption = (prod: any, deptName: string) => {
   if (numMatch) {
     const gradeNum = numMatch[1];
     const candidateKeys = [
+      `CLASS_${gradeNum}`,
       `Class ${gradeNum}`,
       `Class${gradeNum}`,
       `Grade ${gradeNum}`,
       `Grade${gradeNum}`,
+      `COLLEGE_${gradeNum}`,
+      `College ${gradeNum}`,
       `C${gradeNum}`,
       gradeNum
     ];
     for (const ck of candidateKeys) {
-      const foundKey = Object.keys(matrix).find(k => k.toLowerCase().replace(/\s+/g, '') === ck.toLowerCase().replace(/\s+/g, ''));
+      const foundKey = Object.keys(matrix).find(k => k.toLowerCase().replace(/[\s_]+/g, '') === ck.toLowerCase().replace(/[\s_]+/g, ''));
       if (foundKey && matrix[foundKey]) return matrix[foundKey];
     }
   }
@@ -67,14 +71,14 @@ export const resolveClassConsumption = (prod: any, deptName: string) => {
     if (lower.includes('kg') && lk.includes('kg')) return matrix[k];
   }
 
-  const strippedClean = clean.toLowerCase().replace(/\s+/g, '');
+  const strippedClean = clean.toLowerCase().replace(/[\s_]+/g, '');
   const matchedKey = Object.keys(matrix).find(k => {
-    const strippedK = k.toLowerCase().replace(/\s+/g, '');
+    const strippedK = k.toLowerCase().replace(/[\s_]+/g, '');
     return strippedClean === strippedK || strippedClean.includes(strippedK) || strippedK.includes(strippedClean);
   });
   if (matchedKey && matrix[matchedKey]) return matrix[matchedKey];
 
-  if (matrix['Corporate']) return matrix['Corporate'];
+  if (matrix['CORPORATE'] || matrix['Corporate']) return matrix['CORPORATE'] || matrix['Corporate'];
 
   return null;
 };
@@ -246,8 +250,8 @@ export const getAutoProductDefaults = ({
     baseMainMeters = String(prod.main_fabric_meters);
   } else if (prod.class_fabric_consumption?._base_main_fabric !== null && prod.class_fabric_consumption?._base_main_fabric !== undefined && prod.class_fabric_consumption?._base_main_fabric !== '') {
     baseMainMeters = String(prod.class_fabric_consumption._base_main_fabric);
-  } else if (prod.class_fabric_consumption?.Corporate?.main_fabric !== null && prod.class_fabric_consumption?.Corporate?.main_fabric !== undefined && prod.class_fabric_consumption?.Corporate?.main_fabric !== '') {
-    baseMainMeters = String(prod.class_fabric_consumption.Corporate.main_fabric);
+  } else if ((prod.class_fabric_consumption?.CORPORATE?.main_fabric ?? prod.class_fabric_consumption?.Corporate?.main_fabric) !== undefined && (prod.class_fabric_consumption?.CORPORATE?.main_fabric ?? prod.class_fabric_consumption?.Corporate?.main_fabric) !== null && (prod.class_fabric_consumption?.CORPORATE?.main_fabric ?? prod.class_fabric_consumption?.Corporate?.main_fabric) !== '') {
+    baseMainMeters = String(prod.class_fabric_consumption?.CORPORATE?.main_fabric ?? prod.class_fabric_consumption?.Corporate?.main_fabric);
   }
   if (!baseMainMeters && prod.materials) {
     const matMatch = String(prod.materials).match(/\[MainFabricMeters:\s*([^\]]+)\]/i);
@@ -319,11 +323,12 @@ export const getAutoProductDefaults = ({
     if (!resolvedThr) resolvedThr = baseThrCount;
   } else {
     // Non-school: load average data given while creating product
-    resolvedMain = baseMainMeters || (prod.class_fabric_consumption?.Corporate?.main_fabric ? String(prod.class_fabric_consumption.Corporate.main_fabric) : '');
-    resolvedAtt1 = baseAtt1Meters || (prod.class_fabric_consumption?.Corporate?.attachment_fabric1 ? String(prod.class_fabric_consumption.Corporate.attachment_fabric1) : '');
-    resolvedAtt2 = baseAtt2Meters || (prod.class_fabric_consumption?.Corporate?.attachment_fabric2 ? String(prod.class_fabric_consumption.Corporate.attachment_fabric2) : '');
-    resolvedBtn = baseBtnCount || (prod.class_fabric_consumption?.Corporate?.button_count ? String(prod.class_fabric_consumption.Corporate.button_count) : '');
-    resolvedThr = baseThrCount || (prod.class_fabric_consumption?.Corporate?.thread_count ? String(prod.class_fabric_consumption.Corporate.thread_count) : '1');
+    const corpObj = prod.class_fabric_consumption?.CORPORATE || prod.class_fabric_consumption?.Corporate || {};
+    resolvedMain = baseMainMeters || (corpObj.main_fabric ? String(corpObj.main_fabric) : '');
+    resolvedAtt1 = baseAtt1Meters || (corpObj.attachment_fabric1 ? String(corpObj.attachment_fabric1) : '');
+    resolvedAtt2 = baseAtt2Meters || (corpObj.attachment_fabric2 ? String(corpObj.attachment_fabric2) : '');
+    resolvedBtn = baseBtnCount || (corpObj.button_count ? String(corpObj.button_count) : '');
+    resolvedThr = baseThrCount || (corpObj.thread_count ? String(corpObj.thread_count) : '1');
   }
 
   // Universal fallbacks if still empty
@@ -397,6 +402,7 @@ interface WizardStep2Props {
   isManualItemsValid: () => boolean;
   organizations?: any[];
   selectedOrgId?: string;
+  hsnList?: any[];
 }
 
 export default function WizardStep2({
@@ -428,6 +434,7 @@ export default function WizardStep2({
   isManualItemsValid,
   organizations = [],
   selectedOrgId = '',
+  hsnList = [],
 }: WizardStep2Props) {
 
   // Master Items (Garment Items & Specifications from Art Number Hub)
@@ -1649,6 +1656,13 @@ export default function WizardStep2({
                           updates.gender = normG;
                         }
                       }
+                      if (quotationType === 'READYMADE') {
+                        const defaultSz = prod.base_size ? normalizeSize(prod.base_size) : (getGarmentDimensions(prod.name).fallback);
+                        updates.size_breakdown = {
+                          ...(item.size_breakdown || {}),
+                          selected_size: item.size_breakdown?.selected_size || defaultSz
+                        };
+                      }
                     } else {
                       updates.sam_value = '';
                       updates.main_fabric_meters = '';
@@ -1684,11 +1698,16 @@ export default function WizardStep2({
                 </Select>
               </div>
 
-              {/* Selected Size (for MANUAL and ACCESSORIES types) */}
-              {(quotationType === 'MANUAL' || isAccessoryType) && (
-                <div className="w-32">
-                  <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400 mb-1.5">
-                    Size
+              {/* Selected Size (for READYMADE, MANUAL and ACCESSORIES types) */}
+              {(quotationType === 'MANUAL' || isAccessoryType || !isAccessoryType) && (
+                <div className="w-36">
+                  <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400 mb-1.5 flex items-center justify-between">
+                    <span>Size</span>
+                    {item.product_id && (
+                      <span className="text-[8px] font-bold text-[#C82A2B] lowercase">
+                        {getGarmentDimensions(item.product_name).isDual ? 'dual-dim' : 'single'}
+                      </span>
+                    )}
                   </p>
                   {isAccessoryType ? (
                     <input
@@ -1711,10 +1730,20 @@ export default function WizardStep2({
                       <option value="">Select size...</option>
                       {(() => {
                         const prod = allProducts.find((p: any) => String(p.id) === String(item.product_id));
-                        const sizes = prod?.other_sizes
-                          ? prod.other_sizes.split(',').map((s: string) => s.trim()).filter(Boolean)
+                        let sizes = prod?.other_sizes
+                          ? prod.other_sizes.split(',').map((s: string) => normalizeSize(s.trim())).filter(Boolean)
                           : [];
-                        return sizes.map((sz: string) => (
+                        if (prod?.base_size) {
+                          const baseNorm = normalizeSize(prod.base_size);
+                          if (!sizes.includes(baseNorm)) {
+                            sizes = [baseNorm, ...sizes];
+                          }
+                        }
+                        if (sizes.length === 0) {
+                          const matrix = generateDefaultSizeMatrix(prod?.name || item.product_name);
+                          sizes = matrix.map(m => m.size);
+                        }
+                        return Array.from<string>(new Set(sizes)).map((sz) => (
                           <option key={sz} value={sz}>{sz}</option>
                         ));
                       })()}
@@ -1740,7 +1769,7 @@ export default function WizardStep2({
               {/* Final SAM Price (Editable) */}
               {quotationType !== 'READYMADE' && !isAccessoryType && (
                 <div className="w-32">
-                  <p className="text-[9px] font-black uppercase tracking-widest text-[#8b6b5a] mb-1.5 font-bold">Final SAM Price (₹)</p>
+                  <p className="text-[9px] font-black uppercase tracking-widest text-zinc-500 mb-1.5 font-bold">Final SAM Price (₹)</p>
                   <input
                     type="number"
                     step="0.01"
@@ -1753,7 +1782,7 @@ export default function WizardStep2({
                         updateItem(index, { final_sam_price: undefined });
                       }
                     }}
-                    className={`${inputCls} font-mono font-bold text-[#8b6b5a] border-[#8b6b5a]/30 focus:border-[#8b6b5a] focus:ring-[#8b6b5a]/20`}
+                    className={`${inputCls} font-mono font-bold text-zinc-500 border-zinc-500/30 focus:border-[#C82A2B] focus:ring-[#C82A2B]/20`}
                     title="Enter custom final SAM price or leave empty to use auto-calculated SAM cost"
                   />
                 </div>
@@ -2331,7 +2360,7 @@ export default function WizardStep2({
                 {/* <tr className="bg-[#FFF1F1] hover:bg-[#FFF1F1]">
                   <td className="p-3">
                     <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-[#8b6b5a] flex-shrink-0"></span>
+                      <span className="w-2 h-2 rounded-full bg-zinc-500 flex-shrink-0"></span>
                       <span className="font-black text-zinc-900">SAM Cost</span>
                     </div>
                   </td>
@@ -2358,7 +2387,7 @@ export default function WizardStep2({
                     </span>
                   </td>
                   <td className="p-3 text-right">
-                    <span className={`font-mono font-black ${samCost > 0 ? 'text-[#8b6b5a]' : 'text-zinc-300'}`}>
+                    <span className={`font-mono font-black ${samCost > 0 ? 'text-zinc-500' : 'text-zinc-300'}`}>
                       ₹{samCost.toFixed(2)}
                     </span>
                   </td>
@@ -2495,16 +2524,21 @@ export default function WizardStep2({
     );
   };
 
-  const handleAddCustomLine = ({ name, quantity, price }: { name: string; quantity: string; price: string }) => {
+  const handleAddCustomLine = ({ name, quantity, price, tax_percent }: { name: string; quantity: string; price: string; tax_percent?: string }) => {
     const line: ManualItem = {
       ...createBlankLine('CUSTOM'),
       name: name.trim(),
       product_name: name.trim(),
       quantity: quantity || '1',
       price: price || '0',
+      tax_percent: tax_percent !== undefined ? tax_percent : '5',
       rate_manual: true,
     };
     setManualItems((prev: any) => [...prev, line]);
+  };
+
+  const changeLineTaxPercent = (index: number, taxPercent: string) => {
+    patchLine(index, { tax_percent: taxPercent });
   };
 
   const changeLineName = (index: number, name: string) => {
@@ -2512,7 +2546,7 @@ export default function WizardStep2({
   };
 
   const renderCustomLineForm = (item: ManualItem, index: number) => (
-    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-2">
+    <div className="grid grid-cols-1 md:grid-cols-5 gap-4 p-2">
       <div className="md:col-span-2 space-y-1.5">
         <p className="text-[9px] font-black uppercase tracking-widest text-zinc-500">Item Name / Description</p>
         <input
@@ -2541,7 +2575,16 @@ export default function WizardStep2({
           className={`${inputCls} font-mono text-[#C82A2B]`}
         />
       </div>
-      <div className="md:col-span-4">{renderDepartmentSelect(item, index)}</div>
+      <div className="space-y-1.5">
+        <p className="text-[9px] font-black uppercase tracking-widest text-zinc-500">Tax (%)</p>
+        <input
+          type="number" step="0.5" min="0" max="100"
+          value={item.tax_percent ?? '5'}
+          onChange={(e) => patchLine(index, { tax_percent: e.target.value })}
+          className={inputCls}
+        />
+      </div>
+      <div className="md:col-span-5">{renderDepartmentSelect(item, index)}</div>
     </div>
   );
 
@@ -2557,7 +2600,11 @@ export default function WizardStep2({
       onChangeQty={changeLineQty}
       onChangeRate={changeLineRate}
       onChangeName={changeLineName}
+      onChangeTaxPercent={changeLineTaxPercent}
       onAddCustom={handleAddCustomLine}
+      allProducts={allProducts}
+      fabricsList={fabricsList}
+      hsnList={hsnList}
     />
   );
 

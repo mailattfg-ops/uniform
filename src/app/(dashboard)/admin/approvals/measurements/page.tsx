@@ -229,7 +229,7 @@ export default function MeasurementApprovals() {
           type="checkbox"
           checked={measurements.length > 0 && selectedIds.length === measurements.length}
           onChange={toggleSelectAll}
-          className="w-5 h-5 rounded-lg border-[#fce4d4] text-[#2d8d9b] focus:ring-[#2d8d9b] transition-all cursor-pointer"
+          className="w-5 h-5 rounded-lg border-[#C82A2B]/15 text-[#C82A2B] focus:ring-[#C82A2B] transition-all cursor-pointer"
         />
       ),
       accessor: (m) => (
@@ -237,7 +237,7 @@ export default function MeasurementApprovals() {
           type="checkbox"
           checked={selectedIds.includes(m.id)}
           onChange={() => toggleSelect(m.id)}
-          className="w-5 h-5 rounded-lg border-[#fce4d4] text-[#2d8d9b] focus:ring-[#2d8d9b] transition-all cursor-pointer"
+          className="w-5 h-5 rounded-lg border-[#C82A2B]/15 text-[#C82A2B] focus:ring-[#C82A2B] transition-all cursor-pointer"
         />
       ),
       className: "w-12"
@@ -260,7 +260,7 @@ export default function MeasurementApprovals() {
             <User size={16} />
           </div>
           <div>
-            <p className="text-xs font-black text-[#3a525d]">{m.user_profiles?.full_name || 'System'}</p>
+            <p className="text-xs font-black text-zinc-900">{m.user_profiles?.full_name || 'System'}</p>
             <p className="text-[9px] font-bold text-muted-foreground uppercase">Recorded By</p>
           </div>
         </div>
@@ -273,13 +273,13 @@ export default function MeasurementApprovals() {
           <button
             type="button"
             onClick={() => setSelectedRecord(m)}
-            className="text-xs font-black text-[#1a1d21] hover:text-[#2d8d9b] hover:underline text-left cursor-pointer border-none bg-transparent p-0 outline-none block"
+            className="text-xs font-black text-[#1a1d21] hover:text-[#C82A2B] hover:underline text-left cursor-pointer border-none bg-transparent p-0 outline-none block"
             title="Click to view details"
           >
             {m.registry_members?.full_name}
           </button>
           <div className="flex items-center gap-1.5 mt-0.5">
-            <span className="text-[9px] font-bold text-[#2d8d9b] uppercase">{m.registry_members?.admission_no}</span>
+            <span className="text-[9px] font-bold text-[#C82A2B] uppercase">{m.registry_members?.admission_no}</span>
             <span className="w-1 h-1 rounded-full bg-zinc-300" />
             <span className="text-[9px] font-bold text-muted-foreground uppercase">{m.registry_members?.organizations?.name}</span>
           </div>
@@ -291,7 +291,7 @@ export default function MeasurementApprovals() {
       accessor: (m) => (
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black bg-[#2d8d9b]/10 text-[#2d8d9b] px-2 py-0.5 rounded-full uppercase">SIZE {m.suggested_size}</span>
+            <span className="text-[10px] font-black bg-[#C82A2B]/10 text-[#C82A2B] px-2 py-0.5 rounded-full uppercase">SIZE {m.suggested_size}</span>
             {m.notes && <MessageSquare size={12} className="text-amber-400" />}
           </div>
           <p className="text-[9px] text-muted-foreground font-medium truncate max-w-[150px]">
@@ -327,8 +327,8 @@ export default function MeasurementApprovals() {
     <div className="space-y-8 animate-in fade-in duration-700">
       <div className="flex items-center justify-between bg-white p-8 rounded-[2.5rem] border border-zinc-100 shadow-sm">
         <div>
-          <h1 className="text-4xl font-black text-[#3a525d] tracking-tighter italic">Measurements Approvals</h1>
-          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#2d8d9b] mt-1 opacity-70">
+          <h1 className="text-4xl font-black text-zinc-900 tracking-tighter italic">Measurements Approvals</h1>
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#C82A2B] mt-1 opacity-70">
             Administrative Gateway &gt; Staff Submission Review
           </p>
         </div>
@@ -348,8 +348,8 @@ export default function MeasurementApprovals() {
       {/* Filter Bar */}
       <div className="flex flex-col xl:flex-row gap-4 items-center justify-between bg-white p-6 rounded-[2.5rem] shadow-sm border border-zinc-100">
         <div className="flex flex-col sm:flex-row items-center gap-4 w-full xl:w-auto">
-          <div className="p-3 bg-[#3a525d]/5 rounded-2xl hidden sm:block">
-            <Filter size={20} className="text-[#3a525d]" />
+          <div className="p-3 bg-[#9E1B1D]/5 rounded-2xl hidden sm:block">
+            <Filter size={20} className="text-zinc-900" />
           </div>
           <div className="w-full sm:w-[240px]">
             <Select
@@ -378,13 +378,13 @@ export default function MeasurementApprovals() {
           <Button
             variant="secondary"
             onClick={downloadCSV}
-            className="h-12 px-8 bg-[#3a525d]/5 text-[#3a525d] hover:bg-[#3a525d] hover:text-black rounded-2xl font-black uppercase tracking-[0.2em] text-[10px] border-none gap-3 shadow-sm"
+            className="h-12 px-8 bg-[#9E1B1D]/5 text-zinc-900 hover:bg-[#9E1B1D] hover:text-white rounded-2xl font-black uppercase tracking-[0.2em] text-[10px] border-none gap-3 shadow-sm"
           >
             <Download size={16} />
             Export CSV
           </Button>
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black uppercase text-[#2d8d9b] bg-[#2d8d9b]/5 px-4 py-2 rounded-xl border border-[#2d8d9b]/10">
+            <span className="text-[10px] font-black uppercase text-[#C82A2B] bg-[#C82A2B]/5 px-4 py-2 rounded-xl border border-[#C82A2B]/10">
               Auto-Sync Active
             </span>
           </div>
@@ -400,7 +400,7 @@ export default function MeasurementApprovals() {
         headerAction={
           selectedIds.length > 0 && (
             <div className="flex items-center gap-3 animate-in fade-in zoom-in duration-300">
-              <span className="text-[10px] font-black uppercase text-[#2d8d9b] bg-[#2d8d9b]/10 px-4 py-2 rounded-xl border border-[#2d8d9b]/20">
+              <span className="text-[10px] font-black uppercase text-[#C82A2B] bg-[#C82A2B]/10 px-4 py-2 rounded-xl border border-[#C82A2B]/20">
                 {selectedIds.length} Selected
               </span>
               <Button

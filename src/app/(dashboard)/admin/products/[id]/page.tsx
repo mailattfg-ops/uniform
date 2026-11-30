@@ -17,7 +17,7 @@ export default function ProductDetailsRoute() {
 
   return (
     <div className="flex items-center justify-center min-h-[300px]">
-      <div className="w-8 h-8 border-3 border-[#2d8d9b] border-t-transparent rounded-full animate-spin" />
+      <div className="w-8 h-8 border-3 border-[#C82A2B] border-t-transparent rounded-full animate-spin" />
     </div>
   );
 }

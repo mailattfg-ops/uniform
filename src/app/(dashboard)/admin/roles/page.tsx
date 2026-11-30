@@ -189,13 +189,13 @@ export default function RoleManagementPage() {
         return (
           <div className="flex items-center gap-4 py-2">
             <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-inner ${
-              isSuperAdmin ? 'bg-[#3a525d] text-white' : 'bg-[#2d8d9b]/10 text-[#2d8d9b]'
+              isSuperAdmin ? 'bg-[#9E1B1D] text-white' : 'bg-[#C82A2B]/10 text-[#C82A2B]'
             }`}>
               {isSuperAdmin ? <ShieldAlert size={20} /> : <ShieldCheck size={20} />}
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <p className="font-black text-[13px] tracking-tight text-[#3a525d] uppercase">{r.name}</p>
+                <p className="font-black text-[13px] tracking-tight text-zinc-900 uppercase">{r.name}</p>
                 {isProtected && (
                   <span className="text-[8px] font-black uppercase tracking-wider bg-amber-50 text-amber-600 border border-amber-200/80 px-2 py-0.5 rounded-full flex items-center gap-1">
                     <Lock size={10} />
@@ -203,7 +203,7 @@ export default function RoleManagementPage() {
                   </span>
                 )}
               </div>
-              <p className="text-[9px] text-[#2d8d9b] font-black uppercase tracking-widest mt-1 opacity-80">
+              <p className="text-[9px] text-[#C82A2B] font-black uppercase tracking-widest mt-1 opacity-80">
                 {r.permissions?.includes('all') 
                   ? 'Universal Super Admin Access' 
                   : `${r.permissions?.length || 0} Active Permissions`}
@@ -220,7 +220,7 @@ export default function RoleManagementPage() {
         if (perms.includes('all')) {
           return (
             <div className="flex items-center gap-2 py-2">
-              <span className="text-[9px] font-black uppercase tracking-widest bg-[#3a525d] text-white px-3 py-1 rounded-lg">
+              <span className="text-[9px] font-black uppercase tracking-widest bg-[#9E1B1D] text-white px-3 py-1 rounded-lg">
                 Universal Root Bypass (All)
               </span>
             </div>
@@ -235,7 +235,7 @@ export default function RoleManagementPage() {
               </span>
             ))}
             {perms.length > 4 && (
-              <span className="text-[8px] font-black bg-[#2d8d9b]/10 text-[#2d8d9b] px-2.5 py-1 rounded-md uppercase tracking-wide">
+              <span className="text-[8px] font-black bg-[#C82A2B]/10 text-[#C82A2B] px-2.5 py-1 rounded-md uppercase tracking-wide">
                 +{perms.length - 4} More Modules
               </span>
             )}
@@ -255,7 +255,7 @@ export default function RoleManagementPage() {
           <div className="flex gap-2 justify-end">
             <button
               onClick={() => openModal(r)}
-              className="p-2.5 bg-zinc-50 hover:bg-[#2d8d9b] hover:text-white transition-all rounded-xl text-zinc-500 group flex items-center gap-1.5 text-xs font-bold px-3"
+              className="p-2.5 bg-zinc-50 hover:bg-[#C82A2B] hover:text-white transition-all rounded-xl text-zinc-500 group flex items-center gap-1.5 text-xs font-bold px-3"
               title="Edit Permissions"
             >
               <Edit2 size={14} />
@@ -283,17 +283,17 @@ export default function RoleManagementPage() {
     <div className="space-y-6 animate-in fade-in duration-500">
       {/* Top Banner */}
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between bg-white p-8 md:p-10 rounded-[3rem] border border-zinc-100 shadow-sm overflow-hidden relative group gap-6">
-        <div className="absolute right-0 top-0 w-72 h-72 bg-[#2d8d9b]/5 rounded-full -mr-36 -mt-36 transition-all group-hover:scale-110" />
+        <div className="absolute right-0 top-0 w-72 h-72 bg-[#C82A2B]/5 rounded-full -mr-36 -mt-36 transition-all group-hover:scale-110" />
         <div className="relative">
           <div className="flex items-center gap-2 mb-2">
-            <span className="px-3 py-0.5 rounded-full bg-[#2d8d9b]/10 text-[#2d8d9b] text-[9px] font-black uppercase tracking-widest">
+            <span className="px-3 py-0.5 rounded-full bg-[#C82A2B]/10 text-[#C82A2B] text-[9px] font-black uppercase tracking-widest">
               Admin Controls
             </span>
             <span className="px-3 py-0.5 rounded-full bg-zinc-100 text-zinc-500 text-[9px] font-black uppercase tracking-widest">
               Dynamic RBAC
             </span>
           </div>
-          <h1 className="text-3xl md:text-4xl font-black text-[#3a525d] tracking-tighter italic">User Roles & Access Control</h1>
+          <h1 className="text-3xl md:text-4xl font-black text-zinc-900 tracking-tighter italic">User Roles & Access Control</h1>
           <p className="text-xs font-medium text-zinc-400 mt-1 max-w-xl">
             Configure granular access permissions for all internal operations, branch hubs, factory floors, and client portals in real time.
           </p>
@@ -310,20 +310,20 @@ export default function RoleManagementPage() {
       {/* Quick Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white p-6 rounded-[2rem] border border-zinc-100 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-[#3a525d]/10 text-[#3a525d] flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-[#9E1B1D]/10 text-zinc-900 flex items-center justify-center shrink-0">
             <Layers size={22} />
           </div>
           <div>
-            <p className="text-2xl font-black text-[#3a525d] tracking-tight">{roles.length}</p>
+            <p className="text-2xl font-black text-zinc-900 tracking-tight">{roles.length}</p>
             <p className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Defined Roles</p>
           </div>
         </div>
         <div className="bg-white p-6 rounded-[2rem] border border-zinc-100 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-[#2d8d9b]/10 text-[#2d8d9b] flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-[#C82A2B]/10 text-[#C82A2B] flex items-center justify-center shrink-0">
             <ShieldCheck size={22} />
           </div>
           <div>
-            <p className="text-2xl font-black text-[#2d8d9b] tracking-tight">{AVAILABLE_PERMISSIONS.length}</p>
+            <p className="text-2xl font-black text-[#C82A2B] tracking-tight">{AVAILABLE_PERMISSIONS.length}</p>
             <p className="text-[10px] font-black uppercase tracking-widest text-zinc-400">System Permissions</p>
           </div>
         </div>

@@ -258,24 +258,9 @@ export default function ArtNumberHubPage() {
       return;
     }
 
-    if (activeTab === 'items') {
-      if (!/^[a-zA-Z0-9\-]+$/.test(trimmedCode)) {
-        toast.error('Item Code can only contain alphanumeric characters and hyphens');
-        return;
-      }
-      if (trimmedCode.length > 10) {
-        toast.error('Item Code must be 10 characters or less');
-        return;
-      }
-    } else {
-      if (!/^[a-zA-Z0-9]+$/.test(trimmedCode)) {
-        toast.error('Code must be purely alphanumeric (no spaces or special characters)');
-        return;
-      }
-      if (trimmedCode.length > 10) {
-        toast.error('Code must be 10 characters or less');
-        return;
-      }
+    if (trimmedCode.length > 20) {
+      toast.error('Code must be 20 characters or less');
+      return;
     }
 
     if (trimmedName.length < 2 || trimmedName.length > 50) {
@@ -410,11 +395,11 @@ export default function ArtNumberHubPage() {
       header: 'Item Code',
       accessor: (it) => (
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 bg-teal-50 rounded-2xl flex items-center justify-center text-teal-600 border border-teal-100 shadow-sm font-black text-lg">
+          <div className="w-12 h-12 bg-[#FFF1F1] rounded-2xl flex items-center justify-center text-[#C82A2B] border border-[#C82A2B]/15 shadow-sm font-black text-lg">
             {it.code}
           </div>
           <div>
-            <p className="font-black text-sm tracking-tight text-[#3a525d]">{it.name}</p>
+            <p className="font-black text-sm tracking-tight text-zinc-900">{it.name}</p>
             <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-0.5">UID: ITM-{it.id}</p>
           </div>
         </div>
@@ -443,7 +428,7 @@ export default function ArtNumberHubPage() {
             )}
             <button
               onClick={() => handleOpenSpecModal(it)}
-              className="px-2 py-1 bg-teal-50 text-teal-700 hover:bg-teal-600 hover:text-white rounded-lg text-[11px] font-black border border-teal-200 transition-all cursor-pointer flex items-center gap-1 ml-1"
+              className="px-2 py-1 bg-[#FFF1F1] text-[#9E1B1D] hover:bg-[#C82A2B] hover:text-white rounded-lg text-[11px] font-black border border-[#C82A2B]/25 transition-all cursor-pointer flex items-center gap-1 ml-1"
             >
               <ListPlus size={13} />
               Manage Specs ({specs.length})
@@ -495,11 +480,11 @@ export default function ArtNumberHubPage() {
       header: 'Gender Code',
       accessor: (g) => (
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 bg-teal-50 rounded-2xl flex items-center justify-center text-teal-600 border border-teal-100 shadow-sm font-black text-lg">
+          <div className="w-12 h-12 bg-[#FFF1F1] rounded-2xl flex items-center justify-center text-[#C82A2B] border border-[#C82A2B]/15 shadow-sm font-black text-lg">
             {g.code}
           </div>
           <div>
-            <p className="font-black text-sm tracking-tight text-[#3a525d]">{g.name}</p>
+            <p className="font-black text-sm tracking-tight text-zinc-900">{g.name}</p>
             <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-0.5">UID: GND-{g.id}</p>
           </div>
         </div>
@@ -507,7 +492,7 @@ export default function ArtNumberHubPage() {
     },
     {
       header: 'Gender Description',
-      accessor: (g) => <span className="text-sm font-bold text-[#3a525d]">{g.name}</span>
+      accessor: (g) => <span className="text-sm font-bold text-zinc-900">{g.name}</span>
     },
     {
       header: 'Registered',
@@ -543,11 +528,11 @@ export default function ArtNumberHubPage() {
       header: 'Pattern Code',
       accessor: (p) => (
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 bg-teal-50 rounded-2xl flex items-center justify-center text-teal-600 border border-teal-100 shadow-sm">
+          <div className="w-12 h-12 bg-[#FFF1F1] rounded-2xl flex items-center justify-center text-[#C82A2B] border border-[#C82A2B]/15 shadow-sm">
             <Palette size={20} />
           </div>
           <div>
-            <p className="font-black text-sm tracking-tight text-[#3a525d]">{p.code}</p>
+            <p className="font-black text-sm tracking-tight text-zinc-900">{p.code}</p>
             <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-0.5">UID: PAT-{p.id}</p>
           </div>
         </div>
@@ -555,7 +540,7 @@ export default function ArtNumberHubPage() {
     },
     {
       header: 'Pattern Name',
-      accessor: (p) => <span className="text-sm font-bold text-[#3a525d]">{p.name}</span>
+      accessor: (p) => <span className="text-sm font-bold text-zinc-900">{p.name}</span>
     },
     {
       header: 'Registered',
@@ -595,7 +580,7 @@ export default function ArtNumberHubPage() {
             <Sparkles size={20} />
           </div>
           <div>
-            <p className="font-black text-sm tracking-tight text-[#3a525d]">{f.code}</p>
+            <p className="font-black text-sm tracking-tight text-zinc-900">{f.code}</p>
             <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-0.5">UID: FIT-{f.id}</p>
           </div>
         </div>
@@ -605,7 +590,7 @@ export default function ArtNumberHubPage() {
       header: 'Fit Name / Description',
       accessor: (f) => (
         <div>
-          <span className="text-sm font-bold text-[#3a525d]">{f.name}</span>
+          <span className="text-sm font-bold text-zinc-900">{f.name}</span>
           {f.description && <p className="text-xs text-zinc-400 mt-0.5">{f.description}</p>}
         </div>
       )
@@ -645,7 +630,7 @@ export default function ArtNumberHubPage() {
       className: 'whitespace-nowrap',
       accessor: (an) => (
         <div className="flex flex-col whitespace-nowrap">
-          <span className="px-3.5 py-1.5 bg-zinc-900 text-teal-400 rounded-full font-black text-sm tracking-widest border border-zinc-800 whitespace-nowrap w-fit font-mono shadow-sm">
+          <span className="px-3.5 py-1.5 bg-zinc-900 text-red-400 rounded-full font-black text-sm tracking-widest border border-zinc-800 whitespace-nowrap w-fit font-mono shadow-sm">
             {an.code}
           </span>
           <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-1 ml-1 whitespace-nowrap">UID: ART-{an.id}</p>
@@ -680,21 +665,21 @@ export default function ArtNumberHubPage() {
         const specObj = an.art_item_specifications;
         return (
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-0.5 bg-teal-50 border border-teal-100 rounded text-[10px] font-bold text-[#3a525d]">
-              Item: <strong className="font-black text-teal-700">{itemObj?.code || '—'}</strong> ({itemObj?.name || '—'})
+            <span className="px-2.5 py-0.5 bg-[#FFF1F1] border border-[#C82A2B]/15 rounded text-[10px] font-bold text-zinc-900">
+              Item: <strong className="font-black text-[#9E1B1D]">{itemObj?.code || '—'}</strong> ({itemObj?.name || '—'})
             </span>
             {specObj && (
-              <span className="px-2.5 py-0.5 bg-amber-50 border border-amber-200 rounded text-[10px] font-bold text-[#3a525d]">
+              <span className="px-2.5 py-0.5 bg-amber-50 border border-amber-200 rounded text-[10px] font-bold text-zinc-900">
                 Spec: <strong className="font-black text-amber-700">[{specObj.code}]</strong> {specObj.name}
               </span>
             )}
-            <span className="px-2.5 py-0.5 bg-[#8b6b5a]/10 border border-[#8b6b5a]/10 rounded text-[10px] font-bold text-[#3a525d]">
-              Gender: <strong className="font-black text-[#8b6b5a]">{an.art_genders?.code || '—'}</strong> ({an.art_genders?.name || '—'})
+            <span className="px-2.5 py-0.5 bg-zinc-500/10 border border-zinc-500/10 rounded text-[10px] font-bold text-zinc-900">
+              Gender: <strong className="font-black text-zinc-500">{an.art_genders?.code || '—'}</strong> ({an.art_genders?.name || '—'})
             </span>
-            <span className="px-2.5 py-0.5 bg-zinc-50 border border-zinc-100 rounded text-[10px] font-bold text-[#3a525d]">
+            <span className="px-2.5 py-0.5 bg-zinc-50 border border-zinc-100 rounded text-[10px] font-bold text-zinc-900">
               Pattern: <strong className="font-black text-zinc-700">{an.art_patterns?.code || '—'}</strong> ({an.art_patterns?.name || '—'})
             </span>
-            <span className="px-2.5 py-0.5 bg-purple-50 border border-purple-100 rounded text-[10px] font-bold text-[#3a525d]">
+            <span className="px-2.5 py-0.5 bg-purple-50 border border-purple-100 rounded text-[10px] font-bold text-zinc-900">
               Fit: <strong className="font-black text-purple-700">{an.art_fits?.code || (an.fit ? an.fit.slice(0, 1).toUpperCase() : 'R')}</strong>
               {an.allowance ? ` (+${an.allowance}")` : ''}
             </span>
@@ -779,8 +764,8 @@ export default function ArtNumberHubPage() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="relative">
-          <h1 className="text-4xl font-black italic tracking-tighter text-[#3a525d]">Art Number Hub</h1>
-          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-teal-600 mt-1 opacity-80">
+          <h1 className="text-4xl font-black italic tracking-tighter text-zinc-900">Art Number Hub</h1>
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#C82A2B] mt-1 opacity-80">
             Standard Format: [item][specification]-[gender][pattern-code]-[fit][allowance] (e.g. 1A-3053-R2)
           </p>
         </div>
@@ -793,7 +778,7 @@ export default function ArtNumberHubPage() {
             disabled={isLoading}
             className="w-14 h-14 rounded-[1.25rem] p-0 flex items-center justify-center cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98]"
           >
-            <RefreshCw size={18} className={isLoading ? 'animate-spin text-teal-600' : 'text-teal-600'} />
+            <RefreshCw size={18} className={isLoading ? 'animate-spin text-[#C82A2B]' : 'text-[#C82A2B]'} />
           </Button>
 
           {activeTab !== 'registry' && (
@@ -827,8 +812,8 @@ export default function ArtNumberHubPage() {
           variant="secondary"
           size="h-auto"
           className={`flex items-center justify-center gap-2.5 py-4 px-3 rounded-2xl font-black text-xs uppercase tracking-wider transition-all duration-300 h-auto border-none ${activeTab === 'registry'
-            ? 'bg-zinc-900 text-teal-400 shadow-xl border border-zinc-800 scale-[1.02]'
-            : 'text-[#3a525d] hover:bg-white/60 hover:text-teal-600 bg-transparent shadow-none'
+            ? 'bg-zinc-900 text-red-400 shadow-xl border border-zinc-800 scale-[1.02]'
+            : 'text-zinc-900 hover:bg-white/60 hover:text-[#C82A2B] bg-transparent shadow-none'
             }`}
         >
           <Hash size={16} />
@@ -840,8 +825,8 @@ export default function ArtNumberHubPage() {
           variant="secondary"
           size="h-auto"
           className={`flex items-center justify-center gap-2.5 py-4 px-3 rounded-2xl font-black text-xs uppercase tracking-wider transition-all duration-300 h-auto border-none ${activeTab === 'items'
-            ? 'bg-white text-teal-600 shadow-md scale-[1.02] border border-zinc-200/40'
-            : 'text-[#3a525d] hover:bg-white/60 hover:text-teal-600 bg-transparent shadow-none'
+            ? 'bg-white text-[#C82A2B] shadow-md scale-[1.02] border border-zinc-200/40'
+            : 'text-zinc-900 hover:bg-white/60 hover:text-[#C82A2B] bg-transparent shadow-none'
             }`}
         >
           <Scissors size={16} />
@@ -853,8 +838,8 @@ export default function ArtNumberHubPage() {
           variant="secondary"
           size="h-auto"
           className={`flex items-center justify-center gap-2.5 py-4 px-3 rounded-2xl font-black text-xs uppercase tracking-wider transition-all duration-300 h-auto border-none ${activeTab === 'genders'
-            ? 'bg-white text-teal-600 shadow-md scale-[1.02] border border-zinc-200/40'
-            : 'text-[#3a525d] hover:bg-white/60 hover:text-teal-600 bg-transparent shadow-none'
+            ? 'bg-white text-[#C82A2B] shadow-md scale-[1.02] border border-zinc-200/40'
+            : 'text-zinc-900 hover:bg-white/60 hover:text-[#C82A2B] bg-transparent shadow-none'
             }`}
         >
           <UserCheck size={16} />
@@ -867,7 +852,7 @@ export default function ArtNumberHubPage() {
           size="h-auto"
           className={`flex items-center justify-center gap-2.5 py-4 px-3 rounded-2xl font-black text-xs uppercase tracking-wider transition-all duration-300 h-auto border-none ${activeTab === 'fits'
             ? 'bg-white text-purple-600 shadow-md scale-[1.02] border border-zinc-200/40'
-            : 'text-[#3a525d] hover:bg-white/60 hover:text-purple-600 bg-transparent shadow-none'
+            : 'text-zinc-900 hover:bg-white/60 hover:text-purple-600 bg-transparent shadow-none'
             }`}
         >
           <Sparkles size={16} />
@@ -881,14 +866,14 @@ export default function ArtNumberHubPage() {
           {activeTab === 'registry' ? (
             /* Compound Generator Registry Form */
             <Card className="p-8 border border-zinc-200 shadow-2xl rounded-[3rem] bg-white animate-in slide-in-from-top-10 duration-500 relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-teal-500/5 rounded-full blur-3xl pointer-events-none" />
+              <div className="absolute top-0 right-0 w-32 h-32 bg-[#C82A2B]/5 rounded-full blur-3xl pointer-events-none" />
               <div className="space-y-8">
                 <div className="flex items-center gap-4 border-b border-zinc-100 pb-6">
-                  <div className="w-14 h-14 bg-zinc-900 rounded-2xl flex items-center justify-center text-teal-400 shadow-xl shadow-teal-500/20">
+                  <div className="w-14 h-14 bg-zinc-900 rounded-2xl flex items-center justify-center text-red-400 shadow-xl shadow-[#C82A2B]/20">
                     <Sparkles size={24} />
                   </div>
                   <div>
-                    <h3 className="text-2xl font-black italic text-[#3a525d] tracking-tight">Art Number Generator</h3>
+                    <h3 className="text-2xl font-black italic text-zinc-900 tracking-tight">Art Number Generator</h3>
                     <p className="text-[10px] font-black uppercase tracking-widest text-[#9E1B1D] opacity-80">
                       Standard: [item][spec]-[gender][pattern]-[fit][allowance] (e.g. 1A-3053-R2)
                     </p>
@@ -989,28 +974,28 @@ export default function ArtNumberHubPage() {
 
                   {/* Allowance */}
                   <div className="space-y-2">
-                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-[#8b6b5a] ml-1">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-zinc-500 ml-1">
                       Allowance (inches)
                     </label>
                     <Input
                       placeholder="e.g. 2 or 1.5"
                       value={allowance}
                       onChange={(e) => setAllowance(e.target.value)}
-                      className="h-14 rounded-2xl border-zinc-200 focus:border-[#C82A2B] focus:ring-4 focus:ring-[#C82A2B]/10 transition-all font-bold text-sm text-[#3a525d]"
+                      className="h-14 rounded-2xl border-zinc-200 focus:border-[#C82A2B] focus:ring-4 focus:ring-[#C82A2B]/10 transition-all font-bold text-sm text-zinc-900"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t border-zinc-100">
                   <div className="space-y-2">
-                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-[#8b6b5a] ml-1">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-zinc-500 ml-1">
                       Base Size (Optional)
                     </label>
                     <Input
                       placeholder="e.g. M, 38, 40"
                       value={baseSize}
                       onChange={(e) => setBaseSize(e.target.value)}
-                      className="h-14 rounded-2xl border-zinc-200 focus:border-[#C82A2B] focus:ring-4 focus:ring-[#C82A2B]/10 transition-all font-bold text-sm text-[#3a525d]"
+                      className="h-14 rounded-2xl border-zinc-200 focus:border-[#C82A2B] focus:ring-4 focus:ring-[#C82A2B]/10 transition-all font-bold text-sm text-zinc-900"
                     />
                   </div>
 
@@ -1040,18 +1025,18 @@ export default function ArtNumberHubPage() {
                 {/* Generator Live Preview Badge */}
                 <div className="p-6 bg-zinc-50 border border-zinc-150 rounded-[2rem] flex flex-col md:flex-row items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-teal-50 rounded-xl flex items-center justify-center text-teal-600">
+                    <div className="w-10 h-10 bg-[#FFF1F1] rounded-xl flex items-center justify-center text-[#C82A2B]">
                       <Eye size={18} />
                     </div>
                     <div>
                       <p className="text-[10px] font-black uppercase tracking-wider text-zinc-400">Code Integration Preview</p>
-                      <p className="text-xs font-bold text-[#3a525d]">Format: [item][specification]-[gender][pattern]-[fit][allowance] (e.g. 1A-3053-R2)</p>
+                      <p className="text-xs font-bold text-zinc-900">Format: [item][specification]-[gender][pattern]-[fit][allowance] (e.g. 1A-3053-R2)</p>
                     </div>
                   </div>
 
                   <div className="px-6 py-3.5 bg-zinc-900 border border-zinc-800 rounded-2xl flex items-center gap-3 shadow-lg shadow-black/10">
-                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-teal-400/60">Output:</span>
-                    <span className="text-2xl font-black tracking-widest text-teal-400 font-mono">
+                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-red-400/60">Output:</span>
+                    <span className="text-2xl font-black tracking-widest text-red-400 font-mono">
                       {getLivePreviewCode()}
                     </span>
                   </div>
@@ -1078,10 +1063,10 @@ export default function ArtNumberHubPage() {
                     {activeTab === 'items' ? <Scissors size={24} /> : activeTab === 'genders' ? <UserCheck size={24} /> : activeTab === 'fits' ? <Sparkles size={24} /> : <Palette size={24} />}
                   </div>
                   <div>
-                    <h3 className="text-2xl font-black italic text-[#3a525d] tracking-tight">
+                    <h3 className="text-2xl font-black italic text-zinc-900 tracking-tight">
                       {editingId ? `Modify ${getTabLabelSingular()}` : `Define New ${getTabLabelSingular()}`}
                     </h3>
-                    <p className="text-[10px] font-black uppercase tracking-widest text-teal-600 opacity-70">
+                    <p className="text-[10px] font-black uppercase tracking-widest text-[#C82A2B] opacity-70">
                       Catalog Component Registry
                     </p>
                   </div>
@@ -1089,7 +1074,7 @@ export default function ArtNumberHubPage() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-[#3a525d] ml-1">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900 ml-1">
                       {getTabLabelSingular()} Code {activeTab === 'items' ? '(e.g. 1)' : activeTab === 'genders' ? '(e.g. 3)' : activeTab === 'fits' ? '(e.g. R)' : '(e.g. 053)'}
                     </label>
                     <Input
@@ -1097,16 +1082,16 @@ export default function ArtNumberHubPage() {
                       value={code}
                       onChange={(e) => {
                         const val = e.target.value;
-                        if (val.length <= 10 && /^[a-zA-Z0-9\-]*$/.test(val)) {
+                        if (val.length <= 20) {
                           setCode(val.toUpperCase());
                         }
                       }}
-                      className="h-14 rounded-2xl border-zinc-200 focus:border-[#C82A2B] focus:ring-4 focus:ring-[#C82A2B]/10 transition-all font-black uppercase tracking-wider text-[#3a525d]"
+                      className="h-14 rounded-2xl border-zinc-200 focus:border-[#C82A2B] focus:ring-4 focus:ring-[#C82A2B]/10 transition-all font-black uppercase tracking-wider text-zinc-900"
                     />
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-[#3a525d] ml-1">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900 ml-1">
                       Name {activeTab === 'items' ? '(e.g. Shirt)' : activeTab === 'genders' ? '(e.g. Unisex)' : activeTab === 'fits' ? '(e.g. Regular Fit)' : '(e.g. Striped)'}
                     </label>
                     <Input
@@ -1114,20 +1099,20 @@ export default function ArtNumberHubPage() {
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       maxLength={50}
-                      className="h-14 rounded-2xl border-zinc-200 focus:border-[#C82A2B] focus:ring-4 focus:ring-[#C82A2B]/10 transition-all text-sm font-bold text-[#3a525d]"
+                      className="h-14 rounded-2xl border-zinc-200 focus:border-[#C82A2B] focus:ring-4 focus:ring-[#C82A2B]/10 transition-all text-sm font-bold text-zinc-900"
                     />
                   </div>
 
                   {activeTab === 'items' && (
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black uppercase tracking-widest text-[#3a525d] ml-1">
+                      <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900 ml-1">
                         Description (Optional)
                       </label>
                       <Input
                         placeholder="e.g. Standard corporate and school uniform shirts"
                         value={description}
                         onChange={(e) => setDescription(e.target.value)}
-                        className="h-14 rounded-2xl border-zinc-200 focus:border-[#C82A2B] focus:ring-4 focus:ring-[#C82A2B]/10 transition-all text-sm font-bold text-[#3a525d]"
+                        className="h-14 rounded-2xl border-zinc-200 focus:border-[#C82A2B] focus:ring-4 focus:ring-[#C82A2B]/10 transition-all text-sm font-bold text-zinc-900"
                       />
                     </div>
                   )}
@@ -1175,11 +1160,11 @@ export default function ArtNumberHubPage() {
                 {specModalItem.code}
               </div>
               <div>
-                <h3 className="text-2xl font-black text-[#3a525d]">
+                <h3 className="text-2xl font-black text-zinc-900">
                   Specifications for &ldquo;{specModalItem.name}&rdquo;
                 </h3>
                 <p className="text-xs font-bold text-zinc-400">
-                  Item Code: <strong className="text-teal-700 font-mono">[{specModalItem.code}]</strong> • Define sleeve styles, cuts, collars (e.g. Half Sleeve, Full Sleeve)
+                  Item Code: <strong className="text-[#9E1B1D] font-mono">[{specModalItem.code}]</strong> • Define sleeve styles, cuts, collars (e.g. Half Sleeve, Full Sleeve)
                 </p>
               </div>
             </div>
@@ -1275,7 +1260,7 @@ export default function ArtNumberHubPage() {
                           {spec.code}
                         </span>
                         <div>
-                          <p className="font-bold text-sm text-[#3a525d]">{spec.name}</p>
+                          <p className="font-bold text-sm text-zinc-900">{spec.name}</p>
                           {spec.description && (
                             <p className="text-xs text-zinc-400 mt-0.5">{spec.description}</p>
                           )}

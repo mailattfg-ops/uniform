@@ -15,6 +15,8 @@ import { splitSpecificationLines, formatSpecificationDisplay, formatDate } from 
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
 import { ZoomableImageLightbox, parseImageGallery } from '@/components/ui/ZoomableImageLightbox';
 import { useItemPermissions } from '@/hooks/useItemPermissions';
+import { getGarmentDimensions, normalizeSize } from '@/lib/sizing';
+import { HsnInputField } from '@/components/ui/HsnSelectorModal';
 
 interface RemarkEntry {
   title: string;
@@ -46,6 +48,7 @@ interface Product {
   name: string;
   art_number: string;
   design_number?: string | null;
+  hsn_code?: string;
   gender: string;
   category: string;
   description?: string | null;
@@ -444,13 +447,21 @@ const MultiEntryInput: React.FC<{
   onChange: (val: string) => void;
   placeholder?: string;
   buttonText?: string;
-}> = ({ value, onChange, placeholder = "Type a value and press Enter", buttonText = "Add" }) => {
+  canonicalize?: (val: string) => string;
+  presetAction?: {
+    label: string;
+    getPresets: () => string[];
+  };
+}> = ({ value, onChange, placeholder = "Type a value and press Enter", buttonText = "Add", canonicalize, presetAction }) => {
   const [inputVal, setInputVal] = useState('');
   const items = value ? value.split(',').map(s => s.trim()).filter(Boolean) : [];
 
   const handleAdd = () => {
-    const trimmed = inputVal.trim();
+    let trimmed = inputVal.trim();
     if (!trimmed) return;
+    if (canonicalize) {
+      trimmed = canonicalize(trimmed);
+    }
     if (items.includes(trimmed)) {
       toast.error('Value already added.');
       return;
@@ -458,6 +469,26 @@ const MultiEntryInput: React.FC<{
     const updated = [...items, trimmed];
     onChange(updated.join(', '));
     setInputVal('');
+  };
+
+  const handleAddPresets = () => {
+    if (!presetAction) return;
+    const presets = presetAction.getPresets();
+    const newItems = [...items];
+    let addedCount = 0;
+    presets.forEach(p => {
+      const c = canonicalize ? canonicalize(p) : p;
+      if (!newItems.includes(c)) {
+        newItems.push(c);
+        addedCount++;
+      }
+    });
+    onChange(newItems.join(', '));
+    if (addedCount > 0) {
+      toast.success(`Added ${addedCount} standard sizes`);
+    } else {
+      toast.info('Standard sizes are already added.');
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -473,7 +504,19 @@ const MultiEntryInput: React.FC<{
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
+      {presetAction && (
+        <div className="flex justify-between items-center">
+          <span className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider">Sizing Grid</span>
+          <button
+            type="button"
+            onClick={handleAddPresets}
+            className="text-[11px] font-bold text-[#C82A2B] hover:text-[#9E1B1D] flex items-center gap-1.5 transition-colors cursor-pointer py-0.5 px-2 bg-red-50 hover:bg-red-100/70 rounded-lg border border-red-200/60"
+          >
+            <Sparkles size={12} /> {presetAction.label}
+          </button>
+        </div>
+      )}
       <div className="flex gap-2">
         <input
           type="text"
@@ -481,7 +524,7 @@ const MultiEntryInput: React.FC<{
           onChange={(e) => setInputVal(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          className="flex-1 h-12 bg-white border border-[#fce4d4] rounded-xl px-4 text-xs font-bold outline-none focus:ring-2 focus:ring-[#2d8d9b]/20 text-[#3a525d]"
+          className="flex-1 h-12 bg-white border border-[#C82A2B]/15 rounded-xl px-4 text-xs font-bold outline-none focus:ring-2 focus:ring-[#C82A2B]/20 text-zinc-900"
         />
         <button
           type="button"
@@ -497,12 +540,12 @@ const MultiEntryInput: React.FC<{
           {items.map((item, idx) => (
             <span
               key={idx}
-              className="flex items-center gap-1.5 px-3 py-1 bg-[#2d8d9b]/10 border border-[#2d8d9b]/20 text-[#2d8d9b] text-xs font-black uppercase rounded-lg hover:bg-red-50 hover:text-red-650 hover:border-red-200 transition-all cursor-pointer group"
+              className="flex items-center gap-1.5 px-3 py-1 bg-[#C82A2B]/10 border border-[#C82A2B]/20 text-[#C82A2B] text-xs font-black uppercase rounded-lg hover:bg-red-50 hover:text-red-650 hover:border-red-200 transition-all cursor-pointer group"
               onClick={() => handleRemove(idx)}
               title="Click to remove"
             >
               {item}
-              <span className="text-[10px] text-[#2d8d9b] group-hover:text-red-500 font-normal">×</span>
+              <span className="text-[10px] text-[#C82A2B] group-hover:text-red-500 font-normal">×</span>
             </span>
           ))}
         </div>
@@ -514,9 +557,10 @@ const MultiEntryInput: React.FC<{
 };
 
 const CLASSES_LIST = [
-  'Class1', 'Class2', 'Class3', 'Class4', 'Class5', 'Class6',
-  'Class7', 'Class8', 'Class9', 'Class10', 'Class11', 'Class12',
-  'C1', 'C2', 'Corporate'
+  'KG',
+  'CLASS_1', 'CLASS_2', 'CLASS_3', 'CLASS_4', 'CLASS_5', 'CLASS_6',
+  'CLASS_7', 'CLASS_8', 'CLASS_9', 'CLASS_10', 'CLASS_11', 'CLASS_12',
+  'COLLEGE_1', 'COLLEGE_2', 'CORPORATE'
 ];
 
 
@@ -565,11 +609,11 @@ const AttachmentFabricsEditor: React.FC<{
     <div className="space-y-4 bg-zinc-50/70 p-5 rounded-3xl border border-zinc-200">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-[#2d8d9b]/10 text-[#2d8d9b] flex items-center justify-center font-black">
+          <div className="w-8 h-8 rounded-xl bg-[#C82A2B]/10 text-[#C82A2B] flex items-center justify-center font-black">
             <Layers size={16} />
           </div>
           <div>
-            <h4 className="text-xs font-black uppercase tracking-wider text-[#3a525d]">
+            <h4 className="text-xs font-black uppercase tracking-wider text-zinc-900">
               Attachment Fabrics (Optional)
             </h4>
             <p className="text-[10px] text-zinc-400 font-bold">
@@ -601,13 +645,13 @@ const AttachmentFabricsEditor: React.FC<{
               </span>
               {/* DB Fabric Selection */}
               <div className="flex-1 min-w-[220px]">
-                <label className="text-[9px] font-black uppercase tracking-wider text-[#3a525d] block mb-1">
+                <label className="text-[9px] font-black uppercase tracking-wider text-zinc-900 block mb-1">
                   Attachment Fabric (From Inventory)
                 </label>
                 <Select
                   value={item.fabric_id || ''}
                   onChange={(e) => handleUpdate(index, { fabric_id: e.target.value })}
-                  className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-bold text-[#3a525d] focus:outline-none focus:border-[#C82A2B]"
+                  className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-bold text-zinc-900 focus:outline-none focus:border-[#C82A2B]"
                 >
                   <option value="">Select Fabric (Optional)...</option>
                   {(fabrics || []).map((f: any) => (
@@ -620,7 +664,7 @@ const AttachmentFabricsEditor: React.FC<{
 
               {/* Role / Placement */}
               <div className="flex-1 min-w-[180px]">
-                <label className="text-[9px] font-black uppercase tracking-wider text-[#3a525d] block mb-1">
+                <label className="text-[9px] font-black uppercase tracking-wider text-zinc-900 block mb-1">
                   Fabric Role / Placement
                 </label>
                 <div className="flex gap-1.5">
@@ -631,7 +675,7 @@ const AttachmentFabricsEditor: React.FC<{
                         handleUpdate(index, { role: e.target.value });
                       }
                     }}
-                    className="px-2.5 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-bold text-[#3a525d] focus:outline-none focus:border-[#C82A2B]"
+                    className="px-2.5 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-bold text-zinc-900 focus:outline-none focus:border-[#C82A2B]"
                   >
                     {ATTACHMENT_ROLE_PRESETS.map((preset) => (
                       <option key={preset} value={preset}>{preset}</option>
@@ -643,12 +687,12 @@ const AttachmentFabricsEditor: React.FC<{
                     placeholder="e.g. Contrast Collar"
                     value={item.role || ''}
                     onChange={(e) => handleUpdate(index, { role: e.target.value })}
-                    className="flex-1 px-2.5 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-bold text-[#3a525d] focus:outline-none focus:border-[#C82A2B]"
+                    className="flex-1 px-2.5 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-bold text-zinc-900 focus:outline-none focus:border-[#C82A2B]"
                   />
                 </div>
               </div>
               <div className="w-32 shrink-0">
-                <label className="text-[9px] font-black uppercase tracking-wider text-[#3a525d] block mb-1">
+                <label className="text-[9px] font-black uppercase tracking-wider text-zinc-900 block mb-1">
                   Meters (58" width)
                 </label>
                 <input
@@ -658,7 +702,7 @@ const AttachmentFabricsEditor: React.FC<{
                   placeholder="e.g. 0.25 (58&quot;)"
                   value={item.meters}
                   onChange={(e) => handleUpdate(index, { meters: e.target.value })}
-                  className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-mono font-bold text-[#3a525d] focus:outline-none focus:border-[#2d8d9b]"
+                  className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-mono font-bold text-zinc-900 focus:outline-none focus:border-[#C82A2B]"
                 />
               </div>
               <div className="pt-5 shrink-0">
@@ -743,7 +787,7 @@ const TrimsEditor: React.FC<{
             <Tag size={16} />
           </div>
           <div>
-            <h4 className="text-xs font-black uppercase tracking-wider text-[#3a525d]">
+            <h4 className="text-xs font-black uppercase tracking-wider text-zinc-900">
               Trims & Accessories Specification (Optional)
             </h4>
             <p className="text-[10px] text-zinc-400 font-bold">
@@ -775,7 +819,7 @@ const TrimsEditor: React.FC<{
               </span>
               {/* DB Trim Selection */}
               <div className="flex-1 min-w-[220px]">
-                <label className="text-[9px] font-black uppercase tracking-wider text-[#3a525d] block mb-1">
+                <label className="text-[9px] font-black uppercase tracking-wider text-zinc-900 block mb-1">
                   Trim / Accessory (From Inventory)
                 </label>
                 <Select
@@ -794,7 +838,7 @@ const TrimsEditor: React.FC<{
                       handleUpdate(index, { name: val });
                     }
                   }}
-                  className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-bold text-[#3a525d] focus:outline-none focus:border-[#C82A2B]"
+                  className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-bold text-zinc-900 focus:outline-none focus:border-[#C82A2B]"
                 >
                   <option value="">Select Trim from Catalog...</option>
                   {(trimsList || []).map((t: any) => (
@@ -805,7 +849,7 @@ const TrimsEditor: React.FC<{
                 </Select>
               </div>
               <div className="w-24 shrink-0">
-                <label className="text-[9px] font-black uppercase tracking-wider text-[#3a525d] block mb-1">
+                <label className="text-[9px] font-black uppercase tracking-wider text-zinc-900 block mb-1">
                   Qty / Count
                 </label>
                 <input
@@ -815,17 +859,17 @@ const TrimsEditor: React.FC<{
                   placeholder="e.g. 6"
                   value={item.count}
                   onChange={(e) => handleUpdate(index, { count: e.target.value })}
-                  className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-mono font-bold text-[#3a525d] focus:outline-none focus:border-[#2d8d9b]"
+                  className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-mono font-bold text-zinc-900 focus:outline-none focus:border-[#C82A2B]"
                 />
               </div>
               <div className="w-24 shrink-0">
-                <label className="text-[9px] font-black uppercase tracking-wider text-[#3a525d] block mb-1">
+                <label className="text-[9px] font-black uppercase tracking-wider text-zinc-900 block mb-1">
                   UOM
                 </label>
                 <Select
                   value={item.uom || 'Pcs'}
                   onChange={(e) => handleUpdate(index, { uom: e.target.value })}
-                  className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-bold text-[#3a525d] focus:outline-none focus:border-[#2d8d9b]"
+                  className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-bold text-zinc-900 focus:outline-none focus:border-[#C82A2B]"
                 >
                   <option value="Pcs">Pcs</option>
                   <option value="Cones">Cones</option>
@@ -835,7 +879,7 @@ const TrimsEditor: React.FC<{
                 </Select>
               </div>
               <div className="flex-1 min-w-[140px]">
-                <label className="text-[9px] font-black uppercase tracking-wider text-[#3a525d] block mb-1">
+                <label className="text-[9px] font-black uppercase tracking-wider text-zinc-900 block mb-1">
                   Specification (Optional)
                 </label>
                 <input
@@ -843,7 +887,7 @@ const TrimsEditor: React.FC<{
                   placeholder="e.g. 18L 4-hole / 40/2 Poly"
                   value={item.name || ''}
                   onChange={(e) => handleUpdate(index, { name: e.target.value })}
-                  className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-bold text-[#3a525d] focus:outline-none focus:border-[#2d8d9b]"
+                  className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-bold text-zinc-900 focus:outline-none focus:border-[#C82A2B]"
                 />
               </div>
               <div className="pt-5 shrink-0">
@@ -923,15 +967,15 @@ const ClassConsumptionMatrixEditor: React.FC<{
         className="p-5 bg-zinc-50/70 hover:bg-zinc-100/60 cursor-pointer flex items-center justify-between transition-colors border-b border-zinc-100"
       >
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#2d8d9b]/10 text-[#2d8d9b] flex items-center justify-center font-black text-xs">
+          <div className="w-9 h-9 rounded-xl bg-[#C82A2B]/10 text-[#C82A2B] flex items-center justify-center font-black text-xs">
             BOM
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h4 className="text-xs font-black uppercase tracking-wider text-[#3a525d]">
+              <h4 className="text-xs font-black uppercase tracking-wider text-zinc-900">
                 Class / Corporate Consumption Details (Optional)
               </h4>
-              <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${filledCount > 0 ? 'bg-teal-50 text-teal-600 border border-teal-200' : 'bg-zinc-200/60 text-zinc-500'}`}>
+              <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${filledCount > 0 ? 'bg-[#FFF1F1] text-[#C82A2B] border border-[#C82A2B]/25' : 'bg-zinc-200/60 text-zinc-500'}`}>
                 {filledCount > 0 ? `${filledCount} Classes Configured` : 'Optional / Using Base'}
               </span>
             </div>
@@ -941,7 +985,7 @@ const ClassConsumptionMatrixEditor: React.FC<{
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs text-[#2d8d9b] font-black underline">
+          <span className="text-xs text-[#C82A2B] font-black underline">
             {isOpen ? 'Collapse' : 'Configure Matrix'}
           </span>
           <ChevronDown size={18} className={`text-zinc-400 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />
@@ -958,7 +1002,7 @@ const ClassConsumptionMatrixEditor: React.FC<{
               <button
                 type="button"
                 onClick={handlePopulateAll}
-                className="px-3 py-1.5 bg-[#2d8d9b]/10 hover:bg-[#2d8d9b] text-[#2d8d9b] hover:text-white rounded-xl text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 shadow-sm active:scale-95"
+                className="px-3 py-1.5 bg-[#C82A2B]/10 hover:bg-[#C82A2B] text-[#C82A2B] hover:text-white rounded-xl text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 shadow-sm active:scale-95"
               >
                 ⚡ Copy Base Values To All Rows
               </button>
@@ -978,20 +1022,27 @@ const ClassConsumptionMatrixEditor: React.FC<{
             <table className="min-w-full text-xs font-bold text-zinc-700">
               <thead className="sticky top-0 bg-zinc-100/90 backdrop-blur z-10">
                 <tr className="border-b border-zinc-200 text-left">
-                  <th className="p-3 uppercase tracking-wider text-[10px] text-[#3a525d] text-center">Grade / Division</th>
-                  <th className="p-3 uppercase tracking-wider text-[10px] text-[#3a525d] text-center">Main Fabric - 58" width (m)</th>
-                  <th className="p-3 uppercase tracking-wider text-[10px] text-[#3a525d] text-center">Attachment 1 - 58" width (m)</th>
-                  <th className="p-3 uppercase tracking-wider text-[10px] text-[#3a525d] text-center">Attachment 2 - 58" width (m)</th>
-                  <th className="p-3 uppercase tracking-wider text-[10px] text-[#3a525d] text-center">Buttons (pcs)</th>
-                  <th className="p-3 uppercase tracking-wider text-[10px] text-[#3a525d] text-center">Thread (cones)</th>
+                  <th className="p-3 uppercase tracking-wider text-[10px] text-zinc-900 text-center">Grade / Division</th>
+                  <th className="p-3 uppercase tracking-wider text-[10px] text-zinc-900 text-center">Main Fabric - 58" width (m)</th>
+                  <th className="p-3 uppercase tracking-wider text-[10px] text-zinc-900 text-center">Attachment 1 - 58" width (m)</th>
+                  <th className="p-3 uppercase tracking-wider text-[10px] text-zinc-900 text-center">Attachment 2 - 58" width (m)</th>
+                  <th className="p-3 uppercase tracking-wider text-[10px] text-zinc-900 text-center">Buttons (pcs)</th>
+                  <th className="p-3 uppercase tracking-wider text-[10px] text-zinc-900 text-center">Thread (cones)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100 bg-white">
                 {classesList.map((cls) => {
-                  const rowData = currentObj[cls] || {};
+                  const rowData = currentObj[cls] 
+                    || currentObj[cls.toLowerCase()]
+                    || currentObj[cls.replace('CLASS_', 'Class')]
+                    || currentObj[cls.replace('CLASS_', 'Class ')]
+                    || currentObj[cls.replace('COLLEGE_', 'C')]
+                    || currentObj[cls.replace('COLLEGE_', 'College ')]
+                    || (cls === 'CORPORATE' ? (currentObj['Corporate'] || currentObj['corporate']) : undefined)
+                    || {};
                   return (
                     <tr key={cls} className="hover:bg-zinc-50/70 transition-colors">
-                      <td className="p-3 text-[#3a525d] font-black text-xs">{cls}</td>
+                      <td className="p-3 text-zinc-900 font-black text-xs">{cls}</td>
                       <td className="p-2">
                         <input
                           type="number"
@@ -999,7 +1050,7 @@ const ClassConsumptionMatrixEditor: React.FC<{
                           value={rowData.main_fabric || ''}
                           onChange={(e) => handleCellChange(cls, 'main_fabric', e.target.value)}
                           placeholder="e.g. 1.25"
-                          className="w-24 px-2.5 py-1.5 border border-zinc-200 rounded-lg text-xs font-bold focus:outline-none focus:border-[#2d8d9b] bg-zinc-50/50 focus:bg-white"
+                          className="w-24 px-2.5 py-1.5 border border-zinc-200 rounded-lg text-xs font-bold focus:outline-none focus:border-[#C82A2B] bg-zinc-50/50 focus:bg-white"
                         />
                       </td>
                       <td className="p-2">
@@ -1009,7 +1060,7 @@ const ClassConsumptionMatrixEditor: React.FC<{
                           value={rowData.attachment_fabric1 || ''}
                           onChange={(e) => handleCellChange(cls, 'attachment_fabric1', e.target.value)}
                           placeholder="e.g. 0.5"
-                          className="w-24 px-2.5 py-1.5 border border-zinc-200 rounded-lg text-xs font-bold focus:outline-none focus:border-[#2d8d9b] bg-zinc-50/50 focus:bg-white"
+                          className="w-24 px-2.5 py-1.5 border border-zinc-200 rounded-lg text-xs font-bold focus:outline-none focus:border-[#C82A2B] bg-zinc-50/50 focus:bg-white"
                         />
                       </td>
                       <td className="p-2">
@@ -1019,7 +1070,7 @@ const ClassConsumptionMatrixEditor: React.FC<{
                           value={rowData.attachment_fabric2 || ''}
                           onChange={(e) => handleCellChange(cls, 'attachment_fabric2', e.target.value)}
                           placeholder="e.g. 0.2"
-                          className="w-24 px-2.5 py-1.5 border border-zinc-200 rounded-lg text-xs font-bold focus:outline-none focus:border-[#2d8d9b] bg-zinc-50/50 focus:bg-white"
+                          className="w-24 px-2.5 py-1.5 border border-zinc-200 rounded-lg text-xs font-bold focus:outline-none focus:border-[#C82A2B] bg-zinc-50/50 focus:bg-white"
                         />
                       </td>
                       <td className="p-2">
@@ -1028,7 +1079,7 @@ const ClassConsumptionMatrixEditor: React.FC<{
                           value={rowData.button_count || ''}
                           onChange={(e) => handleCellChange(cls, 'button_count', e.target.value)}
                           placeholder="e.g. 6"
-                          className="w-24 px-2.5 py-1.5 border border-zinc-200 rounded-lg text-xs font-bold focus:outline-none focus:border-[#2d8d9b] bg-zinc-50/50 focus:bg-white"
+                          className="w-24 px-2.5 py-1.5 border border-zinc-200 rounded-lg text-xs font-bold focus:outline-none focus:border-[#C82A2B] bg-zinc-50/50 focus:bg-white"
                         />
                       </td>
                       <td className="p-2">
@@ -1037,7 +1088,7 @@ const ClassConsumptionMatrixEditor: React.FC<{
                           value={rowData.thread_count || ''}
                           onChange={(e) => handleCellChange(cls, 'thread_count', e.target.value)}
                           placeholder="e.g. 1"
-                          className="w-24 px-2.5 py-1.5 border border-zinc-200 rounded-lg text-xs font-bold focus:outline-none focus:border-[#2d8d9b] bg-zinc-50/50 focus:bg-white"
+                          className="w-24 px-2.5 py-1.5 border border-zinc-200 rounded-lg text-xs font-bold focus:outline-none focus:border-[#C82A2B] bg-zinc-50/50 focus:bg-white"
                         />
                       </td>
                     </tr>
@@ -1111,6 +1162,7 @@ export default function ProductManagement() {
   const [selectedButtonId, setSelectedButtonId] = useState('');
   const [selectedThreadId, setSelectedThreadId] = useState('');
   const [baseSize, setBaseSize] = useState('');
+  const [hsnCode, setHsnCode] = useState('');
   const [fit, setFit] = useState('Regular Fit');
   const [allowance, setAllowance] = useState('');
   const [nextPatternCode, setNextPatternCode] = useState('');
@@ -1268,6 +1320,7 @@ export default function ProductManagement() {
       setSelectedButtonId(editingProduct.button_id?.toString() || '');
       setSelectedThreadId(editingProduct.thread_id?.toString() || '');
       setBaseSize(editingProduct.base_size || '');
+      setHsnCode(editingProduct.hsn_code || '');
       setFit(editingProduct.fit || 'Regular Fit');
       setAllowance(editingProduct.allowance ? String(editingProduct.allowance) : (parsed.allowance || ''));
       setOtherSizes(editingProduct.other_sizes || '');
@@ -1340,6 +1393,7 @@ export default function ProductManagement() {
       setSelectedButtonId('');
       setSelectedThreadId('');
       setBaseSize('');
+      setHsnCode('');
       setFit('Regular Fit');
       setAllowance('');
       setOtherSizes('');
@@ -1423,6 +1477,7 @@ export default function ProductManagement() {
 
   const matchedDressItem = availableDresses.find(d => String(d.code) === String(selectedDress));
   const activeItemSpecs = matchedDressItem?.art_item_specifications || [];
+  const currentGarmentDim = getGarmentDimensions(matchedDressItem?.name || selectedDress);
 
   const productFields: FormField[] = [
     {
@@ -1463,6 +1518,16 @@ export default function ProductManagement() {
         const matched = availableDresses.find(d => String(d.code) === val);
         if (matched?.product_type_id) {
           setSelectedProductTypeId(String(matched.product_type_id));
+        }
+        const dim = getGarmentDimensions(matched?.name || val);
+        if (dim.isDual && !baseSize) {
+          setBaseSize(dim.fallback);
+        }
+        if (!hsnCode) {
+          if (dim.category === 'bottom_wear') setHsnCode('6203');
+          else if (dim.category === 'skirt') setHsnCode('6204');
+          else if (dim.category === 'top_wear') setHsnCode('6205');
+          else if (dim.category === 'accessory') setHsnCode('6217');
         }
       }
     },
@@ -1575,25 +1640,57 @@ export default function ProductManagement() {
       )
     },
     {
+      name: 'hsn_code',
+      label: 'HSN / SAC Code',
+      type: 'custom',
+      render: () => (
+        <HsnInputField
+          value={hsnCode}
+          onChange={(val) => setHsnCode(val)}
+          onSelectHsn={(item) => setHsnCode(item.hsn_code)}
+          placeholder="e.g. 6205"
+        />
+      ),
+      defaultValue: hsnCode,
+      required: false
+    },
+    {
       name: 'base_size',
-      label: 'Base Size',
+      label: currentGarmentDim.isDual
+        ? `Base Size (${currentGarmentDim.dim1.label} × ${currentGarmentDim.dim2?.label})`
+        : 'Base Size',
       type: 'text',
-      placeholder: 'e.g. M',
+      placeholder: currentGarmentDim.isDual ? `e.g. ${currentGarmentDim.fallback}` : 'e.g. Free Size',
       required: false,
       value: baseSize,
       onChange: (val) => setBaseSize(val)
     },
     {
       name: 'other_sizes',
-      label: 'Other Sizes',
+      label: currentGarmentDim.isDual
+        ? `Available Sizes (${currentGarmentDim.dim1.label} × ${currentGarmentDim.dim2?.label})`
+        : 'Other Sizes',
       type: 'custom',
       className: 'md:col-span-2',
       render: (val, onChange) => (
         <MultiEntryInput
           value={otherSizes}
           onChange={(newVal) => setOtherSizes(newVal)}
-          placeholder="Type a size (e.g. S, L, XL) and press Enter"
+          placeholder={currentGarmentDim.isDual ? `Type size (e.g. ${currentGarmentDim.fallback}) and press Enter` : "Type a size (e.g. S, L, XL) and press Enter"}
           buttonText="Add Size"
+          canonicalize={currentGarmentDim.isDual ? normalizeSize : undefined}
+          presetAction={currentGarmentDim.isDual ? {
+            label: `Load Standard ${currentGarmentDim.dim1.label} × ${currentGarmentDim.dim2?.label} Sizes`,
+            getPresets: () => {
+              if (currentGarmentDim.category === 'bottom_wear') {
+                return ['28 × 38', '30 × 38', '32 × 40', '34 × 40', '36 × 42', '38 × 42', '40 × 44'];
+              }
+              if (currentGarmentDim.category === 'skirt') {
+                return ['24 × 20', '26 × 22', '28 × 22', '30 × 24', '32 × 24', '34 × 26'];
+              }
+              return ['34 × 26', '36 × 26', '38 × 28', '40 × 28', '40 × 30', '42 × 30', '44 × 32', '46 × 32'];
+            }
+          } : undefined}
         />
       ),
       defaultValue: otherSizes,
@@ -1806,9 +1903,9 @@ export default function ProductManagement() {
 
         return (
           <div className="space-y-6">
-            <div className="flex justify-between items-center bg-[#fce4d4]/10 p-4 rounded-2xl border border-[#fce4d4]/30">
+            <div className="flex justify-between items-center bg-[#FFF1F1]/10 p-4 rounded-2xl border border-[#C82A2B]/10">
               <div>
-                <span className="text-xs font-black text-[#3a525d] uppercase tracking-wider block font-sans">Product Remarks History</span>
+                <span className="text-xs font-black text-zinc-900 uppercase tracking-wider block font-sans">Product Remarks History</span>
                 <span className="text-[10px] text-zinc-400 font-bold block mt-0.5 font-sans">Manage separate log entries for variant changes, additions, and removals</span>
               </div>
               <button
@@ -1835,7 +1932,7 @@ export default function ProductManagement() {
                           value={item.title || ''}
                           onChange={(e) => handleUpdateRemark(index, { title: e.target.value })}
                           placeholder="e.g. Design Variant v2"
-                          className="w-full bg-transparent border-b border-dashed border-zinc-200 focus:border-[#2d8d9b] focus:outline-none text-xs font-black uppercase tracking-wider text-[#3a525d] py-1 font-sans"
+                          className="w-full bg-transparent border-b border-dashed border-zinc-200 focus:border-[#C82A2B] focus:outline-none text-xs font-black uppercase tracking-wider text-zinc-900 py-1 font-sans"
                         />
                       </div>
                       <button
@@ -1850,42 +1947,42 @@ export default function ProductManagement() {
 
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                       <div className="space-y-1.5">
-                        <label className="text-[10px] font-black text-[#8b6b5a] uppercase tracking-wider block font-sans">Changes Made</label>
+                        <label className="text-[10px] font-black text-zinc-500 uppercase tracking-wider block font-sans">Changes Made</label>
                         <textarea
                           value={item.changes || ''}
                           onChange={(e) => handleUpdateRemark(index, { changes: e.target.value })}
                           placeholder="Dimensions, style updates..."
                           rows={3}
-                          className="w-full px-3 py-2 bg-zinc-50 border-2 border-zinc-100 hover:border-[#2d8d9b]/30 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2d8d9b]/10 focus:border-[#2d8d9b] transition-all text-xs font-bold text-[#3a525d] placeholder:text-zinc-400"
+                          className="w-full px-3 py-2 bg-zinc-50 border-2 border-zinc-100 hover:border-[#C82A2B]/30 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#C82A2B]/10 focus:border-[#C82A2B] transition-all text-xs font-bold text-zinc-900 placeholder:text-zinc-400"
                         />
                       </div>
 
                       <div className="space-y-1.5">
-                        <label className="text-[10px] font-black text-[#8b6b5a] uppercase tracking-wider block font-sans">Items Added</label>
+                        <label className="text-[10px] font-black text-zinc-500 uppercase tracking-wider block font-sans">Items Added</label>
                         <textarea
                           value={item.added || ''}
                           onChange={(e) => handleUpdateRemark(index, { added: e.target.value })}
                           placeholder="New pockets, packaging specs..."
                           rows={3}
-                          className="w-full px-3 py-2 bg-zinc-50 border-2 border-zinc-100 hover:border-[#2d8d9b]/30 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2d8d9b]/10 focus:border-[#2d8d9b] transition-all text-xs font-bold text-[#3a525d] placeholder:text-zinc-400"
+                          className="w-full px-3 py-2 bg-zinc-50 border-2 border-zinc-100 hover:border-[#C82A2B]/30 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#C82A2B]/10 focus:border-[#C82A2B] transition-all text-xs font-bold text-zinc-900 placeholder:text-zinc-400"
                         />
                       </div>
 
                       <div className="space-y-1.5">
-                        <label className="text-[10px] font-black text-[#8b6b5a] uppercase tracking-wider block font-sans">Items Removed</label>
+                        <label className="text-[10px] font-black text-zinc-500 uppercase tracking-wider block font-sans">Items Removed</label>
                         <textarea
                           value={item.removed || ''}
                           onChange={(e) => handleUpdateRemark(index, { removed: e.target.value })}
                           placeholder="Old materials, accessory references..."
                           rows={3}
-                          className="w-full px-3 py-2 bg-zinc-50 border-2 border-zinc-100 hover:border-[#2d8d9b]/30 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2d8d9b]/10 focus:border-[#2d8d9b] transition-all text-xs font-bold text-[#3a525d] placeholder:text-zinc-400"
+                          className="w-full px-3 py-2 bg-zinc-50 border-2 border-zinc-100 hover:border-[#C82A2B]/30 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#C82A2B]/10 focus:border-[#C82A2B] transition-all text-xs font-bold text-zinc-900 placeholder:text-zinc-400"
                         />
                       </div>
                     </div>
 
                     <div className="space-y-2 border-t border-zinc-100 pt-3">
                       <div className="flex justify-between items-center">
-                        <label className="text-[10px] font-black text-[#8b6b5a] uppercase tracking-wider block font-sans">
+                        <label className="text-[10px] font-black text-zinc-500 uppercase tracking-wider block font-sans">
                           Photos / Attachments (Max 4 images)
                         </label>
                         <span className="text-[9px] font-bold text-zinc-400">
@@ -1933,7 +2030,7 @@ export default function ProductManagement() {
                           />
                           <label
                             htmlFor={`remarks-file-input-${index}`}
-                            className={`h-9 px-4 bg-white border-2 border-zinc-200 text-[#3a525d] hover:bg-zinc-50 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-sm ${(item.images || []).length >= 4 ? 'opacity-50 cursor-not-allowed' : ''
+                            className={`h-9 px-4 bg-white border-2 border-zinc-200 text-zinc-900 hover:bg-zinc-50 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-sm ${(item.images || []).length >= 4 ? 'opacity-50 cursor-not-allowed' : ''
                               }`}
                           >
                             <Camera size={12} />
@@ -2089,6 +2186,7 @@ export default function ProductManagement() {
 
     // Set base size and fit
     data.base_size = baseSize.trim() || null;
+    data.hsn_code = hsnCode.trim() || null;
     data.fit = productType === 'accessories' ? null : 'Regular Fit';
     data.design_number = null;
 
@@ -2391,7 +2489,7 @@ export default function ProductManagement() {
   <title>Readymades Catalog</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 24px; color: #1e293b; }
-    h1 { margin: 0 0 6px 0; color: #3a525d; font-size: 22px; font-style: italic; }
+    h1 { margin: 0 0 6px 0; color: #9E1B1D; font-size: 22px; font-style: italic; }
     p { margin: 0 0 16px 0; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #64748b; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
     th { border: 1px solid #cbd5e1; background: #f8fafc; padding: 8px 10px; text-align: left; font-size: 10px; font-weight: 800; text-transform: uppercase; color: #475569; }
@@ -2503,7 +2601,7 @@ export default function ProductManagement() {
       header: 'Base Size',
       accessor: (p) => (
         p.base_size ? (
-          <span className="px-3 py-1 bg-zinc-100 border border-zinc-200 rounded-xl text-xs font-black text-[#3a525d]">
+          <span className="px-3 py-1 bg-zinc-100 border border-zinc-200 rounded-xl text-xs font-black text-zinc-900">
             {p.base_size}
           </span>
         ) : (
@@ -2624,6 +2722,7 @@ export default function ProductManagement() {
               onChange={setFilterDress}
               options={uniqueItemOptions}
               maxWidth="max-w-[220px]"
+              searchable={true}
             />
 
             {/* 3. Specification Filter */}
@@ -2641,6 +2740,7 @@ export default function ProductManagement() {
               onChange={setFilterSpecification}
               options={uniqueSpecifications}
               maxWidth="max-w-[220px]"
+              searchable={true}
             />
 
             {(filterGender !== 'ALL' || filterDress !== 'ALL' || filterSpecification !== 'ALL') && (
@@ -2928,6 +3028,11 @@ export default function ProductManagement() {
                       </div>
 
                       <div className="p-3 bg-white rounded-xl border border-zinc-200 shadow-2xs">
+                        <p className="text-[9px] font-black uppercase tracking-wider text-zinc-400">HSN Code</p>
+                        <p className="text-xs font-black font-mono text-[#C82A2B] mt-0.5">{selectedProductForDetails.hsn_code || '—'}</p>
+                      </div>
+
+                      <div className="p-3 bg-white rounded-xl border border-zinc-200 shadow-2xs">
                         <p className="text-[9px] font-black uppercase tracking-wider text-zinc-400">Fit & Allowance</p>
                         <p className="text-xs font-black text-zinc-800 mt-0.5 truncate">
                           {selectedProductForDetails.fit || 'Standard'}{selectedProductForDetails.allowance !== null && selectedProductForDetails.allowance !== undefined && selectedProductForDetails.allowance !== '' ? ` (${selectedProductForDetails.allowance}")` : ''}
@@ -3090,6 +3195,32 @@ export default function ProductManagement() {
                           <tbody className="divide-y divide-zinc-100 font-medium">
                             {Object.entries(selectedProductForDetails.class_fabric_consumption)
                               .filter(([cls]) => !cls.startsWith('_base_'))
+                              .sort(([a], [b]) => {
+                                const order = [
+                                  'KG',
+                                  'CLASS_1', 'Class1', 'Class 1',
+                                  'CLASS_2', 'Class2', 'Class 2',
+                                  'CLASS_3', 'Class3', 'Class 3',
+                                  'CLASS_4', 'Class4', 'Class 4',
+                                  'CLASS_5', 'Class5', 'Class 5',
+                                  'CLASS_6', 'Class6', 'Class 6',
+                                  'CLASS_7', 'Class7', 'Class 7',
+                                  'CLASS_8', 'Class8', 'Class 8',
+                                  'CLASS_9', 'Class9', 'Class 9',
+                                  'CLASS_10', 'Class10', 'Class 10',
+                                  'CLASS_11', 'Class11', 'Class 11',
+                                  'CLASS_12', 'Class12', 'Class 12',
+                                  'COLLEGE_1', 'C1', 'College 1',
+                                  'COLLEGE_2', 'C2', 'College 2',
+                                  'CORPORATE', 'Corporate'
+                                ];
+                                const idxA = order.indexOf(a);
+                                const idxB = order.indexOf(b);
+                                if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+                                if (idxA !== -1) return -1;
+                                if (idxB !== -1) return 1;
+                                return a.localeCompare(b);
+                              })
                               .map(([cls, rawValues]: [string, any]) => {
                                 const values = rawValues && typeof rawValues === 'object' ? rawValues : {};
                                 return (

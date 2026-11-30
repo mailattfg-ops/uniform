@@ -81,7 +81,7 @@ export const AuditLog: React.FC = () => {
     if (act.includes('TRANSFER')) return <Edit size={16} className="text-indigo-500" />;
     if (act.includes('RECALL')) return <CheckCircle2 size={16} className="text-teal-500" />;
     if (act.includes('UPDATE') || act.includes('SAVE')) return <Edit size={16} className="text-amber-500" />;
-    if (act.includes('CREATE')) return <UserPlus size={16} className="text-[#2d8d9b]" />;
+    if (act.includes('CREATE')) return <UserPlus size={16} className="text-[#C82A2B]" />;
     return <Database size={16} className="text-zinc-400" />;
   };
 
@@ -90,7 +90,7 @@ export const AuditLog: React.FC = () => {
        header: 'Timestamp (IST)',
        accessor: (l) => (
          <div className="flex items-center gap-2 text-muted-foreground whitespace-nowrap">
-           <Clock size={12} className="shrink-0 text-[#2d8d9b]" />
+           <Clock size={12} className="shrink-0 text-[#C82A2B]" />
            <span className="text-[10px] font-bold tracking-wider text-slate-700">
              {formatDate(l.created_at || l.time, true, true)}
            </span>
@@ -114,7 +114,7 @@ export const AuditLog: React.FC = () => {
     {
       header: 'Performed By',
       accessor: (l) => (
-        <span className="text-[10px] font-black uppercase tracking-widest text-[#8b6b5a]">{l.user}</span>
+        <span className="text-[10px] font-black uppercase tracking-widest text-zinc-500">{l.user}</span>
       ),
     },
     {
@@ -127,7 +127,7 @@ export const AuditLog: React.FC = () => {
            if (l.action === 'SAVE' && l.entity_type === 'measurement') {
              return (
                <div className="space-y-1">
-                 <p className="text-xs text-[#2d8d9b] font-bold uppercase tracking-tight">Size: {d.suggested_size || 'N/A'}</p>
+                 <p className="text-xs text-[#C82A2B] font-bold uppercase tracking-tight">Size: {d.suggested_size || 'N/A'}</p>
                  {d.notes && <p className="text-[10px] text-muted-foreground italic truncate max-w-[300px]">Notes: "{d.notes}"</p>}
                </div>
              );
@@ -159,14 +159,14 @@ export const AuditLog: React.FC = () => {
              if (l.action === 'CREATE') {
                return (
                  <p className="text-xs text-slate-700 font-medium">
-                   Onboarded: <strong className="text-[#3a525d]">{d.full_name}</strong> ({d.employee_id}) • {d.designation || 'Staff'}
+                   Onboarded: <strong className="text-zinc-900">{d.full_name}</strong> ({d.employee_id}) • {d.designation || 'Staff'}
                  </p>
                );
              }
              if (l.action === 'RESET_PASSWORD') {
                return (
                  <p className="text-xs text-slate-700 font-medium">
-                   🔑 Reset portal password for staff: <strong className="text-[#3a525d]">{d.employee_id || `#${d.employee_record_id}`}</strong>
+                   🔑 Reset portal password for staff: <strong className="text-zinc-900">{d.employee_id || `#${d.employee_record_id}`}</strong>
                  </p>
                );
              }
@@ -177,7 +177,7 @@ export const AuditLog: React.FC = () => {
              return (
                <p className="text-xs text-slate-700 font-medium">
                  {l.action === 'CREATE' ? 'Created Branch: ' : 'Updated Branch: '}
-                 <strong className="text-[#3a525d]">{d.name}</strong> ({d.code || 'N/A'}) {d.tier ? `• Tier: ${d.tier}` : ''}
+                 <strong className="text-zinc-900">{d.name}</strong> ({d.code || 'N/A'}) {d.tier ? `• Tier: ${d.tier}` : ''}
                </p>
              );
            }
@@ -186,7 +186,7 @@ export const AuditLog: React.FC = () => {
            if (l.action === 'UPDATE') {
              return (
                <div className="space-y-1">
-                 <p className="text-[10px] font-bold text-[#3a525d] uppercase tracking-tighter">Fields Modified</p>
+                 <p className="text-[10px] font-bold text-zinc-900 uppercase tracking-tighter">Fields Modified</p>
                  <div className="flex flex-wrap gap-1">
                     {Object.keys(d.updated_fields || d || {}).filter(k => k !== 'timestamp_ist' && k !== 'performed_by_name').map(k => (
                       <span key={k} className="text-[8px] bg-zinc-100 px-1.5 py-0.5 rounded text-zinc-500 font-bold uppercase">{k.replace('_', ' ')}</span>
@@ -198,7 +198,7 @@ export const AuditLog: React.FC = () => {
 
            // Create specific formatting
            if (l.action === 'CREATE') {
-            return <p className="text-xs text-muted-foreground font-medium">New Record: <span className="text-[#3a525d] font-bold">{d.name || d.full_name || 'System Generated'}</span></p>;
+            return <p className="text-xs text-muted-foreground font-medium">New Record: <span className="text-zinc-900 font-bold">{d.name || d.full_name || 'System Generated'}</span></p>;
            }
 
            // Login specific formatting
@@ -207,7 +207,7 @@ export const AuditLog: React.FC = () => {
                <div className="space-y-0.5">
                  <p className="text-xs text-emerald-700 font-semibold flex items-center gap-1.5">
                    <span>Authenticated Session:</span>
-                   <span className="font-mono text-[11px] font-bold text-[#3a525d]">{d.performed_by_name || d.email}</span>
+                   <span className="font-mono text-[11px] font-bold text-zinc-900">{d.performed_by_name || d.email}</span>
                  </p>
                  {(d.role || d.branch_name) && (
                    <p className="text-[10px] text-zinc-500 font-medium">
@@ -253,7 +253,7 @@ export const AuditLog: React.FC = () => {
   if (loading) {
     return (
       <div className="h-[400px] flex items-center justify-center">
-        <Loader2 className="animate-spin text-[#2d8d9b]" size={32} />
+        <Loader2 className="animate-spin text-[#C82A2B]" size={32} />
       </div>
     );
   }
@@ -265,7 +265,7 @@ export const AuditLog: React.FC = () => {
                 <Database size={40} />
             </div>
             <div className="space-y-2 max-w-md">
-                <h3 className="text-xl font-black text-[#3a525d]">Audit Logs are Offline</h3>
+                <h3 className="text-xl font-black text-zinc-900">Audit Logs are Offline</h3>
                 <p className="text-sm text-muted-foreground font-medium">The database table for tracking activity hasn't been created yet. Please copy the SQL from `backend/migrations/create_audit_logs_table.sql` and run it in your Supabase SQL Editor.</p>
             </div>
         </div>
@@ -291,7 +291,7 @@ export const AuditLog: React.FC = () => {
                 // Fallback for browsers that don't support showPicker
               }
             }}
-            className="h-11 px-4 rounded-2xl border-2 border-zinc-100 bg-zinc-50 text-[11px] font-black uppercase tracking-widest text-[#3a525d] outline-none focus:border-[#2d8d9b] focus:bg-white transition-all cursor-pointer"
+            className="h-11 px-4 rounded-2xl border-2 border-zinc-100 bg-zinc-50 text-[11px] font-black uppercase tracking-widest text-zinc-900 outline-none focus:border-[#C82A2B] focus:bg-white transition-all cursor-pointer"
           />
           {dateFilter && (
             <Button

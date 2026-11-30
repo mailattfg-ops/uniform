@@ -271,8 +271,8 @@ export default function FabricSAMConfigPage() {
       {/* Header Banner */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-4xl font-black tracking-tighter text-[#3a525d]">Fabric SAM Configurator</h1>
-          <p className="text-[10px] text-[#2d8d9b] font-black uppercase tracking-[0.3em] mt-1 opacity-80">
+          <h1 className="text-4xl font-black tracking-tighter text-zinc-900">Fabric SAM Configurator</h1>
+          <p className="text-[10px] text-[#C82A2B] font-black uppercase tracking-[0.3em] mt-1 opacity-80">
             Set Inward Transport Rates and Profit Margin Slabs
           </p>
         </div>
@@ -280,7 +280,7 @@ export default function FabricSAMConfigPage() {
           <Button 
             onClick={() => { fetchInwardRates(); fetchMargins(); }}
             variant="secondary"
-            className="rounded-xl h-10 px-4 text-xs font-black uppercase tracking-wider text-[#8b6b5a] hover:text-[#3a525d] border-none shadow-sm"
+            className="rounded-xl h-10 px-4 text-xs font-black uppercase tracking-wider text-zinc-500 hover:text-zinc-900 border-none shadow-sm"
           >
             <Undo size={14} className="mr-2" />
             Reload Data
@@ -291,14 +291,14 @@ export default function FabricSAMConfigPage() {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
         
         {/* Section 1: Inward Transportation */}
-        <div className="xl:col-span-5 bg-white border border-[#fce4d4] rounded-[2.5rem] p-6 md:p-8 shadow-xl transition-all hover:shadow-2xl flex flex-col">
-          <div className="flex items-center justify-between border-b border-[#fce4d4] pb-6 mb-6">
+        <div className="xl:col-span-5 bg-white border border-[#C82A2B]/15 rounded-[2.5rem] p-6 md:p-8 shadow-xl transition-all hover:shadow-2xl flex flex-col">
+          <div className="flex items-center justify-between border-b border-[#C82A2B]/15 pb-6 mb-6">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-[#2d8d9b]/10 text-[#2d8d9b] flex items-center justify-center">
+              <div className="w-10 h-10 rounded-2xl bg-[#C82A2B]/10 text-[#C82A2B] flex items-center justify-center">
                 <Truck size={20} />
               </div>
               <div>
-                <h3 className="font-black text-lg text-[#3a525d]">Inward Transportation</h3>
+                <h3 className="font-black text-lg text-zinc-900">Inward Transportation</h3>
                 <span className="text-[9px] font-black uppercase text-zinc-400 tracking-wider">Per meter shipping rates</span>
               </div>
             </div>
@@ -313,7 +313,7 @@ export default function FabricSAMConfigPage() {
 
           {isLoadingInward ? (
             <div className="flex flex-col items-center justify-center py-16 text-zinc-400 gap-3">
-              <Loader2 size={36} className="animate-spin text-[#2d8d9b]" />
+              <Loader2 size={36} className="animate-spin text-[#C82A2B]" />
               <span className="text-xs font-bold">Loading rates registry...</span>
             </div>
           ) : inwardRates.length === 0 ? (
@@ -326,7 +326,7 @@ export default function FabricSAMConfigPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[#fce4d4]/60">
+                  <tr className="border-b border-[#C82A2B]/10">
                     <th className="pb-3 text-[10px] font-black text-zinc-400 uppercase tracking-widest pl-2 text-center">Item Category</th>
                     <th className="pb-3 text-[10px] font-black text-zinc-400 uppercase tracking-widest text-center">Width</th>
                     <th className="pb-3 text-[10px] font-black text-zinc-400 uppercase tracking-widest text-center pr-6">Rate (₹)</th>
@@ -340,19 +340,19 @@ export default function FabricSAMConfigPage() {
                       <tr key={rate.id} className="group hover:bg-zinc-50/60 transition-colors">
                         
                         {/* ITEM name */}
-                        <td className="py-4 pl-2 font-bold text-sm text-[#3a525d]">
+                        <td className="py-4 pl-2 font-bold text-sm text-zinc-900">
                           {isEditing ? (
                             <Select
                               value={editingInwardData.item || ''}
                               onChange={(e) => setEditingInwardData(prev => ({ ...prev, item: e.target.value }))}
-                              className="px-3 py-1.5 text-xs font-bold border border-zinc-200 rounded-lg text-[#3a525d] focus:outline-none focus:border-[#2d8d9b]"
+                              className="px-3 py-1.5 text-xs font-bold border border-zinc-200 rounded-lg text-zinc-900 focus:outline-none focus:border-[#C82A2B]"
                             >
                               <option value="SHIRTING">SHIRTING</option>
                               <option value="SUITING">SUITING</option>
                               <option value="BOTTOM">BOTTOM</option>
                             </Select>
                           ) : (
-                            <span className="px-2.5 py-1 bg-[#8b6b5a]/10 border border-[#8b6b5a]/15 text-[#8b6b5a] rounded-xl text-[10px] font-black tracking-wider uppercase">
+                            <span className="px-2.5 py-1 bg-zinc-500/10 border border-zinc-500/15 text-zinc-500 rounded-xl text-[10px] font-black tracking-wider uppercase">
                               {rate.item}
                             </span>
                           )}
@@ -364,7 +364,7 @@ export default function FabricSAMConfigPage() {
                             <Select
                               value={editingInwardData.width || ''}
                               onChange={(e) => setEditingInwardData(prev => ({ ...prev, width: e.target.value }))}
-                              className="px-3 py-1.5 text-xs font-bold border border-zinc-200 rounded-lg text-[#3a525d] focus:outline-none focus:border-[#2d8d9b]"
+                              className="px-3 py-1.5 text-xs font-bold border border-zinc-200 rounded-lg text-zinc-900 focus:outline-none focus:border-[#C82A2B]"
                             >
                               <option value="36">36&quot;</option>
                               <option value="44">44&quot;</option>
@@ -376,14 +376,14 @@ export default function FabricSAMConfigPage() {
                         </td>
 
                         {/* RATE */}
-                        <td className="py-4 text-right pr-6 font-mono font-bold text-sm text-[#2d8d9b]">
+                        <td className="py-4 text-right pr-6 font-mono font-bold text-sm text-[#C82A2B]">
                           {isEditing ? (
                             <input
                               type="number"
                               step="0.01"
                               value={editingInwardData.rate === undefined ? '' : editingInwardData.rate}
                               onChange={(e) => setEditingInwardData(prev => ({ ...prev, rate: parseFloat(e.target.value) }))}
-                              className="w-20 px-3 py-1.5 text-xs font-bold border border-zinc-200 rounded-lg text-[#3a525d] text-right focus:outline-none focus:border-[#2d8d9b]"
+                              className="w-20 px-3 py-1.5 text-xs font-bold border border-zinc-200 rounded-lg text-zinc-900 text-right focus:outline-none focus:border-[#C82A2B]"
                             />
                           ) : (
                             <span>₹{Number(rate.rate).toFixed(2)}</span>
@@ -438,14 +438,14 @@ export default function FabricSAMConfigPage() {
         </div>
 
         {/* Section 2: Margin Calculation */}
-        <div className="xl:col-span-7 bg-white border border-[#fce4d4] rounded-[2.5rem] p-6 md:p-8 shadow-xl transition-all hover:shadow-2xl flex flex-col">
-          <div className="flex items-center justify-between border-b border-[#fce4d4] pb-6 mb-6">
+        <div className="xl:col-span-7 bg-white border border-[#C82A2B]/15 rounded-[2.5rem] p-6 md:p-8 shadow-xl transition-all hover:shadow-2xl flex flex-col">
+          <div className="flex items-center justify-between border-b border-[#C82A2B]/15 pb-6 mb-6">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-[#8b6b5a]/10 text-[#8b6b5a] flex items-center justify-center">
+              <div className="w-10 h-10 rounded-2xl bg-zinc-500/10 text-zinc-500 flex items-center justify-center">
                 <Percent size={20} />
               </div>
               <div>
-                <h3 className="font-black text-lg text-[#3a525d]">Margin Calculation</h3>
+                <h3 className="font-black text-lg text-zinc-900">Margin Calculation</h3>
                 <span className="text-[9px] font-black uppercase text-zinc-400 tracking-wider">Markup percentages for fabric classifications</span>
               </div>
             </div>
@@ -460,7 +460,7 @@ export default function FabricSAMConfigPage() {
 
           {isLoadingMargins ? (
             <div className="flex flex-col items-center justify-center py-16 text-zinc-400 gap-3">
-              <Loader2 size={36} className="animate-spin text-[#8b6b5a]" />
+              <Loader2 size={36} className="animate-spin text-zinc-500" />
               <span className="text-xs font-bold">Loading profit margins...</span>
             </div>
           ) : margins.length === 0 ? (
@@ -473,7 +473,7 @@ export default function FabricSAMConfigPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[#fce4d4]/60">
+                  <tr className="border-b border-[#C82A2B]/10">
                     <th className="pb-3 text-[10px] font-black text-zinc-400 uppercase tracking-widest pl-2 text-center">Sales Type</th>
                     <th className="pb-3 text-[10px] font-black text-zinc-400 uppercase tracking-widest text-center">Customer Type</th>
                     <th className="pb-3 text-[10px] font-black text-zinc-400 uppercase tracking-widest text-center w-20">Branded (%)</th>
@@ -489,12 +489,12 @@ export default function FabricSAMConfigPage() {
                       <tr key={m.id} className="group hover:bg-zinc-50/60 transition-colors">
                         
                         {/* Sales Type */}
-                        <td className="py-4 pl-2 font-bold text-sm text-[#3a525d]">
+                        <td className="py-4 pl-2 font-bold text-sm text-zinc-900">
                           {isEditing ? (
                             <Select
                               value={editingMarginData.sales_type || ''}
                               onChange={(e) => setEditingMarginData(prev => ({ ...prev, sales_type: e.target.value }))}
-                              className="px-2 py-1 text-xs font-bold border border-zinc-200 rounded-lg text-[#3a525d] focus:outline-none focus:border-[#2d8d9b]"
+                              className="px-2 py-1 text-xs font-bold border border-zinc-200 rounded-lg text-zinc-900 focus:outline-none focus:border-[#C82A2B]"
                             >
                               <option value="RETAIL">RETAIL</option>
                               <option value="WHOLESALE">WHOLESALE</option>
@@ -516,7 +516,7 @@ export default function FabricSAMConfigPage() {
                             <Select
                               value={editingMarginData.customer_type || ''}
                               onChange={(e) => setEditingMarginData(prev => ({ ...prev, customer_type: e.target.value }))}
-                              className="px-2 py-1 text-xs font-bold border border-zinc-200 rounded-lg text-[#3a525d] focus:outline-none focus:border-[#2d8d9b]"
+                              className="px-2 py-1 text-xs font-bold border border-zinc-200 rounded-lg text-zinc-900 focus:outline-none focus:border-[#C82A2B]"
                             >
                               <option value="DIRECT">DIRECT</option>
                               <option value="AGENT">AGENT</option>
@@ -534,7 +534,7 @@ export default function FabricSAMConfigPage() {
                               type="number"
                               value={editingMarginData.branded === undefined ? '' : editingMarginData.branded}
                               onChange={(e) => setEditingMarginData(prev => ({ ...prev, branded: parseFloat(e.target.value) }))}
-                              className="w-16 px-2 py-1 text-xs font-bold border border-zinc-200 rounded-lg text-[#3a525d] text-center focus:outline-none focus:border-[#2d8d9b]"
+                              className="w-16 px-2 py-1 text-xs font-bold border border-zinc-200 rounded-lg text-zinc-900 text-center focus:outline-none focus:border-[#C82A2B]"
                             />
                           ) : (
                             <span>{m.branded}%</span>
@@ -548,7 +548,7 @@ export default function FabricSAMConfigPage() {
                               type="number"
                               value={editingMarginData.semi_branded === undefined ? '' : editingMarginData.semi_branded}
                               onChange={(e) => setEditingMarginData(prev => ({ ...prev, semi_branded: parseFloat(e.target.value) }))}
-                              className="w-16 px-2 py-1 text-xs font-bold border border-zinc-200 rounded-lg text-[#3a525d] text-center focus:outline-none focus:border-[#2d8d9b]"
+                              className="w-16 px-2 py-1 text-xs font-bold border border-zinc-200 rounded-lg text-zinc-900 text-center focus:outline-none focus:border-[#C82A2B]"
                             />
                           ) : (
                             <span>{m.semi_branded}%</span>
@@ -562,7 +562,7 @@ export default function FabricSAMConfigPage() {
                               type="number"
                               value={editingMarginData.non_branded === undefined ? '' : editingMarginData.non_branded}
                               onChange={(e) => setEditingMarginData(prev => ({ ...prev, non_branded: parseFloat(e.target.value) }))}
-                              className="w-16 px-2 py-1 text-xs font-bold border border-zinc-200 rounded-lg text-[#3a525d] text-center focus:outline-none focus:border-[#2d8d9b]"
+                              className="w-16 px-2 py-1 text-xs font-bold border border-zinc-200 rounded-lg text-zinc-900 text-center focus:outline-none focus:border-[#C82A2B]"
                             />
                           ) : (
                             <span>{m.non_branded}%</span>

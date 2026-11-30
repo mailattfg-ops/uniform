@@ -220,7 +220,7 @@ export const MeasurementTable: React.FC = () => {
         <div className="flex items-center gap-3 py-1">
           <div 
             onClick={() => setSelectedRecord(r)}
-            className="w-10 h-10 rounded-xl bg-[#2d8d9b]/10 hover:bg-[#2d8d9b]/25 flex items-center justify-center text-[#2d8d9b] shadow-inner font-black italic cursor-pointer transition-all"
+            className="w-10 h-10 rounded-xl bg-[#C82A2B]/10 hover:bg-[#C82A2B]/25 flex items-center justify-center text-[#C82A2B] shadow-inner font-black italic cursor-pointer transition-all"
             title="Click to view measurement details"
           >
             {r.registry_members?.full_name?.charAt(0) || 'M'}
@@ -229,12 +229,12 @@ export const MeasurementTable: React.FC = () => {
             <button
               type="button"
               onClick={() => setSelectedRecord(r)}
-              className="font-black text-[13px] tracking-tighter text-[#3a525d] hover:text-[#2d8d9b] hover:underline leading-none uppercase text-left border-none bg-transparent p-0 outline-none cursor-pointer block"
+              className="font-black text-[13px] tracking-tighter text-zinc-900 hover:text-[#C82A2B] hover:underline leading-none uppercase text-left border-none bg-transparent p-0 outline-none cursor-pointer block"
               title="Click to view measurement details"
             >
               {r.registry_members?.full_name}
             </button>
-            <p className="text-[9px] text-[#2d8d9b] font-black uppercase tracking-[0.2em] mt-1.5 opacity-70">RID-{r.registry_members?.admission_no}</p>
+            <p className="text-[9px] text-[#C82A2B] font-black uppercase tracking-[0.2em] mt-1.5 opacity-70">RID-{r.registry_members?.admission_no}</p>
           </div>
         </div>
       ),
@@ -243,8 +243,8 @@ export const MeasurementTable: React.FC = () => {
       header: 'Entity / Organization',
       accessor: (r) => (
         <div>
-          <p className="text-[11px] font-black uppercase tracking-widest text-[#3a525d] opacity-80">{r.registry_members?.organizations?.name || 'Forma ERP'}</p>
-          <span className="text-[8px] font-black text-[#2d8d9b] uppercase tracking-widest bg-zinc-50 px-2 py-0.5 rounded mt-1 inline-block border border-zinc-100">Verified System Data</span>
+          <p className="text-[11px] font-black uppercase tracking-widest text-zinc-900 opacity-80">{r.registry_members?.organizations?.name || 'Forma ERP'}</p>
+          <span className="text-[8px] font-black text-[#C82A2B] uppercase tracking-widest bg-zinc-50 px-2 py-0.5 rounded mt-1 inline-block border border-zinc-100">Verified System Data</span>
         </div>
       ),
     },
@@ -252,7 +252,7 @@ export const MeasurementTable: React.FC = () => {
       header: 'Suggested Size',
       accessor: (r) => (
         <div className="flex items-center gap-3">
-           <div className="px-5 py-2 bg-[#2d8d9b] text-white rounded-xl font-black text-xs shadow-lg shadow-[#2d8d9b]/20 italic tracking-tighter">
+           <div className="px-5 py-2 bg-[#C82A2B] text-white rounded-xl font-black text-xs shadow-lg shadow-[#C82A2B]/20 italic tracking-tighter">
               {r.suggested_size}
            </div>
         </div>
@@ -280,10 +280,10 @@ export const MeasurementTable: React.FC = () => {
         return (
           <div className="space-y-1.5 py-2">
             <div className="flex items-center gap-2 text-zinc-600 font-mono">
-               <Clock size={11} className="text-[#2d8d9b]" />
+               <Clock size={11} className="text-[#C82A2B]" />
                <span className="text-[11px] font-bold">{formatDate(r.recorded_at, true)}</span>
             </div>
-            <p className="text-[9px] font-black text-[#8b6b5a] uppercase tracking-widest">
+            <p className="text-[9px] font-black text-zinc-500 uppercase tracking-widest">
                By: {r.user_profiles?.full_name || r.search_staff || 'Staff'}
             </p>
           </div>
@@ -296,8 +296,8 @@ export const MeasurementTable: React.FC = () => {
     <div className="space-y-6 animate-in fade-in duration-700">
       <div className="flex flex-col xl:flex-row gap-4 items-center justify-between bg-white p-6 rounded-[2.5rem] shadow-sm border border-zinc-100">
           <div className="flex flex-col sm:flex-row items-center gap-4 w-full xl:w-auto">
-              <div className="p-3 bg-[#3a525d]/5 rounded-2xl hidden sm:block">
-                  <Filter size={20} className="text-[#3a525d]" />
+              <div className="p-3 bg-[#9E1B1D]/5 rounded-2xl hidden sm:block">
+                  <Filter size={20} className="text-zinc-900" />
               </div>
               <div className="w-full sm:w-[220px]">
                 <Select 

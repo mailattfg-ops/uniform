@@ -214,7 +214,7 @@ export default function OperationTeamPage() {
           <button
             type="button"
             onClick={() => handleViewDetails(q)}
-            className="px-2.5 py-1 rounded-lg text-[9px] font-black uppercase bg-[#2d8d9b]/5 hover:bg-[#2d8d9b]/15 text-[#2d8d9b] border border-[#2d8d9b]/10 tracking-widest font-mono whitespace-nowrap inline-block cursor-pointer transition-all"
+            className="px-2.5 py-1 rounded-lg text-[9px] font-black uppercase bg-[#C82A2B]/5 hover:bg-[#C82A2B]/15 text-[#C82A2B] border border-[#C82A2B]/10 tracking-widest font-mono whitespace-nowrap inline-block cursor-pointer transition-all"
             title="Click to review quotation"
           >
             {q.quotation_no}
@@ -228,7 +228,7 @@ export default function OperationTeamPage() {
       accessor: (q) => (
         <div className="flex flex-col min-w-0">
           <span
-            className="font-bold text-[#3a525d] text-xs md:text-sm leading-tight truncate block max-w-full"
+            className="font-bold text-zinc-900 text-xs md:text-sm leading-tight truncate block max-w-full"
             title={q.title}
           >
             {q.title}
@@ -248,7 +248,7 @@ export default function OperationTeamPage() {
         return (
           <div className="flex flex-col items-start min-w-0">
             <div className="flex items-center gap-1.5 min-w-0 max-w-full">
-              <Building2 size={12} className="text-[#2d8d9b] opacity-60 shrink-0" />
+              <Building2 size={12} className="text-[#C82A2B] opacity-60 shrink-0" />
               <span className="font-bold text-xs text-zinc-700 truncate" title={q.organizations?.name || 'Customer'}>
                 {q.organizations?.name || 'Customer'}
               </span>
@@ -280,7 +280,7 @@ export default function OperationTeamPage() {
       header: 'Quote Value',
       className: 'whitespace-nowrap',
       accessor: (q) => (
-        <span className="font-black text-xs md:text-sm text-[#2d8d9b] font-mono whitespace-nowrap">
+        <span className="font-black text-xs md:text-sm text-[#C82A2B] font-mono whitespace-nowrap">
           ₹{Number(q.final_quote_value).toLocaleString(undefined, { minimumFractionDigits: 2 })}
         </span>
       )
@@ -348,10 +348,10 @@ export default function OperationTeamPage() {
       {/* 1. HEADER SECTION */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 overflow-hidden">
         <div className="relative">
-          <h1 className="text-4xl font-black italic tracking-tighter text-[#3a525d]">
+          <h1 className="text-4xl font-black italic tracking-tighter text-zinc-900">
             Operations Quotation Registry
           </h1>
-          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#2d8d9b] mt-1 opacity-70">
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#C82A2B] mt-1 opacity-70">
             Deep-audit, modify, review, and verify quotation entries prior to contract finalization
           </p>
         </div>
@@ -364,7 +364,7 @@ export default function OperationTeamPage() {
             <Card className="p-6 rounded-3xl border border-zinc-100 bg-white flex items-center justify-between shadow-sm">
               <div className="space-y-1">
                 <p className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Total Quotations</p>
-                <p className="text-3xl font-black tracking-tighter text-[#3a525d]">{stats.total}</p>
+                <p className="text-3xl font-black tracking-tighter text-zinc-900">{stats.total}</p>
               </div>
               <div className="w-12 h-12 rounded-2xl bg-zinc-100 flex items-center justify-center text-zinc-400">
                 <Layers size={20} />
@@ -383,12 +383,12 @@ export default function OperationTeamPage() {
 
             <Card className="p-6 rounded-3xl border border-zinc-100 bg-white flex items-center justify-between shadow-sm">
               <div className="space-y-1">
-                <p className="text-[10px] font-black uppercase tracking-widest text-[#2d8d9b] opacity-75">Approved Contract Value</p>
-                <p className="text-2xl font-black tracking-tighter text-[#2d8d9b] font-mono">
+                <p className="text-[10px] font-black uppercase tracking-widest text-[#C82A2B] opacity-75">Approved Contract Value</p>
+                <p className="text-2xl font-black tracking-tighter text-[#C82A2B] font-mono">
                   ₹{stats.approvedVal.toLocaleString(undefined, { maximumFractionDigits: 0 })}
                 </p>
               </div>
-              <div className="w-12 h-12 rounded-2xl bg-[#2d8d9b]/10 flex items-center justify-center text-[#2d8d9b]">
+              <div className="w-12 h-12 rounded-2xl bg-[#C82A2B]/10 flex items-center justify-center text-[#C82A2B]">
                 <Scale size={20} />
               </div>
             </Card>
@@ -414,7 +414,7 @@ export default function OperationTeamPage() {
                   onClick={() => setFilterStatus(st)}
                   className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
                     isActive
-                      ? 'bg-[#3a525d] text-white shadow-md'
+                      ? 'bg-[#9E1B1D] text-white shadow-md'
                       : 'text-zinc-500 hover:text-zinc-800'
                   }`}
                 >

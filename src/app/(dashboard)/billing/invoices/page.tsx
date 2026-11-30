@@ -502,7 +502,7 @@ export default function InvoicesPage() {
       </DashboardCardGroup>
 
       {/* ── 4. ACTION BAR & CONTROLS ────────────────────────────────────────── */}
-      <div className="bg-white rounded-[2rem] border border-[#fce4d4] p-5 shadow-xs space-y-4">
+      <div className="bg-white rounded-[2rem] border border-[#C82A2B]/15 p-5 shadow-xs space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           {/* Search & Filters */}
           <div className="flex flex-wrap items-center gap-3 flex-1">
@@ -539,7 +539,7 @@ export default function InvoicesPage() {
                 placeholder="Search invoice no, customer, sales order..."
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-zinc-200 text-xs font-semibold focus:outline-none focus:border-[#2d8d9b] bg-zinc-50/50"
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-zinc-200 text-xs font-semibold focus:outline-none focus:border-[#C82A2B] bg-zinc-50/50"
               />
             </div>
           </div>
@@ -572,10 +572,10 @@ export default function InvoicesPage() {
       </div>
 
       {/* ── 5. INVOICES REGISTER TABLE ──────────────────────────────────────── */}
-      <div className="bg-white rounded-[2rem] border border-[#fce4d4] shadow-xs overflow-hidden">
+      <div className="bg-white rounded-[2rem] border border-[#C82A2B]/15 shadow-xs overflow-hidden">
         <div className="p-5 border-b border-zinc-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="text-base font-black text-[#3a525d] tracking-tight">Invoices Register</h3>
+            <h3 className="text-base font-black text-zinc-900 tracking-tight">Invoices Register</h3>
             <p className="text-xs font-semibold text-zinc-500 mt-0.5">
               Showing {filteredInvoices.length} of {invoices.length} invoices. Click an invoice number to view & print the official GST Tax Invoice.
             </p>
@@ -587,7 +587,7 @@ export default function InvoicesPage() {
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#3a525d]/5 text-[#3a525d] font-black uppercase text-[10px] tracking-wider border-b border-zinc-200">
+            <thead className="bg-[#9E1B1D]/5 text-zinc-900 font-black uppercase text-[10px] tracking-wider border-b border-zinc-200">
               <tr>
                 <th className="px-5 py-3.5 text-center align-middle">Invoice Date</th>
                 <th className="px-5 py-3.5 text-center">Invoice No</th>

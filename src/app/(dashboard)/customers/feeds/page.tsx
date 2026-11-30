@@ -357,7 +357,7 @@ export default function FeedsRegistryPage() {
         <td style="font-size: 10px; color: #4a5568; text-align: left;">
           <div style="font-weight: 600; color: #1a202c;">${formatContactPerson(l.contact_person, l.contact_title)}</div>
           ${l.contact_designation ? `<div style="color: #a0aec0; font-size: 8px;">${l.contact_designation}</div>` : ''}
-          ${l.phone ? `<div style="color: #2d8d9b; font-family: monospace; font-size: 9px; font-weight: bold; margin-top: 2px;">${formatPhoneNumber(l.phone, l.country || 'India')}</div>` : ''}
+          ${l.phone ? `<div style="color: #C82A2B; font-family: monospace; font-size: 9px; font-weight: bold; margin-top: 2px;">${formatPhoneNumber(l.phone, l.country || 'India')}</div>` : ''}
         </td>
         <td style="text-align: center; font-size: 10px;">
           <span style="display: inline-block; padding: 2px 8px; border-radius: 9999px; font-size: 9px; font-weight: bold; text-transform: uppercase; background: ${contacted ? '#ecfdf5' : '#fff1f1'}; color: ${contacted ? '#047857' : '#9e1b1d'}; border: 1px solid ${contacted ? '#a7f3d0' : '#fecaca'};">
@@ -378,11 +378,11 @@ export default function FeedsRegistryPage() {
     @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700;800&family=Inter:wght@400;600;700;800&display=swap');
     @page { size: landscape; margin: 12mm 10mm; }
     body { font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif; color: #1a202c; background: #fff; margin: 0; padding: 15px; font-size: 11px; }
-    .header { display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 12px; border-bottom: 2px solid #2d8d9b; margin-bottom: 15px; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 12px; border-bottom: 2px solid #C82A2B; margin-bottom: 15px; }
     .brand-title { font-size: 20px; font-weight: 800; color: #1a202c; text-transform: uppercase; letter-spacing: -0.5px; }
-    .report-title { font-size: 14px; font-weight: 800; color: #2d8d9b; margin-top: 2px; }
+    .report-title { font-size: 14px; font-weight: 800; color: #C82A2B; margin-top: 2px; }
     table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-    th { background: #fce4d4/30; color: #3a525d; font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; padding: 7px 6px; border: 1px solid #fed7aa; text-align: left; }
+    th { background: #FFF1F1; color: #9E1B1D; font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; padding: 7px 6px; border: 1px solid #F3D4D4; text-align: left; }
     td { padding: 6px; border: 1px solid #fed7aa; vertical-align: top; }
   </style>
 </head>

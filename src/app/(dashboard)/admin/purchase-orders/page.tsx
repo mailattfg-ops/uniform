@@ -5,6 +5,7 @@ import React, { useState, useEffect } from 'react';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
 import { formatFabricDisplayName } from '@/lib/fabricFormatter';
+import { HsnInputField } from '@/components/ui/HsnSelectorModal';
 import { 
   Layers, 
   Clock, 
@@ -45,6 +46,7 @@ interface POItem {
   fabric_id?: string;
   trim_id?: string;
   quantity: number;
+  hsn_code?: string;
   unit?: string;
   unit_price?: number;
   status: string;
@@ -111,6 +113,7 @@ interface FormPOItem {
   name?: string;
   art_number?: string;
   quantity: number;
+  hsn_code?: string;
 }
 
 export default function PurchaseOrdersPage() {
@@ -260,6 +263,15 @@ export default function PurchaseOrdersPage() {
           if (prod.base_size && !item.size) {
             updated.size = prod.base_size;
           }
+          if ((prod as any).hsn_code && !item.hsn_code) {
+            updated.hsn_code = (prod as any).hsn_code;
+          }
+        }
+      }
+      if (field === 'fabric_id') {
+        const fab = fabricList.find(f => String(f.id) === String(value));
+        if (fab && (fab as any).hsn_code && !item.hsn_code) {
+          updated.hsn_code = (fab as any).hsn_code;
         }
       }
       return updated;
@@ -292,12 +304,14 @@ export default function PurchaseOrdersPage() {
           return {
             item_type: 'fabric',
             fabric_id: item.fabric_id,
+            hsn_code: item.hsn_code || undefined,
             quantity: Number(item.quantity)
           };
         } else if (item.item_type === 'trim') {
           return {
             item_type: 'trim',
             trim_id: item.trim_id,
+            hsn_code: item.hsn_code || undefined,
             quantity: Number(item.quantity)
           };
         } else {
@@ -307,6 +321,7 @@ export default function PurchaseOrdersPage() {
             size: item.size || 'M',
             name: item.name,
             art_number: item.art_number,
+            hsn_code: item.hsn_code || undefined,
             quantity: Number(item.quantity)
           };
         }
@@ -359,12 +374,12 @@ export default function PurchaseOrdersPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#2d8d9b]/10 flex items-center justify-center text-[#2d8d9b] border border-[#2d8d9b]/20">
+            <div className="w-10 h-10 rounded-xl bg-[#C82A2B]/10 flex items-center justify-center text-[#C82A2B] border border-[#C82A2B]/20">
               <Truck size={20} />
             </div>
-            <h1 className="text-4xl font-black italic tracking-tighter text-[#3a525d]">Purchase Orders</h1>
+            <h1 className="text-4xl font-black italic tracking-tighter text-zinc-900">Purchase Orders</h1>
           </div>
-          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#2d8d9b] mt-2 opacity-80">
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#C82A2B] mt-2 opacity-80">
             Track external raw fabric acquisitions, auto-replenish Drafts, and credit stock
           </p>
         </div>
@@ -385,13 +400,13 @@ export default function PurchaseOrdersPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         
         {/* Total POs */}
-        <div className="bg-white rounded-[2rem] border border-zinc-200 p-6 shadow-sm flex items-center gap-5 hover:border-[#2d8d9b]/30 transition-all duration-300 relative overflow-hidden group">
-          <div className="w-14 h-14 rounded-2xl bg-[#3a525d]/5 flex items-center justify-center text-[#3a525d] border border-[#3a525d]/10">
+        <div className="bg-white rounded-[2rem] border border-zinc-200 p-6 shadow-sm flex items-center gap-5 hover:border-[#C82A2B]/30 transition-all duration-300 relative overflow-hidden group">
+          <div className="w-14 h-14 rounded-2xl bg-[#9E1B1D]/5 flex items-center justify-center text-zinc-900 border border-[#9E1B1D]/10">
             <ClipboardList size={24} />
           </div>
           <div>
-            <p className="text-[9px] font-black uppercase tracking-widest text-[#3a525d]/60">Total Orders</p>
-            <h3 className="text-3xl font-black italic tracking-tight text-[#3a525d] mt-0.5">{stats.totalPOs}</h3>
+            <p className="text-[9px] font-black uppercase tracking-widest text-zinc-900/60">Total Orders</p>
+            <h3 className="text-3xl font-black italic tracking-tight text-zinc-900 mt-0.5">{stats.totalPOs}</h3>
           </div>
           <div className="absolute right-0 bottom-0 translate-x-3 translate-y-3 opacity-5 text-zinc-800 scale-150 group-hover:scale-[1.8] transition-transform duration-500">
             <ClipboardList size={72} />
@@ -413,15 +428,15 @@ export default function PurchaseOrdersPage() {
         </div>
 
         {/* Auto Triggered */}
-        <div className="bg-white rounded-[2rem] border border-zinc-200 p-6 shadow-sm flex items-center gap-5 hover:border-teal-200 transition-all duration-300 relative overflow-hidden group">
-          <div className="w-14 h-14 rounded-2xl bg-teal-50 flex items-center justify-center text-[#2d8d9b] border border-teal-100">
+        <div className="bg-white rounded-[2rem] border border-zinc-200 p-6 shadow-sm flex items-center gap-5 hover:border-[#C82A2B]/25 transition-all duration-300 relative overflow-hidden group">
+          <div className="w-14 h-14 rounded-2xl bg-[#FFF1F1] flex items-center justify-center text-[#C82A2B] border border-[#C82A2B]/15">
             <Sparkles size={24} />
           </div>
           <div>
-            <p className="text-[9px] font-black uppercase tracking-widest text-teal-600/70">Auto-Replenished</p>
-            <h3 className="text-3xl font-black italic tracking-tight text-[#2d8d9b] mt-0.5">{stats.autoPOs}</h3>
+            <p className="text-[9px] font-black uppercase tracking-widest text-[#C82A2B]/70">Auto-Replenished</p>
+            <h3 className="text-3xl font-black italic tracking-tight text-[#C82A2B] mt-0.5">{stats.autoPOs}</h3>
           </div>
-          <div className="absolute right-0 bottom-0 translate-x-3 translate-y-3 opacity-5 text-[#2d8d9b] scale-150 group-hover:scale-[1.8] transition-transform duration-500">
+          <div className="absolute right-0 bottom-0 translate-x-3 translate-y-3 opacity-5 text-[#C82A2B] scale-150 group-hover:scale-[1.8] transition-transform duration-500">
             <Sparkles size={72} />
           </div>
         </div>
@@ -456,8 +471,8 @@ export default function PurchaseOrdersPage() {
                 onClick={() => setFilterType(t)}
                 className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${
                   filterType === t 
-                    ? 'bg-[#2d8d9b] text-white shadow-sm' 
-                    : 'text-[#3a525d]/70 hover:bg-zinc-100'
+                    ? 'bg-[#C82A2B] text-white shadow-sm' 
+                    : 'text-zinc-900/70 hover:bg-zinc-100'
                 }`}
               >
                 {t === 'ALL' ? 'All Origins' : t === 'AUTO' ? 'Auto-Triggered' : 'Manual'}
@@ -469,7 +484,7 @@ export default function PurchaseOrdersPage() {
           <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
             {(['ALL', 'Draft', 'Ordered', 'Received', 'Cancelled'] as const).map((st) => {
               const colors = {
-                ALL: 'border-zinc-200 text-[#3a525d] hover:bg-zinc-50',
+                ALL: 'border-zinc-200 text-zinc-900 hover:bg-zinc-50',
                 Draft: 'border-slate-100 text-slate-600 hover:bg-slate-50',
                 Ordered: 'border-indigo-100 text-indigo-600 hover:bg-indigo-50',
                 Received: 'border-emerald-100 text-emerald-600 hover:bg-emerald-50',
@@ -477,7 +492,7 @@ export default function PurchaseOrdersPage() {
               };
 
               const activeColors = {
-                ALL: '!bg-[#3a525d] !text-white !border-[#3a525d]',
+                ALL: '!bg-[#9E1B1D] !text-white !border-[#9E1B1D]',
                 Draft: '!bg-slate-500 !text-white !border-slate-500',
                 Ordered: '!bg-indigo-500 !text-white !border-indigo-500',
                 Received: '!bg-emerald-500 !text-white !border-emerald-500',
@@ -502,13 +517,13 @@ export default function PurchaseOrdersPage() {
 
         {/* Search */}
         <div className="relative group w-full xl:w-96 xl:ml-auto">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#2d8d9b]/50 group-focus-within:text-[#2d8d9b] transition-colors" size={16} />
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#C82A2B]/50 group-focus-within:text-[#C82A2B] transition-colors" size={16} />
           <input 
             type="text" 
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search"
-            className="w-full bg-white border border-zinc-200 rounded-2xl py-3 pl-12 pr-10 text-xs font-bold outline-none focus:ring-4 focus:ring-[#fce4d4]/40 transition-all text-[#3a525d] shadow-sm"
+            className="w-full bg-white border border-zinc-200 rounded-2xl py-3 pl-12 pr-10 text-xs font-bold outline-none focus:ring-4 focus:ring-[#C82A2B]/20 transition-all text-zinc-900 shadow-sm"
           />
         </div>
 
@@ -518,19 +533,19 @@ export default function PurchaseOrdersPage() {
       {isLoading ? (
         <div className="flex flex-col items-center justify-center p-24 bg-white border border-zinc-200 rounded-[3rem] gap-4">
           <Loader2 className="animate-spin text-[#C82A2B]" size={40} />
-          <p className="text-sm font-bold text-[#3a525d]">Reconstructing purchase orders ledger...</p>
+          <p className="text-sm font-bold text-zinc-900">Reconstructing purchase orders ledger...</p>
         </div>
       ) : filteredPOs.length > 0 ? (
         <div className="bg-white rounded-[2.5rem] border border-zinc-200 overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[900px]">
               <thead>
-                <tr className="bg-[#fce4d4]/10 border-b border-[#fce4d4]">
-                  <th className="p-6 text-[10px] font-black tracking-[0.2em] uppercase text-[#8b6b5a] text-center align-middle">Date Created</th>
-                  <th className="p-6 text-[10px] font-black tracking-[0.2em] uppercase text-[#8b6b5a] text-center">Order Details</th>
-                  <th className="p-6 text-[10px] font-black tracking-[0.2em] uppercase text-[#8b6b5a] text-center">Supplier</th>
-                  <th className="p-6 text-[10px] font-black tracking-[0.2em] uppercase text-[#8b6b5a] text-center">Origin Type</th>
-                  <th className="p-6 text-[10px] font-black tracking-[0.2em] uppercase text-[#8b6b5a] text-center align-middle">Status</th>
+                <tr className="bg-[#FFF1F1]/10 border-b border-[#C82A2B]/15">
+                  <th className="p-6 text-[10px] font-black tracking-[0.2em] uppercase text-zinc-500 text-center align-middle">Date Created</th>
+                  <th className="p-6 text-[10px] font-black tracking-[0.2em] uppercase text-zinc-500 text-center">Order Details</th>
+                  <th className="p-6 text-[10px] font-black tracking-[0.2em] uppercase text-zinc-500 text-center">Supplier</th>
+                  <th className="p-6 text-[10px] font-black tracking-[0.2em] uppercase text-zinc-500 text-center">Origin Type</th>
+                  <th className="p-6 text-[10px] font-black tracking-[0.2em] uppercase text-zinc-500 text-center align-middle">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-50">
@@ -558,7 +573,7 @@ export default function PurchaseOrdersPage() {
                         <div className="flex items-center gap-3">
                           <div 
                             onClick={() => handleOpenDetails(po.id)}
-                            className="w-10 h-10 rounded-xl bg-zinc-50 hover:bg-[#2d8d9b]/15 border border-zinc-100 flex items-center justify-center text-[#3a525d] hover:text-[#2d8d9b] transition-all cursor-pointer"
+                            className="w-10 h-10 rounded-xl bg-zinc-50 hover:bg-[#C82A2B]/15 border border-zinc-100 flex items-center justify-center text-zinc-900 hover:text-[#C82A2B] transition-all cursor-pointer"
                             title="Click to view details"
                           >
                             <FileText size={18} />
@@ -567,7 +582,7 @@ export default function PurchaseOrdersPage() {
                             <button
                               type="button"
                               onClick={() => handleOpenDetails(po.id)}
-                              className="font-black text-sm text-[#3a525d] hover:text-[#2d8d9b] hover:underline tracking-tight text-left border-none bg-transparent p-0 outline-none cursor-pointer block"
+                              className="font-black text-sm text-zinc-900 hover:text-[#C82A2B] hover:underline tracking-tight text-left border-none bg-transparent p-0 outline-none cursor-pointer block"
                               title="Click to view details"
                             >
                               {po.po_number}
@@ -582,14 +597,14 @@ export default function PurchaseOrdersPage() {
                       </td>
 
                       {/* Supplier */}
-                      <td className="p-6 font-extrabold text-sm text-[#3a525d]">
+                      <td className="p-6 font-extrabold text-sm text-zinc-900">
                         {po.supplier_name}
                       </td>
 
                       {/* Origin Type */}
                       <td className="p-6">
                         {po.is_auto_triggered ? (
-                          <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-teal-600 bg-teal-50 border border-teal-100 px-2 py-0.5 rounded-md">
+                          <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-[#C82A2B] bg-[#FFF1F1] border border-[#C82A2B]/15 px-2 py-0.5 rounded-md">
                             <Sparkles size={10} />
                             Auto-Replenished
                           </span>
@@ -616,8 +631,8 @@ export default function PurchaseOrdersPage() {
       ) : (
         <div className="bg-white border border-zinc-200 rounded-[3rem] p-24 text-center">
           <div className="flex flex-col items-center gap-4 opacity-30">
-            <Truck size={48} className="text-[#2d8d9b]" />
-            <p className="text-xl font-black italic text-[#3a525d]">No matching purchase orders logged</p>
+            <Truck size={48} className="text-[#C82A2B]" />
+            <p className="text-xl font-black italic text-zinc-900">No matching purchase orders logged</p>
             <p className="text-xs font-bold max-w-sm text-zinc-500">Modify your filters or key in a different PO number to locate records.</p>
           </div>
         </div>
@@ -643,7 +658,7 @@ export default function PurchaseOrdersPage() {
 
             {isDetailsLoading || !selectedPO ? (
               <div className="flex flex-col items-center justify-center py-20 gap-4">
-                <Loader2 className="animate-spin text-[#2d8d9b]" size={36} />
+                <Loader2 className="animate-spin text-[#C82A2B]" size={36} />
                 <p className="text-xs font-bold text-zinc-400">Loading acquisition details...</p>
               </div>
             ) : (
@@ -657,7 +672,7 @@ export default function PurchaseOrdersPage() {
                         Fabric PO Registry
                       </span>
                       {selectedPO.is_auto_triggered && (
-                        <span className="text-[9px] font-black uppercase tracking-widest bg-teal-50 text-teal-600 px-2 py-0.5 rounded border border-teal-100 flex items-center gap-1">
+                        <span className="text-[9px] font-black uppercase tracking-widest bg-[#FFF1F1] text-[#C82A2B] px-2 py-0.5 rounded border border-[#C82A2B]/15 flex items-center gap-1">
                           <Sparkles size={10} /> Auto-Triggered
                         </span>
                       )}
@@ -685,15 +700,15 @@ export default function PurchaseOrdersPage() {
 
                 {/* Notes box */}
                 {selectedPO.notes && (
-                  <div className="bg-[#fce4d4]/10 rounded-2xl p-4 border border-zinc-200/30 text-xs font-bold text-[#8b6b5a]">
-                    <span className="font-black block uppercase text-[9px] tracking-wider text-[#3a525d] mb-1">Fulfillment instructions / Notes:</span>
+                  <div className="bg-[#FFF1F1]/10 rounded-2xl p-4 border border-zinc-200/30 text-xs font-bold text-zinc-500">
+                    <span className="font-black block uppercase text-[9px] tracking-wider text-zinc-900 mb-1">Fulfillment instructions / Notes:</span>
                     {selectedPO.notes}
                   </div>
                 )}
 
                 {/* Items Catalog List */}
                 <div className="space-y-3">
-                  <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-[#3a525d]">Ordered Items (Products, Fabrics &amp; Trims)</h4>
+                  <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-900">Ordered Items (Products, Fabrics &amp; Trims)</h4>
                   
                   <div className="border border-zinc-100 rounded-2xl overflow-hidden max-h-60 overflow-y-auto no-scrollbar">
                     <table className="w-full text-left border-collapse text-xs">
@@ -731,7 +746,7 @@ export default function PurchaseOrdersPage() {
 
                             return (
                               <tr key={item.id} className="hover:bg-zinc-50/50">
-                                <td className="p-4 font-extrabold text-[#3a525d]">
+                                <td className="p-4 font-extrabold text-zinc-900">
                                   {name}
                                 </td>
                                 <td className="p-4">
@@ -747,11 +762,14 @@ export default function PurchaseOrdersPage() {
                                 </td>
                                 <td className="p-4 text-zinc-500 font-bold font-mono">
                                   {code}
+                                  {item.hsn_code && (
+                                    <span className="block text-[10px] text-zinc-400 font-normal">HSN: {item.hsn_code}</span>
+                                  )}
                                 </td>
                                 <td className="p-4 font-medium text-zinc-600">
                                   {spec}
                                 </td>
-                                <td className="p-4 font-black text-[#2d8d9b] text-center text-sm">
+                                <td className="p-4 font-black text-[#C82A2B] text-center text-sm">
                                   {Math.ceil(Number(item.quantity))} {uom}
                                 </td>
                                 <td className="p-4 text-right">
@@ -804,7 +822,7 @@ export default function PurchaseOrdersPage() {
                   <button
                     type="button"
                     onClick={() => setIsDetailsOpen(false)}
-                    className="flex-1 h-14 bg-zinc-50 hover:bg-zinc-100 text-[#3a525d] rounded-2xl font-black uppercase tracking-widest text-xs transition-all border border-zinc-200/50"
+                    className="flex-1 h-14 bg-zinc-50 hover:bg-zinc-100 text-zinc-900 rounded-2xl font-black uppercase tracking-widest text-xs transition-all border border-zinc-200/50"
                   >
                     Close Panel
                   </button>
@@ -886,7 +904,7 @@ export default function PurchaseOrdersPage() {
               {/* Supplier Info & Notes */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-[#3a525d]">Supplier Name</label>
+                  <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Supplier Name</label>
                   <input
                     type="text"
                     required
@@ -897,7 +915,7 @@ export default function PurchaseOrdersPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-[#3a525d]">Fulfillment Notes / Instructions</label>
+                  <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Fulfillment Notes / Instructions</label>
                   <input
                     type="text"
                     value={notes}
@@ -911,7 +929,7 @@ export default function PurchaseOrdersPage() {
               {/* Dynamic PO items list */}
               <div className="space-y-3">
                 <div className="flex justify-between items-center">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-[#3a525d]">Procurement Items</label>
+                  <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Procurement Items</label>
                   
                   <button
                     type="button"
@@ -1013,6 +1031,18 @@ export default function PurchaseOrdersPage() {
                         </div>
                       )}
 
+                      {/* HSN Code Selector */}
+                      <div className="w-full md:w-36 space-y-1">
+                        <span className="text-[8px] font-black text-zinc-400 uppercase tracking-wider block">HSN Code</span>
+                        <HsnInputField
+                          value={item.hsn_code || ''}
+                          onChange={(val) => handleItemFieldChange(idx, 'hsn_code', val)}
+                          onSelectHsn={(hsn) => handleItemFieldChange(idx, 'hsn_code', hsn.hsn_code)}
+                          placeholder="e.g. 6205"
+                          inputClassName="h-10 text-xs font-mono font-bold"
+                        />
+                      </div>
+
                       {/* Quantity input */}
                       <div className="w-full md:w-32 space-y-1">
                         <span className="text-[8px] font-black text-zinc-400 uppercase tracking-wider block">
@@ -1050,7 +1080,7 @@ export default function PurchaseOrdersPage() {
                 <button
                   type="button"
                   onClick={() => setIsCreateOpen(false)}
-                  className="flex-1 h-14 bg-zinc-50 hover:bg-zinc-100 text-[#3a525d] rounded-2xl font-black uppercase tracking-widest text-xs transition-all border border-zinc-200/50"
+                  className="flex-1 h-14 bg-zinc-50 hover:bg-zinc-100 text-zinc-900 rounded-2xl font-black uppercase tracking-widest text-xs transition-all border border-zinc-200/50"
                 >
                   Cancel
                 </button>

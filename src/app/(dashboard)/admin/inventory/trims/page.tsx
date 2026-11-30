@@ -452,6 +452,7 @@ export default function TrimsCatalogPage() {
   const [filterBrand, setFilterBrand] = useState<string>('ALL');
   const [filterSize, setFilterSize] = useState<string>('ALL');
   const [filterColour, setFilterColour] = useState<string>('ALL');
+  const [filterShade, setFilterShade] = useState<string>('ALL');
   const [searchTerm, setSearchTerm] = useState<string>('');
 
   // Helper: Extract Colour strictly from database trim fields (type, description, or remarks)
@@ -530,6 +531,16 @@ export default function TrimsCatalogPage() {
     return Array.from(set).sort();
   }, [trims]);
 
+  const uniqueShades = useMemo(() => {
+    const set = new Set<string>();
+    trims.forEach(t => {
+      if (t.shade_no && t.shade_no.trim()) {
+        set.add(t.shade_no.trim());
+      }
+    });
+    return Array.from(set).sort();
+  }, [trims]);
+
   // Filter trims by category, size, colour, and search
   const filteredTrims = useMemo(() => {
     return trims.filter(t => {
@@ -550,6 +561,10 @@ export default function TrimsCatalogPage() {
         const text = `${t.name} ${t.description || ''} ${t.type || ''}`.toLowerCase();
         if (!text.includes(filterColour.toLowerCase()) && !itemColor.includes(filterColour.toLowerCase())) return false;
       }
+      if (filterShade !== 'ALL') {
+        const itemShade = (t.shade_no || '').toLowerCase();
+        if (itemShade !== filterShade.toLowerCase()) return false;
+      }
       if (searchTerm.trim()) {
         const term = searchTerm.toLowerCase();
         const matches =
@@ -567,7 +582,7 @@ export default function TrimsCatalogPage() {
       }
       return true;
     });
-  }, [trims, selectedCategoryId, filterBrand, filterSize, filterColour, searchTerm]);
+  }, [trims, selectedCategoryId, filterBrand, filterSize, filterColour, filterShade, searchTerm]);
 
   const printTriggerRef = useRef<(() => void) | null>(null);
   const userReportTriggerRef = useRef<(() => void) | null>(null);
@@ -610,7 +625,7 @@ export default function TrimsCatalogPage() {
   <title>Trim Catalog</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 24px; color: #1e293b; }
-    h1 { margin: 0 0 6px 0; color: #3a525d; font-size: 22px; font-style: italic; }
+    h1 { margin: 0 0 6px 0; color: #9E1B1D; font-size: 22px; font-style: italic; }
     p { margin: 0 0 16px 0; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #64748b; }
     table { width: 100%; border-collapse: collapse; font-size: 11px; }
     th { border: 1px solid #cbd5e1; background: #f8fafc; padding: 6px 8px; text-align: left; font-size: 9px; font-weight: 800; text-transform: uppercase; color: #475569; }
@@ -742,7 +757,7 @@ export default function TrimsCatalogPage() {
               setView('edit');
             }}
             variant="secondary"
-            className="!p-0 h-8 w-8 flex items-center justify-center rounded-lg bg-[#3a525d]/10 text-zinc-900 hover:bg-[#3a525d] hover:text-white transition-all shadow-xs p-0 border-none cursor-pointer"
+            className="!p-0 h-8 w-8 flex items-center justify-center rounded-lg bg-[#9E1B1D]/10 text-zinc-900 hover:bg-[#9E1B1D] hover:text-white transition-all shadow-xs p-0 border-none cursor-pointer"
             title="Edit Trim"
           >
             <Edit2 size={14} />
@@ -1035,6 +1050,7 @@ export default function TrimsCatalogPage() {
                   value: c.id,
                   badge: trims.filter(t => t.category_id === c.id).length
                 }))}
+                searchable={true}
               />
 
               {/* Brand Filter */}
@@ -1044,6 +1060,7 @@ export default function TrimsCatalogPage() {
                 value={filterBrand}
                 onChange={setFilterBrand}
                 options={uniqueBrands}
+                searchable={true}
               />
 
               {/* Colour Filter */}
@@ -1053,7 +1070,20 @@ export default function TrimsCatalogPage() {
                 value={filterColour}
                 onChange={setFilterColour}
                 options={uniqueColours}
+                searchable={true}
               />
+
+              {/* Shade Filter */}
+              {uniqueShades.length > 0 && (
+                <FilterDropdown
+                  label="Shade"
+                  allLabel="All Shades"
+                  value={filterShade}
+                  onChange={setFilterShade}
+                  options={uniqueShades}
+                  searchable={true}
+                />
+              )}
 
               {/* Size Filter */}
               <FilterDropdown
@@ -1062,15 +1092,17 @@ export default function TrimsCatalogPage() {
                 value={filterSize}
                 onChange={setFilterSize}
                 options={uniqueSizes}
+                searchable={true}
               />
 
-              {(selectedCategoryId !== 'ALL' || filterBrand !== 'ALL' || filterColour !== 'ALL' || filterSize !== 'ALL') && (
+              {(selectedCategoryId !== 'ALL' || filterBrand !== 'ALL' || filterColour !== 'ALL' || filterShade !== 'ALL' || filterSize !== 'ALL') && (
                 <button
                   type="button"
                   onClick={() => {
                     setSelectedCategoryId('ALL');
                     setFilterBrand('ALL');
                     setFilterColour('ALL');
+                    setFilterShade('ALL');
                     setFilterSize('ALL');
                   }}
                   className="px-2.5 py-1.5 bg-white hover:bg-red-50 text-red-600 hover:text-red-700 text-xs font-bold rounded-xl border border-red-200 transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
