@@ -1115,6 +1115,14 @@ function OrganizationDetailsPageContent() {
 
   const handleSaveNewExpense = async (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmedSoNo = (newExpenseForm.so_no || '').trim();
+    const matchedFinalOrder = finalCustomerOrders.find(
+      (o: any) => String(o.order_no || '').trim() === trimmedSoNo
+    );
+    if (!trimmedSoNo || !matchedFinalOrder) {
+      toast.error('Please select a final approved Sales Order. Expenses cannot be recorded against quotations or unapproved orders.');
+      return;
+    }
     const amt = parseFloat(newExpenseForm.amount);
     if (isNaN(amt) || amt <= 0) {
       toast.error('Please enter a valid expense amount greater than 0');
@@ -1130,6 +1138,7 @@ function OrganizationDetailsPageContent() {
     try {
       const payload = {
         ...newExpenseForm,
+        so_no: matchedFinalOrder.order_no,
         customer_name: org?.name,
         amount: amt
       };
@@ -1139,7 +1148,10 @@ function OrganizationDetailsPageContent() {
         if (res.data?.success && res.data.expense) {
           createdExpense = res.data.expense;
         }
-      } catch (apiErr) {
+      } catch (apiErr: any) {
+        if (apiErr?.response?.status && apiErr.response.status < 500) {
+          throw apiErr;
+        }
         console.warn('Backend expense recording failed, using local fallback:', apiErr);
       }
 
@@ -1150,15 +1162,18 @@ function OrganizationDetailsPageContent() {
           expense_ref: newExpenseForm.voucher_no || `EXP-M-${Date.now().toString().slice(-6)}`,
           date: newExpenseForm.date || new Date().toISOString(),
           category: newExpenseForm.category,
-          so_no: newExpenseForm.so_no || '—',
-          order_no: newExpenseForm.so_no || '—',
-          linked_ref: newExpenseForm.so_no || '—',
+          so_no: matchedFinalOrder.order_no,
+          order_no: matchedFinalOrder.order_no,
+          order_id: matchedFinalOrder.id,
+          linked_ref: matchedFinalOrder.order_no,
           customer_name: org?.name,
           sales_person: newExpenseForm.sales_person || 'Unassigned',
           payment_mode: newExpenseForm.payment_mode,
           description: newExpenseForm.description.trim(),
           amount: amt,
           status: newExpenseForm.status,
+          auto_generated: false,
+          is_manual: true,
           created_at: new Date().toISOString()
         };
       }
@@ -2008,6 +2023,14 @@ function OrganizationDetailsPageContent() {
     });
   }, [ledgerData?.orders, orgDetails?.orders, quotations]);
 
+  // Final Sales Orders only (approved/active orders that cannot be revised; expenses belong here only)
+  const finalCustomerOrders = React.useMemo(() => {
+    const FINAL_SO_STATUSES = ['Corporate Accepted', 'Placed', 'In Production', 'Shipped', 'Delivered'];
+    return (customerOrders || []).filter((o: any) =>
+      FINAL_SO_STATUSES.includes(String(o.status || '').trim())
+    );
+  }, [customerOrders]);
+
   const customerShipments = React.useMemo(() => {
     return deliveryChallans.map((dc: any) => {
       const linkedOrder = customerOrders.find((o: any) => o.id === dc.order_id || o.order_no === dc.orders?.order_no);
@@ -2189,21 +2212,29 @@ function OrganizationDetailsPageContent() {
 
   const customerExpenses = React.useMemo(() => {
     const list: any[] = [];
+    const recordedAutoOrderNos = new Set<string>();
 
-    // 1. Include manually recorded expenses
+    // 1. Include persisted backend expenses (both manual & auto-recorded final SO expenses)
     (manualExpenses || []).forEach((m: any) => {
+      if (m.auto_generated && m.so_no && m.so_no !== '—') {
+        recordedAutoOrderNos.add(String(m.so_no));
+      }
       list.push({
         ...m,
-        is_manual: true,
+        is_manual: m.is_manual !== undefined ? m.is_manual : !m.auto_generated,
         customer_name: m.customer_name || org?.name || '—'
       });
     });
 
-    // 2. Expenses linked to confirmed sales orders
-    if (customerOrders && customerOrders.length > 0) {
-      customerOrders.forEach((ord: any, ordIdx: number) => {
+    // 2. Fallback allocation strictly for confirmed/final Sales Orders that predate DB persistence
+    // (Never allocate or fabricate expenses against quotations or draft/unapproved orders)
+    if (finalCustomerOrders && finalCustomerOrders.length > 0) {
+      finalCustomerOrders.forEach((ord: any, ordIdx: number) => {
+        if (ord.order_no && recordedAutoOrderNos.has(String(ord.order_no))) {
+          return;
+        }
         const ordVal = parseFloat(ord.total_amount || ord.quotations?.final_quote_value || 0);
-        const totalExp = parseFloat(ord.quotations?.estimated_expenses || 0);
+        const totalExp = parseFloat(ord.quotations?.estimated_expenses || ord.quotations?.metrics_summary?.estimated_expenses || 0);
         const fabricExp = totalExp > 0 ? (totalExp * 0.65) : (ordVal * 0.45);
         const trimExp = totalExp > 0 ? (totalExp * 0.20) : (ordVal * 0.12);
         const opsExp = totalExp > 0 ? (totalExp * 0.15) : (ordVal * 0.08);
@@ -2270,82 +2301,9 @@ function OrganizationDetailsPageContent() {
           });
         }
       });
-    } else {
-      // Fallback: If no orders placed yet, link quotations with their corresponding order number
-      quotations.forEach((q: any, qIdx: number) => {
-        const totalExp = parseFloat(q.estimated_expenses || 0);
-        const quoteVal = parseFloat(q.final_quote_value || 0);
-        const fabricExp = totalExp > 0 ? (totalExp * 0.65) : (quoteVal * 0.45);
-        const trimExp = totalExp > 0 ? (totalExp * 0.20) : (quoteVal * 0.12);
-        const opsExp = totalExp > 0 ? (totalExp * 0.15) : (quoteVal * 0.08);
-
-        const matchingOrder = customerOrders?.find((o: any) => o.quotation_id === q.id || o.quotations?.id === q.id);
-        const orderNo = matchingOrder?.order_no || (q.order_no ? q.order_no : `ORD-${q.quotation_no?.replace(/^QT-?/i, '') || q.id}`);
-
-        const baseExpNo = formatDocumentNumber({
-          prefix: 'EXP',
-          branch: q.branch_id || org?.branch_id,
-          date: q.quotation_date || q.created_at,
-          seq: qIdx + 1
-        });
-        const custName = q.organizations?.name || org?.name || '—';
-        const sp = q.sales_person?.full_name 
-          || q.sales_person?.name 
-          || org?.relationship_manager?.full_name 
-          || employees.find((e: any) => e.id === (q.sales_person_id || org?.relationship_manager_id))?.full_name 
-          || 'Unassigned';
-
-        if (quoteVal > 0 || totalExp > 0) {
-          list.push({
-            id: `EXP-${q.id}-01`,
-            voucher_no: `${baseExpNo}/01`,
-            expense_ref: `${baseExpNo}/01`,
-            date: q.created_at,
-            category: 'Fabric & Raw Materials',
-            so_no: orderNo,
-            order_no: orderNo,
-            linked_ref: orderNo,
-            customer_name: custName,
-            sales_person: sp,
-            description: `Textile & milling procurement for ${q.title || 'Client Uniforms'}`,
-            amount: fabricExp,
-            status: 'Allocated'
-          });
-          list.push({
-            id: `EXP-${q.id}-02`,
-            voucher_no: `${baseExpNo}/02`,
-            expense_ref: `${baseExpNo}/02`,
-            date: q.created_at,
-            category: 'Trims, Buttons & Labels',
-            so_no: orderNo,
-            order_no: orderNo,
-            linked_ref: orderNo,
-            customer_name: custName,
-            sales_person: sp,
-            description: `Custom branded trims, embroidery & accessories`,
-            amount: trimExp,
-            status: 'Allocated'
-          });
-          list.push({
-            id: `EXP-${q.id}-03`,
-            voucher_no: `${baseExpNo}/03`,
-            expense_ref: `${baseExpNo}/03`,
-            date: q.created_at,
-            category: 'Sampling & Pattern Development',
-            so_no: orderNo,
-            order_no: orderNo,
-            linked_ref: orderNo,
-            customer_name: custName,
-            sales_person: sp,
-            description: `CAD sizing, grade digitisation & pre-production sample`,
-            amount: opsExp,
-            status: 'Allocated'
-          });
-        }
-      });
     }
     return list.sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
-  }, [customerOrders, quotations, manualExpenses, org?.name]);
+  }, [finalCustomerOrders, manualExpenses, org?.name, org?.branch_id, org?.relationship_manager?.full_name, org?.relationship_manager_id, employees]);
 
   // Memoized Financial Journals (Strictly custom added through the Journal tab - no invoices, payments, or other automatic entries)
   const customerJournals = React.useMemo(() => {
@@ -4367,19 +4325,47 @@ function OrganizationDetailsPageContent() {
                   {
                     header: 'Quote Status',
                     accessor: (q) => {
-                      const statusColors: Record<string, string> = {
-                        'Draft': 'bg-zinc-50 text-zinc-600 border-zinc-200',
-                        'Pending': 'bg-amber-50 text-amber-700 border-amber-200',
-                        'Pending Branch Approval': 'bg-amber-50 text-amber-700 border-amber-200',
-                        'Approved': 'bg-emerald-50 text-emerald-700 border-emerald-200',
-                        'Sent': 'bg-blue-50 text-blue-700 border-blue-200',
-                        'Accepted': 'bg-green-50 text-green-700 border-green-200',
-                        'Rejected': 'bg-rose-50 text-rose-700 border-rose-200'
-                      };
-                      const cls = statusColors[q.status] || 'bg-zinc-50 text-zinc-600 border-zinc-200';
+                      const isRevision = Boolean(q.metrics_summary?.needs_revision);
+                      let label = q.status || 'Draft';
+                      let cls = 'bg-zinc-50 text-zinc-600 border-zinc-200';
+                      if (q.status === 'Draft') {
+                        if (isRevision) {
+                          label = q.metrics_summary?.returned_by === 'ops' ? 'Returned by Ops' : 'Returned by BM';
+                          cls = 'bg-rose-50 text-rose-700 border-rose-200';
+                        } else {
+                          label = 'Draft';
+                        }
+                      } else if (q.status === 'Pending Branch Approval' || q.status === 'Pending') {
+                        label = 'Waiting for BM';
+                        cls = 'bg-amber-50 text-amber-800 border-amber-300';
+                      } else if (q.status === 'BM Approved') {
+                        label = 'BM Approved';
+                        cls = 'bg-indigo-50 text-indigo-700 border-indigo-200';
+                      } else if (q.status === 'Pending Ops Approval') {
+                        label = 'Waiting for Ops';
+                        cls = 'bg-orange-50 text-orange-800 border-orange-300';
+                      } else if (q.status === 'Ops Approved') {
+                        label = 'Ops Approved';
+                        cls = 'bg-sky-50 text-sky-700 border-sky-200';
+                      } else if (q.status === 'Pending Customer Approval' || q.status === 'Sent') {
+                        label = 'With Customer';
+                        cls = 'bg-violet-50 text-violet-700 border-violet-200';
+                      } else if (q.status === 'Approved' || q.status === 'Accepted') {
+                        label = 'Customer Approved';
+                        cls = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                      } else if (q.status === 'Rejected') {
+                        label = 'Rejected';
+                        cls = 'bg-rose-50 text-rose-700 border-rose-200';
+                      } else if (q.status === 'Revision Requested') {
+                        label = 'Revision Requested';
+                        cls = 'bg-purple-50 text-purple-700 border-purple-200';
+                      } else if (q.status === 'Revised') {
+                        label = 'Revised';
+                        cls = 'bg-blue-50 text-blue-700 border-blue-200';
+                      }
                       return (
                         <span className={`px-2.5 py-1 text-[9px] font-black uppercase tracking-wider border rounded-lg whitespace-nowrap ${cls}`}>
-                          {q.status}
+                          {label}
                         </span>
                       );
                     }
@@ -5490,7 +5476,7 @@ function OrganizationDetailsPageContent() {
                         date: new Date().toISOString().slice(0, 10),
                         category: 'Fabric & Raw Materials',
                         amount: '',
-                        so_no: customerOrders?.[0]?.order_no || quotations?.[0]?.order_no || '',
+                        so_no: finalCustomerOrders?.[0]?.order_no || '',
                         sales_person: org?.relationship_manager?.full_name || employees?.[0]?.full_name || '',
                         payment_mode: 'Bank Transfer',
                         voucher_no: `EXP-M-${Date.now().toString().slice(-6)}`,
@@ -6448,27 +6434,29 @@ function OrganizationDetailsPageContent() {
                   </select>
                 </div>
 
-                {/* Linked Sales Order / Job No */}
+                {/* Linked Final Sales Order No. */}
                 <div>
                   <label className="block text-[10px] font-black uppercase tracking-wider text-zinc-500 mb-1.5">
-                    Linked Order / SO No.
+                    Linked Final Sales Order No. <span className="text-rose-500">*</span>
                   </label>
-                  <input
-                    type="text"
-                    list="orders-list-options"
-                    placeholder="Select or enter SO / Order No."
+                  <select
+                    required
                     value={newExpenseForm.so_no}
                     onChange={(e) => setNewExpenseForm({ ...newExpenseForm, so_no: e.target.value })}
-                    className="w-full h-11 px-3.5 rounded-xl border border-zinc-200 text-xs font-mono font-semibold text-zinc-800 focus:outline-none focus:ring-2 focus:ring-[#C82A2B]/20 focus:border-[#C82A2B]"
-                  />
-                  <datalist id="orders-list-options">
-                    {(customerOrders || []).map((o: any) => (
-                      <option key={o.id} value={o.order_no}>{o.order_no}</option>
+                    className="w-full h-11 px-3.5 rounded-xl border border-zinc-200 text-xs font-mono font-semibold text-zinc-800 focus:outline-none focus:ring-2 focus:ring-[#C82A2B]/20 focus:border-[#C82A2B] bg-white"
+                  >
+                    <option value="">Select Final Sales Order...</option>
+                    {finalCustomerOrders.map((o: any) => (
+                      <option key={o.id} value={o.order_no}>
+                        {o.order_no}{o.quotations?.title ? ` — ${o.quotations.title}` : ''}
+                      </option>
                     ))}
-                    {(quotations || []).map((q: any) => (
-                      <option key={q.id} value={q.quotation_no}>{q.quotation_no}</option>
-                    ))}
-                  </datalist>
+                  </select>
+                  {finalCustomerOrders.length === 0 && (
+                    <p className="text-[10px] font-semibold text-amber-700 mt-1">
+                      No final approved Sales Orders exist yet. Expenses can only be recorded after final SO creation.
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -7935,7 +7923,13 @@ function OrganizationDetailsPageContent() {
                   <div className="flex items-center gap-2.5">
                     <h3 className="text-xl font-black italic tracking-tight">{selectedQuoteForModal.quotation_no}</h3>
                     <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20 text-white">
-                      View Only
+                      {selectedQuoteForModal.status === 'Pending Branch Approval'
+                        ? 'Waiting for BM'
+                        : selectedQuoteForModal.status === 'Pending Ops Approval'
+                        ? 'Waiting for Ops'
+                        : selectedQuoteForModal.status === 'Pending Customer Approval'
+                        ? 'With Customer'
+                        : (selectedQuoteForModal.status || 'Draft')}
                     </span>
                   </div>
                   <p className="text-xs text-white/80 font-medium mt-0.5">
@@ -7963,6 +7957,18 @@ function OrganizationDetailsPageContent() {
                 fabricsList={[]}
                 onBack={() => setSelectedQuoteForModal(null)}
                 readOnly={true}
+                allowDraftAndLog={true}
+                onRefresh={async () => {
+                  try {
+                    const [singleRes] = await Promise.allSettled([
+                      api.get(`/quotations/${selectedQuoteForModal.id}`),
+                      fetchOrgData()
+                    ]);
+                    if (singleRes.status === 'fulfilled' && singleRes.value?.data) {
+                      setSelectedQuoteForModal(singleRes.value.data);
+                    }
+                  } catch (_) {}
+                }}
               />
             </div>
           </div>

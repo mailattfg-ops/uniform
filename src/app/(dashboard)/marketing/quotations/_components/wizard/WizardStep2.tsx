@@ -1878,10 +1878,11 @@ export default function WizardStep2({
     const effectiveGender = normalizeGender(item.gender || (matchedProduct ? getProductEffectiveGender(matchedProduct) : ''));
     const effectiveItemKey = item.selected_item_key || (matchedProduct ? resolveProductMasterItem(matchedProduct)?.itemKey : '') || '';
 
-    // Items dropdown: strictly show items that have Readymade products for the selected gender
+    // Items dropdown: strictly show items that have Readymade products for the selected gender,
+    // ordered by their exact sequence in Art No Hub (masterItems).
     const itemsForSelectedGender = (() => {
       if (isAccessoryType || !effectiveGender) return [];
-      const map = new Map<string, { itemKey: string; itemName: string; productTypeId: string; count: number }>();
+      const map = new Map<string, { itemKey: string; itemName: string; productTypeId: string; count: number; hubOrder: number }>();
       garmentReadymadeProducts.forEach((p: any) => {
         if (!doesProductMatchGender(p, effectiveGender)) return;
         const meta = resolveProductMasterItem(p);
@@ -1890,36 +1891,64 @@ export default function WizardStep2({
         if (prev) {
           prev.count += 1;
         } else {
+          const hubIdx = (masterItems || []).findIndex((mi: any) =>
+            (meta.itemId && String(mi.id) === String(meta.itemId)) ||
+            (meta.itemCode && String(mi.code).toUpperCase() === String(meta.itemCode).toUpperCase())
+          );
           map.set(meta.itemKey, {
             itemKey: meta.itemKey,
             itemName: meta.itemName,
             productTypeId: meta.productTypeId,
-            count: 1
+            count: 1,
+            hubOrder: hubIdx >= 0 ? hubIdx : Number.MAX_SAFE_INTEGER
           });
         }
       });
-      return Array.from(map.values()).sort((a, b) => a.itemName.localeCompare(b.itemName));
+      return Array.from(map.values()).sort((a, b) => {
+        if (a.hubOrder !== b.hubOrder) return a.hubOrder - b.hubOrder;
+        return a.itemName.localeCompare(b.itemName);
+      });
     })();
 
-    const filteredProducts = (allProducts || []).filter(p => {
-      const isAcc = isAccessoryProduct(p);
-      if (isAccessoryType) {
-        if (!isAcc) return false;
-        if (item.product_type_id && String(p.product_type_id) !== String(item.product_type_id)) {
-          return false;
+    const filteredProducts = (allProducts || [])
+      .filter(p => {
+        const isAcc = isAccessoryProduct(p);
+        if (isAccessoryType) {
+          if (!isAcc) return false;
+          if (item.product_type_id && String(p.product_type_id) !== String(item.product_type_id)) {
+            return false;
+          }
+          return true;
         }
-        return true;
-      }
-      if (isAcc) return false;
+        if (isAcc) return false;
 
-      const parsedType = (parseMaterialsField(p.materials).type || '').toLowerCase();
-      if (parsedType && parsedType !== 'readymade' && parsedType !== 'custom_manufactured') return false;
+        const parsedType = (parseMaterialsField(p.materials).type || '').toLowerCase();
+        if (parsedType && parsedType !== 'readymade' && parsedType !== 'custom_manufactured') return false;
 
-      if (!effectiveGender || !effectiveItemKey) return false;
-      if (!doesProductMatchGender(p, effectiveGender)) return false;
-      const meta = resolveProductMasterItem(p);
-      return Boolean(meta && meta.itemKey === effectiveItemKey);
-    });
+        if (!effectiveGender || !effectiveItemKey) return false;
+        if (!doesProductMatchGender(p, effectiveGender)) return false;
+        const meta = resolveProductMasterItem(p);
+        return Boolean(meta && meta.itemKey === effectiveItemKey);
+      })
+      .sort((a, b) => {
+        if (isAccessoryType) return 0;
+        const matchedMaster = (masterItems || []).find((mi: any) =>
+          `item:${mi.id}` === effectiveItemKey ||
+          (mi.code && `code:${String(mi.code).toUpperCase()}` === effectiveItemKey)
+        );
+        const specs = Array.isArray(matchedMaster?.art_item_specifications) ? matchedMaster.art_item_specifications : [];
+        if (specs.length === 0) return 0;
+        const getSpecRank = (prod: any) => {
+          const specId = prod.specification_id || prod.item_specification_id;
+          const specName = (formatSpecificationDisplayName(prod, masterItems) || prod.specification || '').toLowerCase().trim();
+          const idx = specs.findIndex((s: any) =>
+            (specId && String(s.id) === String(specId)) ||
+            (s.name && String(s.name).toLowerCase().trim() === specName)
+          );
+          return idx >= 0 ? idx : Number.MAX_SAFE_INTEGER;
+        };
+        return getSpecRank(a) - getSpecRank(b);
+      });
 
     const mainFabric = fabricsList.find((f: any) => String(f.id) === item.fabric_id);
     const att1Fabric = fabricsList.find((f: any) => String(f.id) === item.attachment_fabric1_id);

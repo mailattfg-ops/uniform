@@ -81,6 +81,7 @@ interface DynamicFormProps {
   onCancel?: () => void;
   submitLabel?: string;
   columns?: 1 | 2 | 3;
+  maxWidthClass?: string;
 }
 
 export const DynamicForm: React.FC<DynamicFormProps> = ({ 
@@ -90,7 +91,8 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
   onSubmit, 
   onCancel,
   submitLabel = "Save",
-  columns = 2
+  columns = 2,
+  maxWidthClass = "max-w-5xl"
 }) => {
   const [checkboxState, setCheckboxState] = useState<Record<string, string[]>>({});
   const [imagesState, setImagesState] = useState<Record<string, string[]>>({});
@@ -162,7 +164,7 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
   }[columns];
 
   return (
-    <div className="bg-white rounded-[2rem] md:rounded-[3rem] border border-zinc-200/80 shadow-2xl max-w-5xl mx-auto transition-all duration-300">
+    <div className={`bg-white rounded-[2rem] md:rounded-[3rem] border border-zinc-200/80 shadow-2xl ${maxWidthClass} mx-auto transition-all duration-300`}>
       
       {(title || subtitle) && (
         <div className="bg-zinc-50/60 p-5 md:p-8 border-b border-zinc-200 rounded-t-[2rem] md:rounded-t-[3rem]">

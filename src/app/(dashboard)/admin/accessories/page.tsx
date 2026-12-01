@@ -1304,12 +1304,10 @@ export default function AccessoriesAndTradeCatalogPage() {
     } else {
       const matchAccCat = categories.find(c => c.name.toLowerCase() === articleFormData.category_name.toLowerCase());
       const initialCat = matchAccCat ? matchAccCat.name : (categories[0]?.name || 'Tie');
-      const prefix = getPrefixForCategory(initialCat);
-      const randomSuffix = Math.floor(1000 + Math.random() * 9000);
       setArticleFormData(prev => ({
         ...prev,
         category_name: initialCat,
-        art_number: editingItem ? prev.art_number : `ACC-${prefix}-${randomSuffix}`,
+        art_number: editingItem ? prev.art_number : generateNextAccessoryCode(initialCat),
         sizing_mode: 'FREE_SIZE',
         sizes: prev.sizes && prev.sizes.match(/\d+/) ? prev.sizes : '28, 30, 32, 34'
       }));
@@ -1318,12 +1316,10 @@ export default function AccessoriesAndTradeCatalogPage() {
 
   const handleFormCategoryChange = (catName: string) => {
     if (articleType === 'ACCESSORY') {
-      const prefix = getPrefixForCategory(catName);
-      const randomSuffix = Math.floor(1000 + Math.random() * 9000);
       setArticleFormData(prev => ({
         ...prev,
         category_name: catName,
-        art_number: editingItem ? prev.art_number : `ACC-${prefix}-${randomSuffix}`
+        art_number: editingItem ? prev.art_number : generateNextAccessoryCode(catName)
       }));
     } else {
       setArticleFormData(prev => ({
@@ -2184,13 +2180,13 @@ export default function AccessoriesAndTradeCatalogPage() {
                   {/* Art Number / SKU Code */}
                   <div>
                     <label className="block text-[10px] font-black uppercase tracking-widest text-zinc-800 mb-1.5">
-                      ACC No. / Art Number
+                      Art Number / Code
                     </label>
                     <input
                       type="text"
                       value={articleFormData.art_number}
                       onChange={(e) => setArticleFormData(prev => ({ ...prev, art_number: e.target.value }))}
-                      placeholder="e.g. TSH-0001, CAP-0001"
+                      placeholder="e.g. TIE-0001, TSH-0001, CAP-0001"
                       className="w-full h-11 px-3.5 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-mono font-bold text-zinc-800 focus:border-[#C82A2B] focus:ring-4 focus:ring-[#C82A2B]/10 focus:outline-none"
                     />
                   </div>

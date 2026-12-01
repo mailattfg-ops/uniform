@@ -5,7 +5,7 @@ import { DataTable, Column, SortInfo } from '@/components/ui/DataTable';
 import { Button } from '@/components/ui/Button';
 import { PageActionsMenu } from '@/components/ui/PageActionsMenu';
 import { DynamicForm } from '@/components/ui/DynamicForm';
-import { Plus, Edit2, Trash2, ArrowLeft, X, Maximize2, Copy, Check, ChevronLeft, ChevronRight, Box, Layers, Tag, Scissors, Sparkles, Building2, Store, FileText, Camera } from 'lucide-react';
+import { Plus, Edit2, Trash2, ArrowLeft, X, Maximize2, Copy, Check, ChevronLeft, ChevronRight, Box, Layers, Tag, Scissors, Sparkles, Building2, Store, FileText, Camera, FolderTree } from 'lucide-react';
 import { ZoomableImageLightbox, parseImageGallery } from '@/components/ui/ZoomableImageLightbox';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
@@ -1066,6 +1066,14 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
               printLabel="Print Fabrics"
               onUserReport={() => userReportTriggerRef.current?.()}
               userReportLabel="My Report"
+              extraActions={[
+                {
+                  label: 'Product Categories',
+                  description: 'Garment & Product Types',
+                  href: '/admin/product-types',
+                  icon: <FolderTree size={16} className="text-[#9E1B1D]" />
+                }
+              ]}
             />
           )}
         </div>
