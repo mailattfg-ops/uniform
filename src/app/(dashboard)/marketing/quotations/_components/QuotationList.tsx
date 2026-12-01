@@ -24,7 +24,7 @@ import {
   FileText,
   Check,
   Send,
-  FileWarning
+  Lock
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { DatePicker } from '@/components/ui/DatePicker';
@@ -213,6 +213,49 @@ export default function QuotationList({
     const creator = (q as any).metrics_summary?.created_by_name;
     if (creator) return { name: creator, code: '' };
     return null;
+  };
+
+  // Unified status label & print badge styling across screen and exported table
+  const getQuoteStatusMeta = (q: Quotation) => {
+    const isRevision = Boolean(q.metrics_summary?.needs_revision);
+    if (q.status === 'Draft') {
+      if (isRevision) {
+        return {
+          label: q.metrics_summary?.returned_by === 'ops' ? 'Returned by Ops' : 'Returned by BM',
+          printBg: '#fff1f2',
+          printColor: '#be123c'
+        };
+      }
+      return { label: 'Draft', printBg: '#f4f4f5', printColor: '#3f3f46' };
+    }
+    if (q.status === 'Pending Branch Approval') {
+      return { label: 'Waiting for BM', printBg: '#fef3c7', printColor: '#92400e' };
+    }
+    if (q.status === 'BM Approved') {
+      return { label: 'BM Approved', printBg: '#e0e7ff', printColor: '#4338ca' };
+    }
+    if (q.status === 'Pending Ops Approval') {
+      return { label: 'Waiting for Ops', printBg: '#ffedd5', printColor: '#9a3412' };
+    }
+    if (q.status === 'Ops Approved') {
+      return { label: 'Ops Approved', printBg: '#e0f2fe', printColor: '#0369a1' };
+    }
+    if (q.status === 'Pending Customer Approval') {
+      return { label: 'With Customer', printBg: '#ede9fe', printColor: '#6d28d9' };
+    }
+    if (q.status === 'Approved') {
+      return { label: 'Customer Approved', printBg: '#d1fae5', printColor: '#047857' };
+    }
+    if (q.status === 'Rejected') {
+      return { label: 'Rejected', printBg: '#ffe4e6', printColor: '#be123c' };
+    }
+    if (q.status === 'Revision Requested') {
+      return { label: 'Revision Requested', printBg: '#f3e8ff', printColor: '#7e22ce' };
+    }
+    if (q.status === 'Revised') {
+      return { label: 'Revised', printBg: '#dbeafe', printColor: '#1d4ed8' };
+    }
+    return { label: q.status || 'Draft', printBg: '#f4f4f5', printColor: '#3f3f46' };
   };
 
   // Exact 10 Standardized Columns:
@@ -614,9 +657,11 @@ export default function QuotationList({
               )}
             </div>
           ) : (
-            <div className="text-center">
-              <span className="text-[10px] font-bold text-zinc-400 italic mr-1.5">Waiting for BM</span>
-              {draftTools}
+            <div className="flex items-center justify-center">
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-md">
+                <Lock size={10} />
+                <span>Waiting for BM</span>
+              </span>
             </div>
           );
         }
@@ -642,9 +687,11 @@ export default function QuotationList({
 
         if (q.status === 'Pending Ops Approval') {
           return (
-            <div className="flex items-center justify-center gap-1.5">
-              <span className="text-[10px] font-bold text-zinc-400 italic mr-1.5">With Ops</span>
-              {draftTools}
+            <div className="flex items-center justify-center">
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-orange-700 bg-orange-50 border border-orange-200 px-2.5 py-0.5 rounded-md">
+                <Lock size={10} />
+                <span>Waiting for Ops</span>
+              </span>
             </div>
           );
         }
@@ -753,6 +800,7 @@ export default function QuotationList({
       const desig = fullOrg?.contact_designation;
       const phone = (fullOrg?.contact_number || fullOrg?.phone) ? formatPhoneNumber(fullOrg?.contact_number || fullOrg?.phone, fullOrg?.country || 'India') : '—';
       const sp = getSalesPerson(q)?.name || 'Unassigned';
+      const statusMeta = getQuoteStatusMeta(q);
 
       return `
       <tr>
@@ -775,8 +823,8 @@ export default function QuotationList({
           ₹${(parseFloat(String(q.final_quote_value)) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </td>
         <td style="text-align: center;">
-          <span style="display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 9px; font-weight: bold; text-transform: uppercase; background: #e0f2fe; color: #0369a1;">
-            ${q.status}
+          <span style="display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 9px; font-weight: bold; text-transform: uppercase; background: ${statusMeta.printBg}; color: ${statusMeta.printColor};">
+            ${statusMeta.label}
           </span>
         </td>
       </tr>
@@ -958,7 +1006,9 @@ export default function QuotationList({
         }
       />
 
-      {followUpQuotation && !(followUpQuotation.status === 'Approved' && parseFloat(String(followUpQuotation.paid_amount || 0)) > 0) && (
+      {followUpQuotation &&
+        !['Pending Branch Approval', 'Pending Ops Approval'].includes(followUpQuotation.status || '') &&
+        !(followUpQuotation.status === 'Approved' && parseFloat(String(followUpQuotation.paid_amount || 0)) > 0) && (
         <QuotationFollowUpModal
           quotation={followUpQuotation}
           allQuotations={quotations}

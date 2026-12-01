@@ -1186,8 +1186,12 @@ function DealItemRemarksModal({
 
               <div className="divide-y divide-zinc-100 border border-zinc-200 rounded-xl overflow-hidden bg-white shadow-2xs">
                 {items.map((it, idx) => {
-                  const itemName = it.manual_item_name || it.product_types?.name || it.products?.name || `Item #${idx + 1}`;
-                  const artNumber = it.art_number || it.art_no || it.product_code || it.products?.art_number || it.product?.art_number || (typeof it.notes === 'string' && it.notes.startsWith('{') ? (() => { try { return JSON.parse(it.notes).art_number; } catch(e) { return null; } })() : null);
+                  const sb = it.size_breakdown && typeof it.size_breakdown === 'object' ? it.size_breakdown : null;
+                  const notesObj = typeof it.notes === 'string' && it.notes.startsWith('{')
+                    ? (() => { try { return JSON.parse(it.notes); } catch { return null; } })()
+                    : null;
+                  const itemName = it.manual_item_name || sb?.product_name || it.product_types?.name || it.products?.name || it.product_name || `Item #${idx + 1}`;
+                  const artNumber = it.art_number || it.art_no || it.product_code || sb?.art_number || it.products?.art_number || it.product?.art_number || notesObj?.art_number || null;
 
                   return (
                     <div key={it.id || idx} className="p-4 hover:bg-zinc-50/50 transition-colors grid grid-cols-1 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 items-start">
@@ -1199,19 +1203,13 @@ function DealItemRemarksModal({
                           </span>
                           <div className="min-w-0">
                             <h4 className="text-sm font-bold text-zinc-900 truncate" title={itemName}>{itemName}</h4>
-                            <div className="flex items-center gap-x-2 gap-y-0.5 flex-wrap text-xs text-zinc-500 mt-0.5">
-                              <span>Qty: <strong className="text-zinc-800">{it.quantity || 1}</strong></span>
-                              <span>•</span>
-                              <span>Rate: <strong className="text-zinc-800 font-mono">₹{parseFloat(it.unit_price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></span>
-                              <span>•</span>
-                              <span>Total: <strong className="text-zinc-900 font-mono">₹{parseFloat(it.total_price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></span>
-                            </div>
                             <div className="flex items-center gap-2 flex-wrap mt-1">
-                              {artNumber && (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold px-2 py-0.5 bg-rose-50 text-[#9E1B1D] border border-rose-200 rounded">
-                                  Art No: {artNumber}
-                                </span>
-                              )}
+                              <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold px-2 py-0.5 bg-rose-50 text-[#9E1B1D] border border-rose-200 rounded">
+                                Art No: {artNumber || '—'}
+                              </span>
+                              <span className="inline-flex items-center gap-1 text-xs text-zinc-500">
+                                Qty: <strong className="text-zinc-800">{it.quantity || 1}</strong>
+                              </span>
                               {it.design_number && (
                                 <span className="inline-block text-[10px] font-mono font-bold px-1.5 py-0.5 bg-zinc-100 text-zinc-600 rounded">
                                   Design: {it.design_number}

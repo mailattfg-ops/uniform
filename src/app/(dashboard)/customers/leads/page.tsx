@@ -4682,6 +4682,26 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
                 fabricsList={[]}
                 onBack={() => setSelectedQuoteForModal(null)}
                 readOnly={true}
+                allowDraftAndLog={true}
+                onRefresh={async () => {
+                  try {
+                    const [singleRes, listRes] = await Promise.allSettled([
+                      api.get(`/quotations/${selectedQuoteForModal.id}`),
+                      api.get('/quotations')
+                    ]);
+                    if (singleRes.status === 'fulfilled' && singleRes.value?.data) {
+                      setSelectedQuoteForModal(singleRes.value.data);
+                    }
+                    if (listRes.status === 'fulfilled' && Array.isArray(listRes.value?.data)) {
+                      const matched = listRes.value.data.filter((q: any) =>
+                        (lead.organization_id && q.organization_id === lead.organization_id) ||
+                        q.lead_id === lead.id ||
+                        (q.organizations?.name && q.organizations.name.toLowerCase().trim() === lead.name.toLowerCase().trim())
+                      );
+                      setLeadQuotations(matched);
+                    }
+                  } catch (_) {}
+                }}
               />
             </div>
           </div>

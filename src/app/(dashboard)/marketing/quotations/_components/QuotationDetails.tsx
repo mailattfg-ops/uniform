@@ -26,7 +26,8 @@ import {
   Plus,
   Layers,
   Calendar,
-  FileText
+  FileText,
+  Lock
 } from 'lucide-react';
 import toast from '@/components/ui/toast';
 import api from '@/lib/api';
@@ -37,6 +38,7 @@ import { PROPOSAL_PRINT_CSS, proposalDraftMarkup, proposalDraftNote, isDraftProp
 import { QuotationFollowUpModal } from './QuotationList';
 import { CustomerRiskFavBadge } from '@/components/ui/CustomerRiskFavBadge';
 import { RecordAdvancePaymentModal } from './RecordAdvancePaymentModal';
+import { MessageModal } from '../../operation-team/_components/MessageModal';
 
 interface QuotationDetailsProps {
   selectedQuotation: Quotation;
@@ -52,6 +54,7 @@ interface QuotationDetailsProps {
   onBmReject?: (q: Quotation) => void;
   onDeleteCandidate?: (q: Quotation) => void;
   onSendToCustomer?: (q: Quotation, mode: 'final' | 'draft') => void;
+  allowDraftAndLog?: boolean;
   currentUser?: any;
   readOnly?: boolean;
   onRefresh?: () => void;
@@ -84,144 +87,78 @@ export default function QuotationDetails({
   onBmReject,
   onDeleteCandidate,
   onSendToCustomer,
+  allowDraftAndLog = false,
   currentUser,
   readOnly = false,
   onRefresh
 }: QuotationDetailsProps) {
   const [showFollowUpModal, setShowFollowUpModal] = useState(false);
   const [showAdvancePaymentModal, setShowAdvancePaymentModal] = useState(false);
+  const [internalSendTarget, setInternalSendTarget] = useState<{ quote: Quotation; mode: 'final' | 'draft' } | null>(null);
 
-  // Group and sort all related quotations for this client (earliest = First Quote, subsequent = Revised)
-  const relatedQuotations = useMemo(() => {
-    const orgId = selectedQuotation.organization_id;
-    const leadId = (selectedQuotation as any).lead_id;
-    if (!allQuotations || allQuotations.length === 0) return [selectedQuotation];
-
-    const matches = allQuotations.filter(q => {
-      if (orgId && q.organization_id === orgId) return true;
-      if (leadId && (q as any).lead_id === leadId) return true;
-      if (
-        selectedQuotation.organizations?.name &&
-        q.organizations?.name &&
-        selectedQuotation.organizations.name.trim().toLowerCase() === q.organizations.name.trim().toLowerCase()
-      ) {
-        return true;
-      }
-      return false;
-    });
-
-    if (matches.length === 0) return [selectedQuotation];
-
-    return [...matches].sort((a, b) => {
-      const timeA = new Date(a.created_at || a.quotation_date || 0).getTime();
-      const timeB = new Date(b.created_at || b.quotation_date || 0).getTime();
-      if (timeA !== timeB) return timeA - timeB;
-      return a.id - b.id;
-    });
-  }, [selectedQuotation, allQuotations]);
-
-  // Unified timeline of all quotation events and follow-ups
+  // Activity and follow-up timeline scoped strictly to the currently viewed quotation (no cross-version quote history)
   const timelineActivities = useMemo(() => {
     const activities: any[] = [];
+    const q = selectedQuotation;
+    if (!q) return activities;
 
-    relatedQuotations.forEach((q, idx) => {
-      const isFirst = idx === 0;
-      const verLabel = isFirst ? 'First Quote (Initial)' : `Revised Quote (R${idx})`;
-      
-      // Do not log quotation version entry when BM approval is pending or HQ (Ops) approval is pending
-      const isPendingBmOrHq = ['Draft', 'Pending Branch Approval', 'Pending BM Approval', 'Pending Ops Approval', 'Pending HQ Approval'].includes(q.status || '');
+    if (q.metrics_summary?.bm_rejection_reason) {
+      activities.push({
+        id: `qd_bm_rej_${q.id}`,
+        quotation_id: q.id,
+        quotation_no: q.quotation_no,
+        type: 'revision_request',
+        title: `Revision Requested by BM (#${q.quotation_no})`,
+        badge: 'Revision Requested',
+        badgeColor: 'bg-rose-50 text-rose-700 border-rose-200',
+        date: q.metrics_summary.bm_rejected_at || q.metrics_summary.bm_rejection_at || q.updated_at || q.created_at,
+        author: q.metrics_summary.bm_rejected_by_name || 'Not recorded',
+        remarks: `Branch Manager revision instructions: "${q.metrics_summary.bm_rejection_reason}"`
+      });
+    }
 
-      if (!isPendingBmOrHq) {
+    if (q.metrics_summary?.customer_revision_reason || q.status === 'Revision Requested') {
+      activities.push({
+        id: `qd_cust_rev_${q.id}`,
+        quotation_id: q.id,
+        quotation_no: q.quotation_no,
+        type: 'revision_request',
+        title: `Revision Requested by Customer (#${q.quotation_no})`,
+        badge: 'Revision Requested',
+        badgeColor: 'bg-purple-50 text-purple-700 border-purple-200',
+        date: q.metrics_summary?.customer_revision_requested_at || q.updated_at || q.created_at,
+        author: q.metrics_summary?.customer_revision_requested_by || 'Customer',
+        remarks: `Customer revision instructions: "${q.metrics_summary?.customer_revision_reason || 'Changes requested by client'}"`
+      });
+    }
+
+    if (Array.isArray(q.metrics_summary?.followups)) {
+      q.metrics_summary.followups.forEach((f: any, fIdx: number) => {
+        const outcomeLower = String(f.outcome || f.response_type || '').toLowerCase();
+        const isRev = outcomeLower.includes('revision');
         activities.push({
-          id: `qd_quote_${q.id}`,
+          id: f.id || `qd_f_${q.id}_${fIdx}`,
           quotation_id: q.id,
           quotation_no: q.quotation_no,
-          type: 'quotation_version',
-          title: `${verLabel}: #${q.quotation_no}`,
-          badge: verLabel,
-          badgeColor: isFirst ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200',
-          date: q.quotation_date || q.created_at,
-          amount: q.final_quote_value || (q as any).total_amount || 0,
-          status: q.status,
-          author: q.metrics_summary?.created_by_name || 'Not recorded',
-          remarks: `Quotation #${q.quotation_no} compiled with value of ₹${Number(q.final_quote_value || (q as any).total_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}. Status: ${q.status || 'Draft'}`
+          type: isRev ? 'revision_request' : 'followup',
+          title: isRev ? `Customer Revision Requested (#${q.quotation_no})` : `Follow-up Note (#${q.quotation_no})`,
+          badge: isRev ? 'Revision Requested' : (f.outcome || f.response_type || 'Follow-up'),
+          badgeColor: isRev ? 'bg-purple-50 text-purple-700 border-purple-200' : undefined,
+          outcome: f.outcome || f.response_type,
+          date: f.created_at || (f.date ? `${f.date} ${f.time || ''}` : q.created_at),
+          author: f.author?.name || 'Not recorded',
+          remarks: f.remarks || f.text || '',
+          next_followup_date: f.next_followup_date
         });
-      }
-
-      if (q.metrics_summary?.bm_rejection_reason) {
-        activities.push({
-          id: `qd_bm_rej_${q.id}`,
-          quotation_id: q.id,
-          quotation_no: q.quotation_no,
-          type: 'revision_request',
-          title: `Revision Requested by BM (#${q.quotation_no})`,
-          badge: 'Revision Requested',
-          badgeColor: 'bg-rose-50 text-rose-700 border-rose-200',
-          date: q.metrics_summary.bm_rejected_at || q.metrics_summary.bm_rejection_at || q.updated_at || q.created_at,
-          author: q.metrics_summary.bm_rejected_by_name || 'Not recorded',
-          remarks: `Branch Manager revision instructions: "${q.metrics_summary.bm_rejection_reason}"`
-        });
-      }
-
-      // Only show approval if BM approved AND HQ (Ops) approval is NOT pending
-      if (!isPendingBmOrHq && (q.metrics_summary?.bm_approved || q.status === 'Approved' || q.status === 'Ops Approved')) {
-        activities.push({
-          id: `qd_bm_app_${q.id}`,
-          quotation_id: q.id,
-          quotation_no: q.quotation_no,
-          type: 'approval',
-          title: `Quotation Approved (#${q.quotation_no})`,
-          badge: 'Approved',
-          badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-          date: q.metrics_summary?.bm_approved_at || q.metrics_summary?.submitted_to_ops_at || q.updated_at || q.created_at,
-          author: q.metrics_summary?.bm_approved_by_name || 'Not recorded',
-          remarks: 'Quotation verified and approved by Branch Manager & Operations.'
-        });
-      }
-
-      if (q.metrics_summary?.customer_revision_reason || q.status === 'Revision Requested') {
-        activities.push({
-          id: `qd_cust_rev_${q.id}`,
-          quotation_id: q.id,
-          quotation_no: q.quotation_no,
-          type: 'revision_request',
-          title: `Revision Requested by Customer (#${q.quotation_no})`,
-          badge: 'Revision Requested',
-          badgeColor: 'bg-purple-50 text-purple-700 border-purple-200',
-          date: q.metrics_summary?.customer_revision_requested_at || q.updated_at || q.created_at,
-          author: q.metrics_summary?.customer_revision_requested_by || 'Customer',
-          remarks: `Customer revision instructions: "${q.metrics_summary?.customer_revision_reason || 'Changes requested by client'}"`
-        });
-      }
-
-      if (Array.isArray(q.metrics_summary?.followups)) {
-        q.metrics_summary.followups.forEach((f: any, fIdx: number) => {
-          const outcomeLower = String(f.outcome || f.response_type || '').toLowerCase();
-          const isRev = outcomeLower.includes('revision');
-          activities.push({
-            id: f.id || `qd_f_${q.id}_${fIdx}`,
-            quotation_id: q.id,
-            quotation_no: q.quotation_no,
-            type: isRev ? 'revision_request' : 'followup',
-            title: isRev ? `Customer Revision Requested (#${q.quotation_no})` : `Follow-up on Quote #${q.quotation_no}`,
-            badge: isRev ? 'Revision Requested' : (f.outcome || f.response_type || 'Follow-up'),
-            badgeColor: isRev ? 'bg-purple-50 text-purple-700 border-purple-200' : undefined,
-            outcome: f.outcome || f.response_type,
-            date: f.created_at || (f.date ? `${f.date} ${f.time || ''}` : q.created_at),
-            author: f.author?.name || 'Not recorded',
-            remarks: f.remarks || f.text || '',
-            next_followup_date: f.next_followup_date
-          });
-        });
-      }
-    });
+      });
+    }
 
     return activities.sort((a, b) => {
       const timeA = new Date(a.date || 0).getTime();
       const timeB = new Date(b.date || 0).getTime();
       return timeB - timeA;
     });
-  }, [relatedQuotations]);
+  }, [selectedQuotation]);
 
   const openQuotationTab = (qId: number | string, qNo?: string) => {
     const url = qId
@@ -859,6 +796,9 @@ export default function QuotationDetails({
   const isRejected = selectedQuotation.status === 'Rejected';
   const isWithCustomer = selectedQuotation.status === 'Pending Customer Approval';
   const isAwaitingBm = selectedQuotation.status === 'Pending Branch Approval';
+  const isAwaitingOps = selectedQuotation.status === 'Pending Ops Approval';
+  const isApprovalPending = isAwaitingBm || isAwaitingOps;
+  const isRevisedSuperseded = selectedQuotation.status === 'Revised';
   const isDraft = selectedQuotation.status === 'Draft' && !isBmRevision;
   const isCustomerApproved = selectedQuotation.status === 'Approved';
   const isApprovedAndPaid = isCustomerApproved && parseFloat(String(selectedQuotation.paid_amount || 0)) > 0;
@@ -947,22 +887,26 @@ export default function QuotationDetails({
               </Button>
             )}
 
-            {/* Send Proposal to Customer */}
-            {!readOnly && onSendToCustomer && (
-              <Button
-                onClick={() => onSendToCustomer(
-                  selectedQuotation,
-                  ['Ops Approved', 'Pending Customer Approval', 'Approved'].includes(selectedQuotation.status || '') ? 'final' : 'draft'
-                )}
-                className="flex items-center gap-1.5 bg-[#C82A2B] hover:bg-[#A81D1E] text-white rounded-xl py-2 px-3.5 text-xs font-black uppercase tracking-widest shadow-lg shadow-[#C82A2B]/20 border-none h-9 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
-                title={['Ops Approved', 'Pending Customer Approval', 'Approved'].includes(selectedQuotation.status || '')
-                  ? "Send official proposal to customer"
-                  : "Send draft proposal to customer"}
-              >
-                <Send size={14} strokeWidth={2.5} />
-                Send Proposal
-              </Button>
-            )}
+            {/* Send Draft / Send Official Proposal to Customer (hidden on superseded/Revised quotes) */}
+            {(!readOnly || allowDraftAndLog) && !isRevisedSuperseded && (() => {
+              const sendMode: 'final' | 'draft' = ['Ops Approved', 'Pending Customer Approval', 'Approved'].includes(selectedQuotation.status || '') ? 'final' : 'draft';
+              return (
+                <Button
+                  onClick={() => {
+                    if (onSendToCustomer) {
+                      onSendToCustomer(selectedQuotation, sendMode);
+                    } else {
+                      setInternalSendTarget({ quote: selectedQuotation, mode: sendMode });
+                    }
+                  }}
+                  className="flex items-center gap-1.5 bg-[#C82A2B] hover:bg-[#A81D1E] text-white rounded-xl py-2 px-3.5 text-xs font-black uppercase tracking-widest shadow-lg shadow-[#C82A2B]/20 border-none h-9 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                  title={sendMode === 'final' ? 'Send official proposal to customer' : 'Send draft proposal to customer'}
+                >
+                  <Send size={14} strokeWidth={2.5} />
+                  {sendMode === 'final' ? 'Send Proposal' : 'Send Draft'}
+                </Button>
+              );
+            })()}
 
             {/* Download PDF button (once Ops approved, and after) */}
             {(['Ops Approved', 'Pending Customer Approval'].includes(selectedQuotation.status || '') || isCustomerApproved) && (
@@ -1032,8 +976,14 @@ export default function QuotationDetails({
                 ? 'bg-rose-50 text-rose-700 border-rose-200'
                 : isAwaitingBm
                 ? 'bg-amber-50 text-amber-800 border-amber-300'
+                : isAwaitingOps
+                ? 'bg-orange-50 text-orange-800 border-orange-300'
                 : isBmRevision
                 ? 'bg-rose-50 text-rose-700 border-rose-200'
+                : selectedQuotation.status === 'Ops Approved'
+                ? 'bg-sky-50 text-sky-700 border-sky-200'
+                : selectedQuotation.status === 'Pending Customer Approval'
+                ? 'bg-violet-50 text-violet-700 border-violet-200'
                 : 'bg-zinc-100 text-zinc-700 border-zinc-200'
             }`}>
               {isCustomerApproved ? (
@@ -1052,11 +1002,17 @@ export default function QuotationDetails({
                   <span>Rejected</span>
                 </>
               ) : isAwaitingBm ? (
-                'Waiting for BM'
+                <>
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0" />
+                  <span>Waiting for BM</span>
+                </>
+              ) : isAwaitingOps ? (
+                <>
+                  <span className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse shrink-0" />
+                  <span>Waiting for Ops</span>
+                </>
               ) : isBmRevision ? (
                 selectedQuotation.metrics_summary?.returned_by === 'ops' ? 'Returned by Ops' : 'Returned by BM'
-              ) : selectedQuotation.status === 'Pending Ops Approval' ? (
-                'Waiting for Ops'
               ) : selectedQuotation.status === 'Pending Customer Approval' ? (
                 'With Customer'
               ) : (
@@ -1651,8 +1607,8 @@ export default function QuotationDetails({
           </Card>
         </div>
 
-        {/* QUOTATION HISTORY & REVISIONS LOG */}
-        {(!isApprovedAndPaid || relatedQuotations.length > 1) && (
+        {/* FOLLOW-UP COMMUNICATIONS & MANUAL LOGS (Current Quotation Only) */}
+        {!isApprovedAndPaid && (
           <Card className="p-6 md:p-8 border border-zinc-200/80 rounded-[2.5rem] bg-white shadow-xs space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-150 pb-5">
               <div>
@@ -1661,18 +1617,18 @@ export default function QuotationDetails({
                     <History size={16} />
                   </div>
                   <span className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400">
-                    {isApprovedAndPaid ? 'Commercial Versions' : 'Commercial History & Versions'}
+                    Follow-up Log &amp; Notes
                   </span>
                 </div>
                 <h3 className="text-xl font-black text-zinc-900 mt-1">
-                  {isApprovedAndPaid ? 'Quotation Versions' : 'Quotation Versions & Follow-up Log'}
+                  Follow-up Communications ({timelineActivities.length})
                 </h3>
                 <p className="text-xs text-zinc-500 font-medium mt-0.5">
-                  Client: <strong className="text-zinc-800">{selectedQuotation.organizations?.name || 'Commercial Client'}</strong> • {relatedQuotations.length} total quotation proposal{relatedQuotations.length > 1 ? 's' : ''} (First quote & revisions)
+                  Client: <strong className="text-zinc-800">{selectedQuotation.organizations?.name || 'Commercial Client'}</strong> • Quote #{selectedQuotation.quotation_no}
                 </p>
               </div>
 
-              {!readOnly && !isApprovedAndPaid && canLogDecision && (
+              {!readOnly && canLogDecision && (
                 <Button
                   onClick={() => setShowFollowUpModal(true)}
                   className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider bg-[#801416] hover:bg-[#681012] text-white shadow-lg shadow-[#801416]/20 border-none cursor-pointer self-start sm:self-auto"
@@ -1682,110 +1638,11 @@ export default function QuotationDetails({
               )}
             </div>
 
-          {/* Quotation Versions Grid */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400">
-                Quotation Proposals ({relatedQuotations.length})
-              </span>
-              <span className="text-[10px] text-zinc-400 font-medium">
-                Click any card or &quot;View Quotation&quot; to open in a new tab
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {relatedQuotations.map((q, idx) => {
-                const isFirst = idx === 0;
-                const verLabel = isFirst ? 'First Quote (Initial)' : `Revised Quote (R${idx})`;
-                const isCurrent = q.id === selectedQuotation.id;
-                const qVal = Number(q.final_quote_value || (q as any).total_amount || 0);
-
-                return (
-                  <div
-                    key={q.id}
-                    onClick={() => {
-                      if (onSelectQuotation) {
-                        onSelectQuotation(q);
-                      } else {
-                        openQuotationTab(q.id, q.quotation_no);
-                      }
-                    }}
-                    className={`p-4 rounded-2xl border transition-all cursor-pointer group flex flex-col justify-between ${
-                      isCurrent
-                        ? 'bg-[#FFF1F1] border-[#C82A2B]/50 shadow-xs ring-1 ring-[#C82A2B]/30'
-                        : 'bg-zinc-50/50 border-zinc-200 hover:border-[#C82A2B]/60 hover:bg-white hover:shadow-md'
-                    }`}
-                    title="Click to open this quotation proposal in another tab"
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border inline-block ${
-                            isFirst
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : 'bg-amber-50 text-amber-700 border-amber-200'
-                          }`}>
-                            {verLabel}
-                          </span>
-                          <p className="font-mono font-bold text-sm text-zinc-900 mt-1 flex items-center gap-1.5">
-                            <span>{q.quotation_no}</span>
-                            {isCurrent && (
-                              <span className="text-[9px] font-bold text-[#C82A2B] uppercase tracking-wider">
-                                (Current)
-                              </span>
-                            )}
-                          </p>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openQuotationTab(q.id, q.quotation_no);
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider bg-[#C82A2B] hover:bg-[#A81D1E] text-white shadow-xs transition-all shrink-0 cursor-pointer"
-                        >
-                          <span>View Quotation</span>
-                          <ExternalLink size={10} className="shrink-0" />
-                        </button>
-                      </div>
-
-                      <div className="flex items-center justify-between text-xs pt-1 border-t border-zinc-150/70">
-                        <span className="text-zinc-500 font-medium">
-                          {formatDate(q.quotation_date || q.created_at)}
-                        </span>
-                        <span className="font-mono font-black text-[#C82A2B]">
-                          ₹{qVal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                        </span>
-                      </div>
-
-                      {q.metrics_summary?.bm_rejection_reason && (
-                        <div className="p-2 rounded-xl bg-rose-50 border border-rose-200 text-[10px] text-rose-800 font-medium leading-relaxed">
-                          <strong>BM Feedback:</strong> {q.metrics_summary.bm_rejection_reason}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="pt-2 flex items-center justify-between border-t border-zinc-150/50 mt-2">
-                      <span className="px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-white text-zinc-700 border border-zinc-200">
-                        {q.status || 'Draft'}
-                      </span>
-                      <span className="text-[10px] text-[#C82A2B] font-bold group-hover:underline inline-flex items-center gap-0.5">
-                        Open in new tab <ExternalLink size={9} />
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Activity Timeline (Follow-up Logs) */}
-          {!isApprovedAndPaid && (
-            <div className="space-y-3 pt-3 border-t border-zinc-150">
+            {/* Activity Timeline (Current Quotation Follow-up Logs Only) */}
+            <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400">
-                  Timeline & Follow-up Communications ({timelineActivities.length})
+                  Activity &amp; Follow-up Communications ({timelineActivities.length})
                 </span>
                 {!readOnly && canLogDecision && (
                   <button
@@ -1828,16 +1685,6 @@ export default function QuotationDetails({
                                 {entry.badge}
                               </span>
                             )}
-                            {entry.quotation_id && (
-                              <button
-                                type="button"
-                                onClick={() => openQuotationTab(entry.quotation_id, entry.quotation_no)}
-                                className="text-[10px] font-bold text-[#C82A2B] hover:underline inline-flex items-center gap-0.5 cursor-pointer ml-1"
-                                title="Open quotation in new tab"
-                              >
-                                Quote <ExternalLink size={9} />
-                              </button>
-                            )}
                           </div>
                         </div>
 
@@ -1874,8 +1721,8 @@ export default function QuotationDetails({
                 </div>
               )}
 
-              {/* Manual Log Entry Form at Bottom of Timeline */}
-              {!readOnly && (
+              {/* Manual Log Entry Form at Bottom of Timeline (hidden on superseded/Revised quotes) */}
+              {(!readOnly || allowDraftAndLog) && !isRevisedSuperseded && (
                 <div className="mt-4 pt-3.5 border-t border-zinc-200/80 bg-zinc-50/80 p-4 rounded-2xl border border-zinc-200/60 shadow-2xs">
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-1.5">
@@ -1939,7 +1786,6 @@ export default function QuotationDetails({
                 </div>
               )}
             </div>
-          )}
         </Card>
       )}
 
@@ -1968,6 +1814,25 @@ export default function QuotationDetails({
               setShowAdvancePaymentModal(false);
               if (onRefresh) onRefresh();
             }}
+          />
+        )}
+
+        {internalSendTarget && (
+          <MessageModal
+            quote={internalSendTarget.quote as any}
+            mode={internalSendTarget.mode}
+            isOpen={true}
+            onClose={() => setInternalSendTarget(null)}
+            onSent={() => {
+              setInternalSendTarget(null);
+              if (onRefresh) onRefresh();
+            }}
+            organizations={
+              selectedQuotation.organizations
+                ? [{ id: selectedQuotation.organization_id, ...(selectedQuotation.organizations as any) }]
+                : []
+            }
+            companySettings={companySettings}
           />
         )}
       </Card>

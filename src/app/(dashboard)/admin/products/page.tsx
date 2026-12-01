@@ -643,24 +643,6 @@ const AttachmentFabricsEditor: React.FC<{
               <span className="text-[10px] font-black text-zinc-400 uppercase w-12 shrink-0">
                 Att #{index + 1}
               </span>
-              {/* DB Fabric Selection */}
-              <div className="flex-1 min-w-[220px]">
-                <label className="text-[9px] font-black uppercase tracking-wider text-zinc-900 block mb-1">
-                  Attachment Fabric (From Inventory)
-                </label>
-                <Select
-                  value={item.fabric_id || ''}
-                  onChange={(e) => handleUpdate(index, { fabric_id: e.target.value })}
-                  className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-bold text-zinc-900 focus:outline-none focus:border-[#C82A2B]"
-                >
-                  <option value="">Select Fabric (Optional)...</option>
-                  {(fabrics || []).map((f: any) => (
-                    <option key={f.id} value={String(f.id)}>
-                      {f.code ? `[${f.code}] ` : ''}{f.name || f.quality || 'Fabric'}{f.color ? ` • ${f.color}` : ''}{f.width ? ` (${f.width}")` : ''}
-                    </option>
-                  ))}
-                </Select>
-              </div>
 
               {/* Role / Placement */}
               <div className="flex-1 min-w-[180px]">
@@ -817,35 +799,27 @@ const TrimsEditor: React.FC<{
               <span className="text-[10px] font-black text-zinc-400 uppercase w-12 shrink-0">
                 Trim #{index + 1}
               </span>
-              {/* DB Trim Selection */}
-              <div className="flex-1 min-w-[220px]">
+              {/* Trim Type Selection */}
+              <div className="flex-1 min-w-[200px]">
                 <label className="text-[9px] font-black uppercase tracking-wider text-zinc-900 block mb-1">
-                  Trim / Accessory (From Inventory)
+                  Trim Type
                 </label>
                 <Select
-                  value={item.trim_id ? String(item.trim_id) : (item.name || '')}
+                  value={item.category || ''}
                   onChange={(e) => {
-                    const val = e.target.value;
-                    const found = (trimsList || []).find((t: any) => String(t.id) === val || t.name === val || t.code === val);
-                    if (found) {
-                      handleUpdate(index, {
-                        trim_id: found.id,
-                        name: found.name || found.item_name || '',
-                        category: found.category?.name || found.category || 'Trim',
-                        uom: found.default_uom || found.uom || 'Pcs'
-                      });
-                    } else {
-                      handleUpdate(index, { name: val });
-                    }
+                    handleUpdate(index, { category: e.target.value, trim_id: undefined });
                   }}
                   className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-bold text-zinc-900 focus:outline-none focus:border-[#C82A2B]"
                 >
-                  <option value="">Select Trim from Catalog...</option>
-                  {(trimsList || []).map((t: any) => (
-                    <option key={t.id} value={String(t.id)}>
-                      {t.code ? `[${t.code}] ` : ''}{t.name || t.item_name || 'Trim'}{t.category?.name ? ` (${t.category.name})` : ''} — {t.uom || t.default_uom || 'Pcs'}
+                  <option value="">Select Trim Type...</option>
+                  {TRIM_CATEGORY_PRESETS.map((preset) => (
+                    <option key={preset.category} value={preset.category}>
+                      {preset.category} ({preset.uom})
                     </option>
                   ))}
+                  {item.category && !TRIM_CATEGORY_PRESETS.some(p => p.category === item.category) && (
+                    <option value={item.category}>{item.category}</option>
+                  )}
                 </Select>
               </div>
               <div className="w-24 shrink-0">
@@ -953,6 +927,71 @@ const ClassConsumptionMatrixEditor: React.FC<{
     if (filledCount > 0) setIsOpen(true);
   }, [filledCount]);
 
+  const matrixColumns = useMemo(() => {
+    const cols: {
+      key: string;
+      label: string;
+      placeholder: string;
+      isPcs: boolean;
+      getBaseValue: () => string;
+    }[] = [
+      {
+        key: 'main_fabric',
+        label: 'Main Fabric - 58" width (m)',
+        placeholder: 'e.g. 1.25',
+        isPcs: false,
+        getBaseValue: () =>
+          (document.querySelector('input[name="main_fabric"]') as HTMLInputElement)?.value || '1.25',
+      },
+    ];
+
+    (attachmentFabrics || []).forEach((att, idx) => {
+      const key =
+        idx === 0
+          ? 'attachment_fabric1'
+          : idx === 1
+            ? 'attachment_fabric2'
+            : `attachment_fabric_${idx + 1}`;
+      cols.push({
+        key,
+        label: `${att.role || `Attachment ${idx + 1}`} - 58" (m)`,
+        placeholder: 'e.g. 0.25',
+        isPcs: false,
+        getBaseValue: () => att.meters || '',
+      });
+    });
+
+    let usedButtonKey = false;
+    let usedThreadKey = false;
+
+    (selectedTrims || []).forEach((trim, idx) => {
+      const labelBase = trim.category || trim.name || `Trim ${idx + 1}`;
+      const uom = trim.uom || 'Pcs';
+      const uomLower = uom.toLowerCase().trim();
+      const catLower = labelBase.toLowerCase();
+      const isPcs = ['pcs', 'pc', 'piece', 'pieces', 'no', 'nos'].includes(uomLower);
+
+      let key = `trim_${trim.id || idx}`;
+      if (!usedButtonKey && (catLower.includes('button') || String(trim.trim_id || '').includes('btn'))) {
+        key = 'button_count';
+        usedButtonKey = true;
+      } else if (!usedThreadKey && (catLower.includes('thread') || uomLower === 'cones' || String(trim.trim_id || '').includes('thr'))) {
+        key = 'thread_count';
+        usedThreadKey = true;
+      }
+
+      cols.push({
+        key,
+        label: `${labelBase} (${uom})`,
+        placeholder: isPcs ? 'e.g. 6' : 'e.g. 1',
+        isPcs,
+        getBaseValue: () => trim.count || '',
+      });
+    });
+
+    return cols;
+  }, [attachmentFabrics, selectedTrims]);
+
   const handleCellChange = (cls: string, field: string, val: string) => {
     const updatedCls = { ...(currentObj[cls] || {}), [field]: val };
     const updatedObj = { ...currentObj, [cls]: updatedCls };
@@ -960,21 +999,13 @@ const ClassConsumptionMatrixEditor: React.FC<{
   };
 
   const handlePopulateAll = () => {
-    const mainFabInput = (document.querySelector('input[name="main_fabric"]') as HTMLInputElement)?.value || '1.25';
-    const att1Val = attachmentFabrics[0]?.meters || (document.querySelector('input[name="attachment_fabric1"]') as HTMLInputElement)?.value || '';
-    const att2Val = attachmentFabrics[1]?.meters || (document.querySelector('input[name="attachment_fabric2"]') as HTMLInputElement)?.value || '';
-    const btnVal = selectedTrims.find(t => (t.uom || '').toLowerCase() === 'pcs' || String(t.trim_id).includes('btn'))?.count || (document.querySelector('input[name="button_count"]') as HTMLInputElement)?.value || '6';
-    const thrVal = selectedTrims.find(t => (t.uom || '').toLowerCase() === 'cones' || String(t.trim_id).includes('thr'))?.count || (document.querySelector('input[name="thread_count"]') as HTMLInputElement)?.value || '1';
-
     const newObj: Record<string, Record<string, string>> = {};
     classesList.forEach(cls => {
-      newObj[cls] = {
-        main_fabric: mainFabInput,
-        attachment_fabric1: att1Val,
-        attachment_fabric2: att2Val,
-        button_count: btnVal,
-        thread_count: thrVal
-      };
+      const row: Record<string, string> = {};
+      matrixColumns.forEach(col => {
+        row[col.key] = col.getBaseValue();
+      });
+      newObj[cls] = row;
     });
     onChange(newObj);
     setIsOpen(true);
@@ -1044,16 +1075,16 @@ const ClassConsumptionMatrixEditor: React.FC<{
             </div>
           </div>
 
-          <div className="overflow-x-auto max-h-[360px] custom-scrollbar rounded-2xl border border-zinc-100">
-            <table className="min-w-full text-xs font-bold text-zinc-700">
+          <div className="max-h-[400px] overflow-y-auto overflow-x-auto custom-scrollbar rounded-2xl border border-zinc-100">
+            <table className="w-full table-auto text-xs font-bold text-zinc-700">
               <thead className="sticky top-0 bg-zinc-100/90 backdrop-blur z-10">
                 <tr className="border-b border-zinc-200 text-left">
-                  <th className="p-3 uppercase tracking-wider text-[10px] text-zinc-900 text-center">Grade / Division</th>
-                  <th className="p-3 uppercase tracking-wider text-[10px] text-zinc-900 text-center">Main Fabric - 58" width (m)</th>
-                  <th className="p-3 uppercase tracking-wider text-[10px] text-zinc-900 text-center">Attachment 1 - 58" width (m)</th>
-                  <th className="p-3 uppercase tracking-wider text-[10px] text-zinc-900 text-center">Attachment 2 - 58" width (m)</th>
-                  <th className="p-3 uppercase tracking-wider text-[10px] text-zinc-900 text-center">Buttons (pcs)</th>
-                  <th className="p-3 uppercase tracking-wider text-[10px] text-zinc-900 text-center">Thread (cones)</th>
+                  <th className="px-2.5 py-2.5 uppercase tracking-wider text-[10px] text-zinc-900 text-left whitespace-nowrap">Grade / Division</th>
+                  {matrixColumns.map((col) => (
+                    <th key={col.key} className="px-2 py-2.5 uppercase tracking-wider text-[10px] text-zinc-900 text-center leading-tight">
+                      {col.label}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100 bg-white">
@@ -1068,64 +1099,29 @@ const ClassConsumptionMatrixEditor: React.FC<{
                     || {};
                   return (
                     <tr key={cls} className="hover:bg-zinc-50/70 transition-colors">
-                      <td className="p-3 text-zinc-900 font-black text-xs">{cls}</td>
-                      <td className="p-2">
-                        <input
-                          type="number"
-                          step="any"
-                          value={rowData.main_fabric || ''}
-                          onChange={(e) => handleCellChange(cls, 'main_fabric', e.target.value)}
-                          placeholder="e.g. 1.25"
-                          className="w-24 px-2.5 py-1.5 border border-zinc-200 rounded-lg text-xs font-bold focus:outline-none focus:border-[#C82A2B] bg-zinc-50/50 focus:bg-white"
-                        />
-                      </td>
-                      <td className="p-2">
-                        <input
-                          type="number"
-                          step="any"
-                          value={rowData.attachment_fabric1 || ''}
-                          onChange={(e) => handleCellChange(cls, 'attachment_fabric1', e.target.value)}
-                          placeholder="e.g. 0.5"
-                          className="w-24 px-2.5 py-1.5 border border-zinc-200 rounded-lg text-xs font-bold focus:outline-none focus:border-[#C82A2B] bg-zinc-50/50 focus:bg-white"
-                        />
-                      </td>
-                      <td className="p-2">
-                        <input
-                          type="number"
-                          step="any"
-                          value={rowData.attachment_fabric2 || ''}
-                          onChange={(e) => handleCellChange(cls, 'attachment_fabric2', e.target.value)}
-                          placeholder="e.g. 0.2"
-                          className="w-24 px-2.5 py-1.5 border border-zinc-200 rounded-lg text-xs font-bold focus:outline-none focus:border-[#C82A2B] bg-zinc-50/50 focus:bg-white"
-                        />
-                      </td>
-                      <td className="p-2">
-                        <input
-                          type="number"
-                          step="1"
-                          min="1"
-                          inputMode="numeric"
-                          value={rowData.button_count || ''}
-                          onKeyDown={(e) => {
-                            if (['.', ',', 'e', 'E', '+', '-'].includes(e.key)) e.preventDefault();
-                          }}
-                          onChange={(e) => {
-                            const cleaned = e.target.value.replace(/[^\d]/g, '').replace(/^0+(?=\d)/, '');
-                            handleCellChange(cls, 'button_count', cleaned);
-                          }}
-                          placeholder="e.g. 6"
-                          className="w-24 px-2.5 py-1.5 border border-zinc-200 rounded-lg text-xs font-bold focus:outline-none focus:border-[#C82A2B] bg-zinc-50/50 focus:bg-white"
-                        />
-                      </td>
-                      <td className="p-2">
-                        <input
-                          type="number"
-                          value={rowData.thread_count || ''}
-                          onChange={(e) => handleCellChange(cls, 'thread_count', e.target.value)}
-                          placeholder="e.g. 1"
-                          className="w-24 px-2.5 py-1.5 border border-zinc-200 rounded-lg text-xs font-bold focus:outline-none focus:border-[#C82A2B] bg-zinc-50/50 focus:bg-white"
-                        />
-                      </td>
+                      <td className="px-2.5 py-2 text-zinc-900 font-black text-xs whitespace-nowrap">{cls}</td>
+                      {matrixColumns.map((col) => (
+                        <td key={col.key} className="px-1.5 py-1.5 text-center">
+                          <input
+                            type="number"
+                            step={col.isPcs ? '1' : 'any'}
+                            min={col.isPcs ? '1' : '0'}
+                            inputMode={col.isPcs ? 'numeric' : 'decimal'}
+                            value={rowData[col.key] || ''}
+                            onKeyDown={col.isPcs ? (e) => {
+                              if (['.', ',', 'e', 'E', '+', '-'].includes(e.key)) e.preventDefault();
+                            } : undefined}
+                            onChange={(e) => {
+                              const nextVal = col.isPcs
+                                ? e.target.value.replace(/[^\d]/g, '').replace(/^0+(?=\d)/, '')
+                                : e.target.value;
+                              handleCellChange(cls, col.key, nextVal);
+                            }}
+                            placeholder={col.placeholder}
+                            className="w-full min-w-[64px] max-w-[110px] mx-auto px-2 py-1.5 border border-zinc-200 rounded-lg text-xs font-bold text-center focus:outline-none focus:border-[#C82A2B] bg-zinc-50/50 focus:bg-white"
+                          />
+                        </td>
+                      ))}
                     </tr>
                   );
                 })}
@@ -1620,6 +1616,84 @@ export default function ProductManagement() {
       placeholder: 'Format: [item][spec]-[gender][pattern]-[fit][allowance] (e.g. 1A-3053-R2)...',
       required: true
     },
+    {
+      name: 'hsn_code',
+      label: 'HSN / SAC Code',
+      type: 'custom',
+      render: () => (
+        <HsnInputField
+          value={hsnCode}
+          onChange={(val) => setHsnCode(val)}
+          onSelectHsn={(item) => setHsnCode(item.hsn_code)}
+          placeholder="e.g. 6205"
+        />
+      ),
+      defaultValue: hsnCode,
+      required: false
+    },
+    {
+      name: 'base_size',
+      label: currentGarmentDim.isDual
+        ? `Base Size (${currentGarmentDim.dim1.label} × ${currentGarmentDim.dim2?.label})`
+        : 'Base Size',
+      type: 'text',
+      placeholder: currentGarmentDim.isDual ? `e.g. ${currentGarmentDim.fallback}` : 'e.g. Free Size',
+      required: false,
+      value: baseSize,
+      onChange: (val) => setBaseSize(val)
+    },
+    {
+      name: 'sam_value',
+      label: 'SAM Value',
+      type: 'number',
+      placeholder: 'e.g. 1.25',
+      step: 'any',
+      defaultValue: editingProduct?.sam_value !== null && editingProduct?.sam_value !== undefined ? String(editingProduct.sam_value) : ''
+    },
+    {
+      name: 'measurement_type',
+      label: 'Measurement Types (Size, custom, or both)',
+      type: 'select',
+      options: [
+        { label: 'Standard Size Chart only', value: 'size' },
+        { label: 'Custom Measurements only', value: 'custom' },
+        { label: 'Both Size & Custom', value: 'both' }
+      ],
+      value: measurementType,
+      onChange: (val) => setMeasurementType(val),
+      required: true
+    },
+    {
+      name: 'other_sizes',
+      label: currentGarmentDim.isDual
+        ? `Available Sizes (${currentGarmentDim.dim1.label} × ${currentGarmentDim.dim2?.label})`
+        : 'Other Sizes',
+      type: 'custom',
+      className: 'md:col-span-2',
+      render: (val, onChange) => (
+        <MultiEntryInput
+          value={otherSizes}
+          onChange={(newVal) => setOtherSizes(newVal)}
+          placeholder={currentGarmentDim.isDual ? `Type size (e.g. ${currentGarmentDim.fallback}) and press Enter` : "Type a size (e.g. S, L, XL) and press Enter"}
+          buttonText="Add Size"
+          canonicalize={currentGarmentDim.isDual ? normalizeSize : undefined}
+          presetAction={currentGarmentDim.isDual ? {
+            label: `Load Standard ${currentGarmentDim.dim1.label} × ${currentGarmentDim.dim2?.label} Sizes`,
+            getPresets: () => {
+              if (currentGarmentDim.category === 'bottom_wear') {
+                return ['28 × 38', '30 × 38', '32 × 40', '34 × 40', '36 × 42', '38 × 42', '40 × 44'];
+              }
+              if (currentGarmentDim.category === 'skirt') {
+                return ['24 × 20', '26 × 22', '28 × 22', '30 × 24', '32 × 24', '34 × 26'];
+              }
+              return ['34 × 26', '36 × 26', '38 × 28', '40 × 28', '40 × 30', '42 × 30', '44 × 32', '46 × 32'];
+            }
+          } : undefined}
+        />
+      ),
+      defaultValue: otherSizes,
+      required: false
+    },
     ...(productType === 'accessories' ? [
       {
         name: 'name',
@@ -1675,84 +1749,6 @@ export default function ProductManagement() {
       )
     },
     {
-      name: 'hsn_code',
-      label: 'HSN / SAC Code',
-      type: 'custom',
-      render: () => (
-        <HsnInputField
-          value={hsnCode}
-          onChange={(val) => setHsnCode(val)}
-          onSelectHsn={(item) => setHsnCode(item.hsn_code)}
-          placeholder="e.g. 6205"
-        />
-      ),
-      defaultValue: hsnCode,
-      required: false
-    },
-    {
-      name: 'base_size',
-      label: currentGarmentDim.isDual
-        ? `Base Size (${currentGarmentDim.dim1.label} × ${currentGarmentDim.dim2?.label})`
-        : 'Base Size',
-      type: 'text',
-      placeholder: currentGarmentDim.isDual ? `e.g. ${currentGarmentDim.fallback}` : 'e.g. Free Size',
-      required: false,
-      value: baseSize,
-      onChange: (val) => setBaseSize(val)
-    },
-    {
-      name: 'other_sizes',
-      label: currentGarmentDim.isDual
-        ? `Available Sizes (${currentGarmentDim.dim1.label} × ${currentGarmentDim.dim2?.label})`
-        : 'Other Sizes',
-      type: 'custom',
-      className: 'md:col-span-2',
-      render: (val, onChange) => (
-        <MultiEntryInput
-          value={otherSizes}
-          onChange={(newVal) => setOtherSizes(newVal)}
-          placeholder={currentGarmentDim.isDual ? `Type size (e.g. ${currentGarmentDim.fallback}) and press Enter` : "Type a size (e.g. S, L, XL) and press Enter"}
-          buttonText="Add Size"
-          canonicalize={currentGarmentDim.isDual ? normalizeSize : undefined}
-          presetAction={currentGarmentDim.isDual ? {
-            label: `Load Standard ${currentGarmentDim.dim1.label} × ${currentGarmentDim.dim2?.label} Sizes`,
-            getPresets: () => {
-              if (currentGarmentDim.category === 'bottom_wear') {
-                return ['28 × 38', '30 × 38', '32 × 40', '34 × 40', '36 × 42', '38 × 42', '40 × 44'];
-              }
-              if (currentGarmentDim.category === 'skirt') {
-                return ['24 × 20', '26 × 22', '28 × 22', '30 × 24', '32 × 24', '34 × 26'];
-              }
-              return ['34 × 26', '36 × 26', '38 × 28', '40 × 28', '40 × 30', '42 × 30', '44 × 32', '46 × 32'];
-            }
-          } : undefined}
-        />
-      ),
-      defaultValue: otherSizes,
-      required: false
-    },
-    {
-      name: 'sam_value',
-      label: 'SAM Value',
-      type: 'number',
-      placeholder: 'e.g. 1.25',
-      step: 'any',
-      defaultValue: editingProduct?.sam_value !== null && editingProduct?.sam_value !== undefined ? String(editingProduct.sam_value) : ''
-    },
-    {
-      name: 'measurement_type',
-      label: 'Measurement Types (Size, custom, or both)',
-      type: 'select',
-      options: [
-        { label: 'Standard Size Chart only', value: 'size' },
-        { label: 'Custom Measurements only', value: 'custom' },
-        { label: 'Both Size & Custom', value: 'both' }
-      ],
-      value: measurementType,
-      onChange: (val) => setMeasurementType(val),
-      required: true
-    },
-    {
       name: 'images',
       label: 'Product Images',
       type: 'image-upload',
@@ -1762,22 +1758,6 @@ export default function ProductManagement() {
       className: 'md:col-span-2'
     },
     {
-      name: 'main_fabric_id',
-      label: 'Main Fabric (From Inventory)',
-      type: 'select',
-      options: [
-        { label: 'Select Fabric from Catalog...', value: '' },
-        ...fabrics.map((f: any) => ({
-          label: `${f.code ? `[${f.code}] ` : ''}${f.name || f.quality || 'Fabric'}${f.color ? ` • ${f.color}` : ''}${f.shade ? ` (Shade ${f.shade})` : ''}${f.width ? ` [${f.width}"]` : ''}`,
-          value: String(f.id)
-        }))
-      ],
-      value: selectedFabricId,
-      onChange: (val) => setSelectedFabricId(val),
-      required: false,
-      className: 'md:col-span-1'
-    },
-    {
       name: 'main_fabric',
       label: 'Main Fabric Consumption (meters) — Default 58" Width',
       type: 'number',
@@ -1785,7 +1765,7 @@ export default function ProductManagement() {
       defaultValue: editingProduct?.main_fabric !== null && editingProduct?.main_fabric !== undefined ? String(editingProduct.main_fabric) : '',
       required: true,
       step: 'any',
-      className: 'md:col-span-1',
+      className: 'md:col-span-2',
       helperText: '⚠️ Standard 58" width length.'
     },
     {
@@ -2311,19 +2291,60 @@ export default function ProductManagement() {
   const [searchTerm, setSearchTerm] = useState<string>('');
 
   const uniqueGenders = useMemo(() => {
-    const set = new Set<string>();
-    // Master genders from database art_genders table
+    const seen = new Set<string>();
+    const list: string[] = [];
+    // Preserve Art No Hub gender order first
     (genders || []).forEach(g => {
-      if (g.name) set.add(g.name);
+      if (g.name && !seen.has(g.name)) {
+        seen.add(g.name);
+        list.push(g.name);
+      }
     });
-    // Distinct genders from database products table
+    // Append any extra genders from existing products
     (products || []).forEach(p => {
-      if (p.gender) set.add(p.gender);
+      if (p.gender && !seen.has(p.gender)) {
+        seen.add(p.gender);
+        list.push(p.gender);
+      }
     });
-    return Array.from(set).sort();
+    return list;
   }, [genders, products]);
 
-  // Master Item options for the filter (Item only)
+  const doesProductMatchGender = (p: Product, targetGenderVal: string): boolean => {
+    if (!targetGenderVal || targetGenderVal === 'ALL') return true;
+    const targetGender = targetGenderVal.toLowerCase().trim();
+    const pGender = (p.gender || '').toLowerCase().trim();
+    const matchedGenderObj = (genders || []).find(g =>
+      (g.name && g.name.toLowerCase().trim() === targetGender) ||
+      (g.code && g.code.toLowerCase().trim() === targetGender)
+    );
+    const matchCode = matchedGenderObj?.code?.toLowerCase().trim();
+    const matchName = matchedGenderObj?.name?.toLowerCase().trim();
+    return (
+      pGender === targetGender ||
+      Boolean(matchCode && pGender === matchCode) ||
+      Boolean(matchName && pGender === matchName)
+    );
+  };
+
+  const doesProductMatchItem = (p: Product, targetItemVal: string): boolean => {
+    if (!targetItemVal || targetItemVal === 'ALL') return true;
+    const target = targetItemVal.toLowerCase().trim();
+    const parsed = parseArtNumber(p.art_number || '', dresses, genders, patterns);
+    const pItemCode = (parsed.itemCode || parsed.dressCode || '').toLowerCase().trim();
+    const matchedItem = (dresses || []).find(d =>
+      String(d.code).toLowerCase().trim() === pItemCode ||
+      String(d.id) === String(p.item_id)
+    );
+    const itemName = (matchedItem?.name || '').toLowerCase().trim();
+    return (
+      pItemCode === target ||
+      itemName === target ||
+      String(p.item_id).toLowerCase().trim() === target
+    );
+  };
+
+  // Item options for the filter: when a Gender is selected, strictly show items available for that Gender
   const uniqueItemOptions = useMemo(() => {
     const formatItemTitle = (name: string) => {
       if (!name) return '';
@@ -2334,35 +2355,68 @@ export default function ProductManagement() {
 
     const map = new Map<string, { code: string; name: string }>(); // code -> { code, name }
 
-    // 1. From master garment items (art_items / dresses)
-    (dresses || []).forEach(d => {
-      const code = String(d.code || '').trim();
-      if (!code) return;
-      const rawName = d.name || code;
-      map.set(code, {
-        code,
-        name: formatItemTitle(rawName)
+    if (filterGender === 'ALL') {
+      // 1. From master garment items (art_items / dresses)
+      (dresses || []).forEach(d => {
+        const code = String(d.code || '').trim();
+        if (!code) return;
+        const rawName = d.name || code;
+        map.set(code, {
+          code,
+          name: formatItemTitle(rawName)
+        });
       });
-    });
 
-    // 2. Resolve item codes from any existing products' art numbers if not already in master
-    (products || []).forEach(p => {
-      if (p.art_number) {
-        const parsed = parseArtNumber(p.art_number, dresses, genders, patterns);
-        const itemCode = parsed.itemCode || parsed.dressCode;
-        if (itemCode && !map.has(itemCode)) {
-          let fallbackName = itemCode;
-          if (itemCode === '1') fallbackName = 'Shirt';
-          else if (itemCode === '2') fallbackName = 'Trouser';
-          else if (itemCode === '3') fallbackName = 'Blazer';
-          else if (itemCode === '4') fallbackName = 'T-Shirt';
-          else if (itemCode === '5') fallbackName = 'Skirt';
-          map.set(itemCode, {
-            code: itemCode,
-            name: formatItemTitle(fallbackName)
-          });
+      // 2. Resolve item codes from any existing products' art numbers if not already in master
+      (products || []).forEach(p => {
+        if (p.art_number) {
+          const parsed = parseArtNumber(p.art_number, dresses, genders, patterns);
+          const itemCode = parsed.itemCode || parsed.dressCode;
+          if (itemCode && !map.has(itemCode)) {
+            let fallbackName = itemCode;
+            if (itemCode === '1') fallbackName = 'Shirt';
+            else if (itemCode === '2') fallbackName = 'Trouser';
+            else if (itemCode === '3') fallbackName = 'Blazer';
+            else if (itemCode === '4') fallbackName = 'T-Shirt';
+            else if (itemCode === '5') fallbackName = 'Skirt';
+            map.set(itemCode, {
+              code: itemCode,
+              name: formatItemTitle(fallbackName)
+            });
+          }
         }
-      }
+      });
+    } else {
+      // Gender selected: strictly list items that have products for the selected gender
+      (products || []).forEach(p => {
+        if (!doesProductMatchGender(p, filterGender)) return;
+        const parsed = parseArtNumber(p.art_number || '', dresses, genders, patterns);
+        const pItemCode = String(parsed.itemCode || parsed.dressCode || '').trim();
+        const matchedItem = (dresses || []).find(d =>
+          (pItemCode && String(d.code).toLowerCase().trim() === pItemCode.toLowerCase()) ||
+          String(d.id) === String(p.item_id)
+        );
+        const code = String(matchedItem?.code || pItemCode || p.item_id || '').trim();
+        if (!code || map.has(code)) return;
+
+        let rawName = matchedItem?.name || code;
+        if (!matchedItem) {
+          if (code === '1') rawName = 'Shirt';
+          else if (code === '2') rawName = 'Trouser';
+          else if (code === '3') rawName = 'Blazer';
+          else if (code === '4') rawName = 'T-Shirt';
+          else if (code === '5') rawName = 'Skirt';
+        }
+        map.set(code, {
+          code,
+          name: formatItemTitle(rawName)
+        });
+      });
+    }
+
+    const hubIndexMap = new Map<string, number>();
+    (dresses || []).forEach((d: any, idx: number) => {
+      if (d.code) hubIndexMap.set(String(d.code).toLowerCase().trim(), idx);
     });
 
     return Array.from(map.values())
@@ -2370,25 +2424,35 @@ export default function ProductManagement() {
         label: item.name,
         value: item.code
       }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-  }, [dresses, products, genders, patterns]);
+      .sort((a, b) => {
+        const idxA = hubIndexMap.get(String(a.value).toLowerCase().trim()) ?? Number.MAX_SAFE_INTEGER;
+        const idxB = hubIndexMap.get(String(b.value).toLowerCase().trim()) ?? Number.MAX_SAFE_INTEGER;
+        if (idxA !== idxB) return idxA - idxB;
+        return a.label.localeCompare(b.label);
+      });
+  }, [filterGender, dresses, products, genders, patterns]);
 
-  // Specification options for filter: strictly scoped to the selected master garment item
+  // Reset item filter if selected item is not available for the newly selected gender
+  useEffect(() => {
+    if (filterDress !== 'ALL' && !uniqueItemOptions.some(opt => opt.value === filterDress)) {
+      setFilterDress('ALL');
+    }
+  }, [filterGender, uniqueItemOptions, filterDress]);
+
+  // Specification options for filter: strictly scoped to the selected Item (and Gender if selected)
   const uniqueSpecifications = useMemo(() => {
     if (filterDress === 'ALL') return [];
 
     const set = new Set<string>();
     const target = filterDress.toLowerCase().trim();
 
-    // 1. Find the matched item from dresses/art_items
     const matchedItem = (dresses || []).find((d: any) =>
       String(d.code).toLowerCase().trim() === target ||
       String(d.id).toLowerCase().trim() === target ||
       (d.name && d.name.toLowerCase().trim() === target)
     );
 
-    // 2. Add specifications configured in art_item_specifications for this item
-    if (matchedItem && Array.isArray(matchedItem.art_item_specifications)) {
+    if (filterGender === 'ALL' && matchedItem && Array.isArray(matchedItem.art_item_specifications)) {
       matchedItem.art_item_specifications.forEach((s: any) => {
         if (s.name && String(s.name).trim()) {
           set.add(String(s.name).trim());
@@ -2396,34 +2460,36 @@ export default function ProductManagement() {
       });
     }
 
-    // 3. Add specifications from existing products matching this item (handles fallbacks/legacy codes)
+    // Add specifications from products matching the selected Item (and selected Gender when set)
     (products || []).forEach((p) => {
-      const parsed = parseArtNumber(p.art_number || '', dresses, genders, patterns);
-      const pItemCode = (parsed.itemCode || parsed.dressCode || '').toLowerCase().trim();
-      const pMatchedItem = (dresses || []).find(d =>
-        String(d.code).toLowerCase().trim() === pItemCode ||
-        String(d.id) === String(p.item_id)
-      );
-      const itemName = (pMatchedItem?.name || '').toLowerCase().trim();
+      if (!doesProductMatchGender(p, filterGender)) return;
+      if (!doesProductMatchItem(p, filterDress)) return;
 
-      const isMatchingItem =
-        pItemCode === target ||
-        itemName === target ||
-        String(p.item_id).toLowerCase().trim() === target;
-
-      if (isMatchingItem) {
-        const specObj = getItemSpecDisplayName(p, dresses);
-        const specName = specObj?.name || (p as any).specification;
-        if (specName && String(specName).trim()) {
-          set.add(String(specName).trim());
-        }
+      const specObj = getItemSpecDisplayName(p, dresses);
+      const specName = specObj?.name || (p as any).specification;
+      if (specName && String(specName).trim()) {
+        set.add(String(specName).trim());
       }
     });
 
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [filterDress, dresses, products, genders, patterns]);
+    const specOrderMap = new Map<string, number>();
+    if (matchedItem && Array.isArray(matchedItem.art_item_specifications)) {
+      matchedItem.art_item_specifications.forEach((s: any, idx: number) => {
+        if (s.name && String(s.name).trim()) {
+          specOrderMap.set(String(s.name).toLowerCase().trim(), idx);
+        }
+      });
+    }
 
-  // Reset specification filter when item changes or if the selected specification is invalid for the new item
+    return Array.from(set).sort((a, b) => {
+      const idxA = specOrderMap.get(a.toLowerCase().trim()) ?? Number.MAX_SAFE_INTEGER;
+      const idxB = specOrderMap.get(b.toLowerCase().trim()) ?? Number.MAX_SAFE_INTEGER;
+      if (idxA !== idxB) return idxA - idxB;
+      return a.localeCompare(b);
+    });
+  }, [filterGender, filterDress, dresses, products, genders, patterns]);
+
+  // Reset specification filter when item changes or if the selected specification is invalid for the new item/gender
   useEffect(() => {
     if (filterDress === 'ALL') {
       if (filterSpecification !== 'ALL') {
@@ -2439,42 +2505,10 @@ export default function ProductManagement() {
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
       // 1. Gender Filter
-      if (filterGender !== 'ALL') {
-        const targetGender = filterGender.toLowerCase();
-        const pGender = (p.gender || '').toLowerCase();
-        const matchedGenderObj = (genders || []).find(g => 
-          (g.name && g.name.toLowerCase() === targetGender) || 
-          (g.code && g.code.toLowerCase() === targetGender)
-        );
-        const matchCode = matchedGenderObj?.code?.toLowerCase();
-        const matchName = matchedGenderObj?.name?.toLowerCase();
-
-        const matches = pGender === targetGender || 
-          (matchCode && pGender === matchCode) || 
-          (matchName && pGender === matchName);
-
-        if (!matches) return false;
-      }
+      if (!doesProductMatchGender(p, filterGender)) return false;
 
       // 2. Item Filter (filters by distinct master garment item)
-      if (filterDress !== 'ALL') {
-        const target = filterDress.toLowerCase();
-        const parsed = parseArtNumber(p.art_number || '', dresses, genders, patterns);
-        const pItemCode = (parsed.itemCode || parsed.dressCode || '').toLowerCase();
-
-        const matchedItem = (dresses || []).find(d => 
-          String(d.code).toLowerCase() === pItemCode || 
-          String(d.id) === String(p.item_id)
-        );
-        const itemName = (matchedItem?.name || '').toLowerCase();
-
-        const matches = 
-          pItemCode === target || 
-          itemName === target ||
-          String(p.item_id) === target;
-
-        if (!matches) return false;
-      }
+      if (!doesProductMatchItem(p, filterDress)) return false;
 
       // 3. Specification Filter
       if (filterSpecification !== 'ALL') {
@@ -2567,13 +2601,26 @@ export default function ProductManagement() {
 
   const columns: Column<Product>[] = [
     {
+      header: 'Art No.',
+      className: 'whitespace-nowrap !px-2 w-px text-center align-middle',
+      accessor: (p) => (
+        <div className="flex items-center justify-center">
+          <span className="text-sm font-mono font-black text-[#9E1B1D] whitespace-nowrap">
+            {p.art_number || '—'}
+          </span>
+        </div>
+      ),
+      sortValue: (p) => p.art_number
+    },
+    {
       header: 'Item Name',
+      className: 'text-center align-middle',
       accessor: (p) => {
         const fullName = getProductDisplayName(p, dresses, genders);
         const itemImgs = parseImageGallery(p.images);
         const hasImg = itemImgs.length > 0;
         return (
-          <div className="flex items-center gap-3">
+          <div className="flex items-center justify-center gap-3">
             <div
               className={`w-12 h-12 rounded-xl bg-zinc-50 border border-zinc-200 overflow-hidden shrink-0 flex items-center justify-center transition-all ${
                 canViewDetails && hasImg ? 'cursor-zoom-in hover:border-[#9E1B1D]/40 hover:shadow-sm' : ''
@@ -2609,21 +2656,12 @@ export default function ProductManagement() {
       sortValue: (p) => getProductDisplayName(p, dresses, genders)
     },
     {
-      header: 'Art No.',
-      className: 'whitespace-nowrap !px-2 w-px',
-      accessor: (p) => (
-        <span className="text-sm font-mono font-black text-[#9E1B1D] whitespace-nowrap">
-          {p.art_number || '—'}
-        </span>
-      ),
-      sortValue: (p) => p.art_number
-    },
-    {
       header: 'Description',
+      className: 'text-center align-middle',
       accessor: (p) => {
         const descText = formatSpecificationDisplay(p.description, '—');
         return (
-          <div className="max-w-xs">
+          <div className="max-w-xs mx-auto text-center">
             <p className="text-xs font-medium text-zinc-600 line-clamp-2" title={descText}>
               {descText}
             </p>
@@ -2634,14 +2672,17 @@ export default function ProductManagement() {
     },
     {
       header: 'Base Size',
+      className: 'text-center align-middle',
       accessor: (p) => (
-        p.base_size ? (
-          <span className="px-3 py-1 bg-zinc-100 border border-zinc-200 rounded-xl text-xs font-black text-zinc-900">
-            {p.base_size}
-          </span>
-        ) : (
-          <span className="text-xs text-zinc-350 italic">—</span>
-        )
+        <div className="flex items-center justify-center">
+          {p.base_size ? (
+            <span className="px-3 py-1 bg-zinc-100 border border-zinc-200 rounded-xl text-xs font-black text-zinc-900">
+              {p.base_size}
+            </span>
+          ) : (
+            <span className="text-xs text-zinc-350 italic">—</span>
+          )}
+        </div>
       ),
       sortValue: (p) => p.base_size || ''
     }
@@ -2649,7 +2690,7 @@ export default function ProductManagement() {
 
   if (isAdding) {
     return (
-      <div className="py-10 animate-in zoom-in duration-500">
+      <div className="py-6 px-2 sm:px-4 animate-in zoom-in duration-500">
         <DynamicForm
           title={editingProduct ? "Edit Product Details" : "New Product Specification"}
           subtitle={editingProduct ? `Refining ${getProductDisplayName(editingProduct, dresses, genders)}` : "Define a new article for the catalog"}
@@ -2661,6 +2702,7 @@ export default function ProductManagement() {
           }}
           submitLabel={editingProduct ? "Save Updates" : "Register Product"}
           columns={2}
+          maxWidthClass="max-w-7xl 2xl:max-w-[1440px] w-full"
         />
       </div>
     );
@@ -2704,12 +2746,6 @@ export default function ProductManagement() {
             onUserReport={() => userReportTriggerRef.current?.()}
             userReportLabel="My Report"
             extraActions={[
-              {
-                label: 'Product Categories',
-                description: 'Garment & Product Types',
-                href: '/admin/product-types',
-                icon: <FolderTree size={16} className="text-[#9E1B1D]" />
-              },
               {
                 label: 'ART Number Hub',
                 description: 'Prefixes, Patterns & Fits',

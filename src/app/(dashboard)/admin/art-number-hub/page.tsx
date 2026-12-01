@@ -9,7 +9,7 @@ import { Select } from '@/components/ui/Select';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import {
   Plus, Trash2, Edit2, ArrowRight, Scissors, UserCheck, Palette,
-  Hash, Sparkles, RefreshCw, Eye, Tag, ListPlus, X, Check, FolderTree
+  Hash, Sparkles, RefreshCw, Eye, Tag, ListPlus, X, Check, FolderTree, GripVertical, Search
 } from 'lucide-react';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
@@ -121,6 +121,46 @@ export default function ArtNumberHubPage() {
   const [specDesc, setSpecDesc] = useState('');
   const [editingSpecId, setEditingSpecId] = useState<number | null>(null);
   const [isSavingSpec, setIsSavingSpec] = useState(false);
+
+  // Drag-and-drop reordering states for Items tab
+  const [draggedItemId, setDraggedItemId] = useState<number | null>(null);
+  const [dragOverItemId, setDragOverItemId] = useState<number | null>(null);
+  const [itemSearch, setItemSearch] = useState('');
+  const [isReordering, setIsReordering] = useState(false);
+
+  const handleDropReorder = async (targetId: number) => {
+    if (!draggedItemId || draggedItemId === targetId) {
+      setDraggedItemId(null);
+      setDragOverItemId(null);
+      return;
+    }
+    const prevItems = [...items];
+    const fromIdx = prevItems.findIndex(it => it.id === draggedItemId);
+    const toIdx = prevItems.findIndex(it => it.id === targetId);
+    if (fromIdx < 0 || toIdx < 0) {
+      setDraggedItemId(null);
+      setDragOverItemId(null);
+      return;
+    }
+    const reordered = [...prevItems];
+    const [moved] = reordered.splice(fromIdx, 1);
+    reordered.splice(toIdx, 0, moved);
+    setItems(reordered);
+    setDraggedItemId(null);
+    setDragOverItemId(null);
+    setIsReordering(true);
+    try {
+      await api.put('/art-number-hub/items/reorder', {
+        orderedIds: reordered.map(it => it.id)
+      });
+      toast.success('Item display order updated');
+    } catch (err: any) {
+      setItems(prevItems);
+      toast.error(err.response?.data?.error || 'Failed to save item order');
+    } finally {
+      setIsReordering(false);
+    }
+  };
 
   const fetchAllData = async () => {
     setIsLoading(true);
@@ -400,7 +440,6 @@ export default function ArtNumberHubPage() {
           </div>
           <div>
             <p className="font-black text-sm tracking-tight text-zinc-900">{it.name}</p>
-            <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-0.5">UID: ITM-{it.id}</p>
           </div>
         </div>
       )
@@ -478,24 +517,24 @@ export default function ArtNumberHubPage() {
   const genderColumns: Column<Gender>[] = [
     {
       header: 'Gender Code',
+      className: 'text-center',
       accessor: (g) => (
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 bg-[#FFF1F1] rounded-2xl flex items-center justify-center text-[#C82A2B] border border-[#C82A2B]/15 shadow-sm font-black text-lg">
+        <div className="inline-flex items-center justify-center gap-3">
+          <div className="w-11 h-11 bg-[#FFF1F1] rounded-2xl flex items-center justify-center text-[#C82A2B] border border-[#C82A2B]/15 shadow-sm font-black text-base shrink-0">
             {g.code}
           </div>
-          <div>
-            <p className="font-black text-sm tracking-tight text-zinc-900">{g.name}</p>
-            <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-0.5">UID: GND-{g.id}</p>
-          </div>
+          <span className="font-black text-sm tracking-tight text-zinc-900">{g.name}</span>
         </div>
       )
     },
     {
       header: 'Gender Description',
+      className: 'text-center',
       accessor: (g) => <span className="text-sm font-bold text-zinc-900">{g.name}</span>
     },
     {
       header: 'Registered',
+      className: 'text-center',
       accessor: (g) => (
         <p className="text-xs font-bold text-zinc-500">
           {formatDate(g.created_at)}
@@ -504,8 +543,9 @@ export default function ArtNumberHubPage() {
     },
     {
       header: 'Actions',
+      className: 'text-center',
       accessor: (g) => (
-        <div className="flex items-center gap-3">
+        <div className="inline-flex items-center justify-center gap-3">
           <button
             onClick={() => startEdit(g)}
             className="w-10 h-10 rounded-xl bg-[#FFF1F1] text-[#9E1B1D] hover:bg-[#C82A2B] hover:text-white transition-all flex items-center justify-center border border-[#C82A2B]/20 cursor-pointer"
@@ -526,24 +566,24 @@ export default function ArtNumberHubPage() {
   const patternColumns: Column<Pattern>[] = [
     {
       header: 'Pattern Code',
+      className: 'text-center',
       accessor: (p) => (
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 bg-[#FFF1F1] rounded-2xl flex items-center justify-center text-[#C82A2B] border border-[#C82A2B]/15 shadow-sm">
+        <div className="inline-flex items-center justify-center gap-3">
+          <div className="w-11 h-11 bg-[#FFF1F1] rounded-2xl flex items-center justify-center text-[#C82A2B] border border-[#C82A2B]/15 shadow-sm shrink-0">
             <Palette size={20} />
           </div>
-          <div>
-            <p className="font-black text-sm tracking-tight text-zinc-900">{p.code}</p>
-            <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-0.5">UID: PAT-{p.id}</p>
-          </div>
+          <span className="font-black text-sm tracking-tight text-zinc-900">{p.code}</span>
         </div>
       )
     },
     {
       header: 'Pattern Name',
+      className: 'text-center',
       accessor: (p) => <span className="text-sm font-bold text-zinc-900">{p.name}</span>
     },
     {
       header: 'Registered',
+      className: 'text-center',
       accessor: (p) => (
         <p className="text-xs font-bold text-zinc-500">
           {formatDate(p.created_at)}
@@ -552,8 +592,9 @@ export default function ArtNumberHubPage() {
     },
     {
       header: 'Actions',
+      className: 'text-center',
       accessor: (p) => (
-        <div className="flex items-center gap-3">
+        <div className="inline-flex items-center justify-center gap-3">
           <button
             onClick={() => startEdit(p)}
             className="w-10 h-10 rounded-xl bg-[#FFF1F1] text-[#9E1B1D] hover:bg-[#C82A2B] hover:text-white transition-all flex items-center justify-center border border-[#C82A2B]/20 cursor-pointer"
@@ -574,20 +615,19 @@ export default function ArtNumberHubPage() {
   const fitColumns: Column<Fit>[] = [
     {
       header: 'Fit Code',
+      className: 'text-center',
       accessor: (f) => (
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 bg-purple-50 rounded-2xl flex items-center justify-center text-purple-600 border border-purple-100 shadow-sm">
+        <div className="inline-flex items-center justify-center gap-3">
+          <div className="w-11 h-11 bg-purple-50 rounded-2xl flex items-center justify-center text-purple-600 border border-purple-100 shadow-sm shrink-0">
             <Sparkles size={20} />
           </div>
-          <div>
-            <p className="font-black text-sm tracking-tight text-zinc-900">{f.code}</p>
-            <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-0.5">UID: FIT-{f.id}</p>
-          </div>
+          <span className="font-black text-sm tracking-tight text-zinc-900">{f.code}</span>
         </div>
       )
     },
     {
       header: 'Fit Name / Description',
+      className: 'text-center',
       accessor: (f) => (
         <div>
           <span className="text-sm font-bold text-zinc-900">{f.name}</span>
@@ -597,6 +637,7 @@ export default function ArtNumberHubPage() {
     },
     {
       header: 'Registered',
+      className: 'text-center',
       accessor: (f) => (
         <p className="text-xs font-bold text-zinc-500">
           {formatDate(f.created_at)}
@@ -605,8 +646,9 @@ export default function ArtNumberHubPage() {
     },
     {
       header: 'Actions',
+      className: 'text-center',
       accessor: (f) => (
-        <div className="flex items-center gap-3">
+        <div className="inline-flex items-center justify-center gap-3">
           <button
             onClick={() => startEdit(f)}
             className="w-10 h-10 rounded-xl bg-[#FFF1F1] text-[#9E1B1D] hover:bg-[#C82A2B] hover:text-white transition-all flex items-center justify-center border border-[#C82A2B]/20 cursor-pointer"
@@ -627,18 +669,18 @@ export default function ArtNumberHubPage() {
   const registryColumns: Column<ArtNumber>[] = [
     {
       header: 'Generated Art Number',
-      className: 'whitespace-nowrap',
+      className: 'whitespace-nowrap text-center',
       accessor: (an) => (
-        <div className="flex flex-col whitespace-nowrap">
+        <div className="inline-flex flex-col items-center whitespace-nowrap">
           <span className="px-3.5 py-1.5 bg-zinc-900 text-red-400 rounded-full font-black text-sm tracking-widest border border-zinc-800 whitespace-nowrap w-fit font-mono shadow-sm">
             {an.code}
           </span>
-          <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-1 ml-1 whitespace-nowrap">UID: ART-{an.id}</p>
         </div>
       )
     },
     {
       header: 'Product Format (Gender Item Spec)',
+      className: 'text-center',
       accessor: (an) => {
         const itemObj = an.art_items || an.art_dresses;
         const specObj = an.art_item_specifications;
@@ -651,7 +693,7 @@ export default function ArtNumberHubPage() {
 
         const fullTitle = [genderName, cleanItemName, specName].filter(Boolean).join(' ');
         return (
-          <div className="flex flex-col">
+          <div className="flex flex-col items-center">
             <span className="font-black text-sm text-zinc-900 tracking-tight">{fullTitle || '—'}</span>
             <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Gender · Item · Specification</span>
           </div>
@@ -659,36 +701,8 @@ export default function ArtNumberHubPage() {
       }
     },
     {
-      header: 'Component Breakdown',
-      accessor: (an) => {
-        const itemObj = an.art_items || an.art_dresses;
-        const specObj = an.art_item_specifications;
-        return (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-0.5 bg-[#FFF1F1] border border-[#C82A2B]/15 rounded text-[10px] font-bold text-zinc-900">
-              Item: <strong className="font-black text-[#9E1B1D]">{itemObj?.code || '—'}</strong> ({itemObj?.name || '—'})
-            </span>
-            {specObj && (
-              <span className="px-2.5 py-0.5 bg-amber-50 border border-amber-200 rounded text-[10px] font-bold text-zinc-900">
-                Spec: <strong className="font-black text-amber-700">[{specObj.code}]</strong> {specObj.name}
-              </span>
-            )}
-            <span className="px-2.5 py-0.5 bg-zinc-500/10 border border-zinc-500/10 rounded text-[10px] font-bold text-zinc-900">
-              Gender: <strong className="font-black text-zinc-500">{an.art_genders?.code || '—'}</strong> ({an.art_genders?.name || '—'})
-            </span>
-            <span className="px-2.5 py-0.5 bg-zinc-50 border border-zinc-100 rounded text-[10px] font-bold text-zinc-900">
-              Pattern: <strong className="font-black text-zinc-700">{an.art_patterns?.code || '—'}</strong> ({an.art_patterns?.name || '—'})
-            </span>
-            <span className="px-2.5 py-0.5 bg-purple-50 border border-purple-100 rounded text-[10px] font-bold text-zinc-900">
-              Fit: <strong className="font-black text-purple-700">{an.art_fits?.code || (an.fit ? an.fit.slice(0, 1).toUpperCase() : 'R')}</strong>
-              {an.allowance ? ` (+${an.allowance}")` : ''}
-            </span>
-          </div>
-        );
-      }
-    },
-    {
       header: 'Base Size',
+      className: 'text-center',
       accessor: (an) => (
         <span className="px-2.5 py-1 bg-amber-50 border border-amber-200 rounded-xl text-[11px] font-black text-amber-700 font-mono">
           {an.base_size || '—'}
@@ -696,18 +710,10 @@ export default function ArtNumberHubPage() {
       )
     },
     {
-      header: 'Fit & Allowance',
-      accessor: (an) => (
-        <span className="px-2.5 py-1 rounded-xl text-[10px] font-black uppercase border bg-blue-50 text-blue-700 border-blue-100">
-          {an.art_fits ? `[${an.art_fits.code}] ${an.art_fits.name}` : (an.fit || 'Regular Fit')}
-          {an.allowance ? ` • ${an.allowance}" allowance` : ''}
-        </span>
-      )
-    },
-    {
       header: 'Actions',
+      className: 'text-center',
       accessor: (an) => (
-        <div className="flex items-center gap-3">
+        <div className="inline-flex items-center justify-center gap-3">
           <button
             onClick={() => setDeleteCandidate({ type: 'registry', id: an.id, code: an.code })}
             className="w-10 h-10 rounded-xl bg-red-50 text-red-500 hover:bg-red-500 hover:text-white transition-all flex items-center justify-center border border-red-100 cursor-pointer"
@@ -1132,8 +1138,178 @@ export default function ArtNumberHubPage() {
         </div>
       )}
 
-      {/* Main DataTable Display */}
-      {!isAdding && (
+      {/* Main DataTable Display (or Drag-and-Drop Reorderable Table for Items) */}
+      {!isAdding && activeTab === 'items' && (
+        <div className="bg-white rounded-[2.5rem] border border-gray-100 shadow-sm p-6 animate-in fade-in duration-500">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+            <div className="relative flex-1 max-w-md">
+              <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={itemSearch}
+                onChange={(e) => setItemSearch(e.target.value)}
+                placeholder={getSearchPlaceholder()}
+                className="w-full pl-10 pr-4 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-gray-900/10 focus:border-gray-400 transition-all"
+              />
+            </div>
+            <div className="flex items-center gap-3 text-xs text-gray-500">
+              {itemSearch.trim() ? (
+                <span>Clear search to drag and reorder items</span>
+              ) : (
+                <span>Drag rows by the handle to reorder how items appear in filters &amp; dropdowns</span>
+              )}
+              {isReordering && (
+                <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 font-medium border border-amber-200">
+                  Saving order...
+                </span>
+              )}
+            </div>
+          </div>
+
+          {isLoading ? (
+            <div className="py-12 text-center text-sm text-gray-400">Loading items...</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-gray-100 text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                    <th className="py-3 px-3 w-16">#</th>
+                    <th className="py-3 px-4">Item Code</th>
+                    <th className="py-3 px-4">Item Specifications</th>
+                    <th className="py-3 px-4">Registered</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {(getActiveData() as Item[])
+                    .filter((it) => {
+                      const q = itemSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      const specsText = (it.art_item_specifications || [])
+                        .map((s) => `${s.code} ${s.name}`)
+                        .join(' ')
+                        .toLowerCase();
+                      return (
+                        it.code.toLowerCase().includes(q) ||
+                        (it.name || '').toLowerCase().includes(q) ||
+                        specsText.includes(q)
+                      );
+                    })
+                    .map((it, idx) => {
+                      const canDrag = !itemSearch.trim() && !isReordering;
+                      const isDragging = draggedItemId === it.id;
+                      const isDragOver = dragOverItemId === it.id && draggedItemId !== it.id;
+                      const specs = it.art_item_specifications || [];
+                      return (
+                        <tr
+                          key={it.id}
+                          draggable={canDrag}
+                          onDragStart={() => {
+                            if (!canDrag) return;
+                            setDraggedItemId(it.id);
+                          }}
+                          onDragOver={(e) => {
+                            if (!canDrag) return;
+                            e.preventDefault();
+                            if (dragOverItemId !== it.id) {
+                              setDragOverItemId(it.id);
+                            }
+                          }}
+                          onDragLeave={() => {
+                            if (dragOverItemId === it.id) {
+                              setDragOverItemId(null);
+                            }
+                          }}
+                          onDrop={(e) => {
+                            if (!canDrag) return;
+                            e.preventDefault();
+                            handleDropReorder(it.id);
+                          }}
+                          onDragEnd={() => {
+                            setDraggedItemId(null);
+                            setDragOverItemId(null);
+                          }}
+                          className={`transition-colors ${
+                            isDragging
+                              ? 'opacity-50 bg-gray-50'
+                              : isDragOver
+                                ? 'bg-blue-50/70 ring-2 ring-inset ring-blue-300'
+                                : 'hover:bg-gray-50/80'
+                          }`}
+                        >
+                          <td className="py-3.5 px-3">
+                            <div
+                              className={`inline-flex items-center gap-1.5 text-xs font-semibold text-gray-400 ${
+                                canDrag ? 'cursor-grab active:cursor-grabbing hover:text-gray-700' : 'opacity-50 cursor-default'
+                              }`}
+                              title={canDrag ? 'Drag to reorder' : 'Clear search to reorder'}
+                            >
+                              <GripVertical className="w-4 h-4" />
+                              <span>{idx + 1}</span>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <div className="flex flex-col">
+                              <span className="font-mono text-xs font-bold text-gray-900">{it.code}</span>
+                              <span className="text-sm font-medium text-gray-700">{it.name}</span>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {specs.length === 0 ? (
+                                <span className="text-xs text-gray-400 italic">No specifications</span>
+                              ) : (
+                                specs.map((s) => (
+                                  <span
+                                    key={s.id}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs bg-gray-100 text-gray-700 border border-gray-200"
+                                  >
+                                    <span className="font-mono font-semibold text-gray-900">{s.code}</span>
+                                    <span>{s.name}</span>
+                                  </span>
+                                ))
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleOpenSpecModal(it)}
+                                className="text-xs font-semibold text-blue-600 hover:text-blue-700 px-2 py-0.5 rounded-md hover:bg-blue-50 transition-colors"
+                              >
+                                + Manage
+                              </button>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4 text-xs text-gray-500">
+                            {formatDate(it.created_at)}
+                          </td>
+                          <td className="py-3.5 px-4 text-right">
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => startEdit(it)}
+                                className="px-2.5 py-1 text-xs font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeleteCandidate({ type: 'items', id: it.id, code: it.code })}
+                                className="px-2.5 py-1 text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {!isAdding && activeTab !== 'items' && (
         <div className="bg-white rounded-[2.5rem] animate-in fade-in duration-500">
           <DataTable
             columns={getActiveColumns() as any}
