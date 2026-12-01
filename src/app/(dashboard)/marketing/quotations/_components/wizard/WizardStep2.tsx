@@ -1,8 +1,8 @@
 'use client';
 import { Select } from '@/components/ui/Select';
 
-import React, { useState } from 'react';
-import { Plus, CheckCircle2, Clock, AlertTriangle, Layers, Trash2, Package, Zap, Users, GraduationCap, RefreshCw, Hash } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { Plus, CheckCircle2, Clock, AlertTriangle, Layers, Trash2, Package, Zap, Users, GraduationCap, RefreshCw, Hash, ScanBarcode, Camera, X } from 'lucide-react';
 import { ProductType, TemplateLineItem, ManualItem, ItemKind } from '../../page';
 import toast from '@/components/ui/toast';
 import api from '@/lib/api';
@@ -10,7 +10,7 @@ import { convertFabricMetersByWidth } from '../../_lib/fabricWidthConverter';
 import { formatFabricDisplayName } from '@/lib/fabricFormatter';
 import { formatSpecificationDisplay } from '@/lib/formatters';
 import { generateDefaultSizeMatrix, normalizeSize, getGarmentDimensions } from '@/lib/sizing';
-import { getItemKind, createBlankLine, getLineError, parseQty, ITEM_KIND_LABELS, newLocalId, formatProductDisplayName, formatSpecificationDisplayName, getLineDisplayView } from '../../_lib/itemLines';
+import { getItemKind, createBlankLine, getLineError, parseQty, ITEM_KIND_LABELS, newLocalId, formatProductDisplayName, formatSpecificationDisplayName, getLineDisplayView, normalizeBrandTier, BRAND_TIER_LABELS } from '../../_lib/itemLines';
 import ItemLinesTable, { ItemLineView } from './ItemLinesTable';
 import ItemLineModal from './ItemLineModal';
 
@@ -21,6 +21,12 @@ const parseMaterialsField = (rawText: string | undefined | null) => {
     return { type: match[1].trim(), materials: match[2].trim() };
   }
   return { type: '', materials: rawText };
+};
+
+const hasMatrixRowValues = (row: any): boolean => {
+  if (!row || typeof row !== 'object') return false;
+  return ['main_fabric', 'attachment_fabric1', 'attachment_fabric2', 'button_count', 'thread_count']
+    .some(k => row[k] !== undefined && row[k] !== null && String(row[k]).trim() !== '');
 };
 
 export const resolveClassConsumption = (prod: any, deptName: string) => {
@@ -36,49 +42,59 @@ export const resolveClassConsumption = (prod: any, deptName: string) => {
   }
 
   const matrix = prod.class_fabric_consumption;
-  let clean = (deptName || '').replace(/\(boys\)|\(girls\)|boys|girls/gi, '').trim();
-  clean = clean.replace(/[-_]\s*[A-Za-z0-9]$/, '').trim();
+  const rawDept = (deptName || '').trim();
+  if (!rawDept) return null;
 
-  if (matrix[deptName]) return matrix[deptName];
-  if (matrix[clean]) return matrix[clean];
+  // Strip gender markers and parenthesized division names while keeping numeric class grades (e.g. Class-5)
+  const noGender = rawDept.replace(/\(boys\)|\(girls\)|\bboys\b|\bgirls\b/gi, '').trim();
+  const noParen = noGender.replace(/\([^)]*\)/g, '').trim();
+  const clean = noParen.replace(/[-_]\s*[A-Za-z]$/i, '').trim();
+
+  const tryRow = (candidate: any) => (hasMatrixRowValues(candidate) ? candidate : null);
+
+  if (tryRow(matrix[rawDept])) return matrix[rawDept];
+  if (tryRow(matrix[noGender])) return matrix[noGender];
+  if (tryRow(matrix[noParen])) return matrix[noParen];
+  if (tryRow(matrix[clean])) return matrix[clean];
+
+  const lower = clean.toLowerCase();
+  const isCollegeHint = lower.includes('college') || /^c\s*\d+$/i.test(lower);
 
   const numMatch = clean.match(/(\d+)/);
   if (numMatch) {
     const gradeNum = numMatch[1];
-    const candidateKeys = [
-      `CLASS_${gradeNum}`,
-      `Class ${gradeNum}`,
-      `Class${gradeNum}`,
-      `Grade ${gradeNum}`,
-      `Grade${gradeNum}`,
-      `COLLEGE_${gradeNum}`,
-      `College ${gradeNum}`,
-      `C${gradeNum}`,
-      gradeNum
-    ];
+    const collegeKeys = [`COLLEGE_${gradeNum}`, `College ${gradeNum}`, `C${gradeNum}`];
+    const classKeys = [`CLASS_${gradeNum}`, `Class ${gradeNum}`, `Class${gradeNum}`, `Grade ${gradeNum}`, `Grade${gradeNum}`, gradeNum];
+    const candidateKeys = isCollegeHint ? [...collegeKeys, ...classKeys] : [...classKeys, ...collegeKeys];
+
     for (const ck of candidateKeys) {
-      const foundKey = Object.keys(matrix).find(k => k.toLowerCase().replace(/[\s_]+/g, '') === ck.toLowerCase().replace(/[\s_]+/g, ''));
-      if (foundKey && matrix[foundKey]) return matrix[foundKey];
+      const foundKey = Object.keys(matrix).find(k => !k.startsWith('_') && k.toLowerCase().replace(/[\s_]+/g, '') === ck.toLowerCase().replace(/[\s_]+/g, ''));
+      if (foundKey && tryRow(matrix[foundKey])) return matrix[foundKey];
     }
   }
 
-  const lower = clean.toLowerCase();
   for (const k of Object.keys(matrix)) {
+    if (k.startsWith('_')) continue;
     const lk = k.toLowerCase();
-    if (lower.includes('nur') && lk.includes('nur')) return matrix[k];
-    if (lower.includes('lkg') && lk.includes('lkg')) return matrix[k];
-    if (lower.includes('ukg') && lk.includes('ukg')) return matrix[k];
-    if (lower.includes('kg') && lk.includes('kg')) return matrix[k];
+    if (lower.includes('nur') && lk.includes('nur') && tryRow(matrix[k])) return matrix[k];
+    if (lower.includes('lkg') && lk.includes('lkg') && tryRow(matrix[k])) return matrix[k];
+    if (lower.includes('ukg') && lk.includes('ukg') && tryRow(matrix[k])) return matrix[k];
+    if (lower.includes('kg') && lk.includes('kg') && tryRow(matrix[k])) return matrix[k];
   }
 
-  const strippedClean = clean.toLowerCase().replace(/[\s_]+/g, '');
-  const matchedKey = Object.keys(matrix).find(k => {
-    const strippedK = k.toLowerCase().replace(/[\s_]+/g, '');
-    return strippedClean === strippedK || strippedClean.includes(strippedK) || strippedK.includes(strippedClean);
-  });
-  if (matchedKey && matrix[matchedKey]) return matrix[matchedKey];
+  const strippedClean = lower.replace(/[\s_-]+/g, '');
+  if (strippedClean) {
+    const matchedKey = Object.keys(matrix).find(k => {
+      if (k.startsWith('_')) return false;
+      const strippedK = k.toLowerCase().replace(/[\s_-]+/g, '');
+      return (strippedClean === strippedK || strippedClean.includes(strippedK) || strippedK.includes(strippedClean)) && hasMatrixRowValues(matrix[k]);
+    });
+    if (matchedKey && tryRow(matrix[matchedKey])) return matrix[matchedKey];
+  }
 
-  if (matrix['CORPORATE'] || matrix['Corporate']) return matrix['CORPORATE'] || matrix['Corporate'];
+  if (lower.includes('corp') && tryRow(matrix['CORPORATE'] || matrix['Corporate'])) {
+    return matrix['CORPORATE'] || matrix['Corporate'];
+  }
 
   return null;
 };
@@ -141,14 +157,33 @@ export const getClassWiseAverage = (prod: any) => {
 
   const formatMeters = (avg: number) => (Math.round(avg * 100) / 100).toString();
   const formatCount = (avg: number) => (Math.round(avg * 10) / 10).toString();
+  const formatNaturalCount = (avg: number) => Math.max(1, Math.round(avg)).toString();
 
   return {
     main_fabric: cntMain > 0 ? formatMeters(sumMain / cntMain) : null,
     attachment_fabric1: cntAtt1 > 0 ? formatMeters(sumAtt1 / cntAtt1) : null,
     attachment_fabric2: cntAtt2 > 0 ? formatMeters(sumAtt2 / cntAtt2) : null,
-    button_count: cntBtn > 0 ? formatCount(sumBtn / cntBtn) : null,
+    button_count: cntBtn > 0 ? formatNaturalCount(sumBtn / cntBtn) : null,
     thread_count: cntThr > 0 ? formatCount(sumThr / cntThr) : null,
   };
+};
+
+export const isPcsUom = (uom?: string | null): boolean => {
+  const u = String(uom || '').trim().toLowerCase();
+  return u === 'pcs' || u === 'pc' || u === 'piece' || u === 'pieces' || u === 'no' || u === 'nos';
+};
+
+export const sanitizeNaturalNumberInput = (raw: string): string => {
+  const digits = String(raw || '').replace(/[^\d]/g, '');
+  return digits.replace(/^0+(?=\d)/, '');
+};
+
+export const toNaturalNumberString = (val: unknown, fallback = '1'): string => {
+  const s = String(val ?? '').trim();
+  if (!s) return fallback;
+  const n = parseFloat(s);
+  if (isNaN(n) || n <= 0) return fallback;
+  return String(Math.max(1, Math.round(n)));
 };
 
 export const DEFAULT_TRIM_CATEGORIES = [
@@ -278,31 +313,32 @@ export const getAutoProductDefaults = ({
   let resolvedAtt2 = '';
   let resolvedBtn = '';
   let resolvedThr = '';
+  let matchedSpecific = false;
 
-  if (isSchool) {
-    let matchedSpecific = false;
-    if (deptName) {
-      const specific = resolveClassConsumption(prod, deptName);
-      if (specific) {
-        matchedSpecific = true;
-        if (specific.main_fabric !== null && specific.main_fabric !== undefined && specific.main_fabric !== '') {
-          resolvedMain = String(specific.main_fabric);
-        }
-        if (specific.attachment_fabric1 !== null && specific.attachment_fabric1 !== undefined && specific.attachment_fabric1 !== '') {
-          resolvedAtt1 = String(specific.attachment_fabric1);
-        }
-        if (specific.attachment_fabric2 !== null && specific.attachment_fabric2 !== undefined && specific.attachment_fabric2 !== '') {
-          resolvedAtt2 = String(specific.attachment_fabric2);
-        }
-        if (specific.button_count !== null && specific.button_count !== undefined && specific.button_count !== '') {
-          resolvedBtn = String(specific.button_count);
-        }
-        if (specific.thread_count !== null && specific.thread_count !== undefined && specific.thread_count !== '') {
-          resolvedThr = String(specific.thread_count);
-        }
+  // Always check measurement matrix whenever a department name matches a row in class_fabric_consumption
+  if (deptName) {
+    const specific = resolveClassConsumption(prod, deptName);
+    if (specific) {
+      matchedSpecific = true;
+      if (specific.main_fabric !== null && specific.main_fabric !== undefined && specific.main_fabric !== '') {
+        resolvedMain = String(specific.main_fabric);
+      }
+      if (specific.attachment_fabric1 !== null && specific.attachment_fabric1 !== undefined && specific.attachment_fabric1 !== '') {
+        resolvedAtt1 = String(specific.attachment_fabric1);
+      }
+      if (specific.attachment_fabric2 !== null && specific.attachment_fabric2 !== undefined && specific.attachment_fabric2 !== '') {
+        resolvedAtt2 = String(specific.attachment_fabric2);
+      }
+      if (specific.button_count !== null && specific.button_count !== undefined && specific.button_count !== '') {
+        resolvedBtn = String(specific.button_count);
+      }
+      if (specific.thread_count !== null && specific.thread_count !== undefined && specific.thread_count !== '') {
+        resolvedThr = String(specific.thread_count);
       }
     }
+  }
 
+  if (isSchool) {
     if (!matchedSpecific || !resolvedMain) {
       // Calculate class-wise average
       const avg = getClassWiseAverage(prod);
@@ -322,13 +358,13 @@ export const getAutoProductDefaults = ({
     if (!resolvedBtn) resolvedBtn = baseBtnCount;
     if (!resolvedThr) resolvedThr = baseThrCount;
   } else {
-    // Non-school: load average data given while creating product
+    // Non-school: use matrix match if found, else load corporate/average data given while creating product
     const corpObj = prod.class_fabric_consumption?.CORPORATE || prod.class_fabric_consumption?.Corporate || {};
-    resolvedMain = baseMainMeters || (corpObj.main_fabric ? String(corpObj.main_fabric) : '');
-    resolvedAtt1 = baseAtt1Meters || (corpObj.attachment_fabric1 ? String(corpObj.attachment_fabric1) : '');
-    resolvedAtt2 = baseAtt2Meters || (corpObj.attachment_fabric2 ? String(corpObj.attachment_fabric2) : '');
-    resolvedBtn = baseBtnCount || (corpObj.button_count ? String(corpObj.button_count) : '');
-    resolvedThr = baseThrCount || (corpObj.thread_count ? String(corpObj.thread_count) : '1');
+    if (!resolvedMain) resolvedMain = baseMainMeters || (corpObj.main_fabric ? String(corpObj.main_fabric) : '');
+    if (!resolvedAtt1) resolvedAtt1 = baseAtt1Meters || (corpObj.attachment_fabric1 ? String(corpObj.attachment_fabric1) : '');
+    if (!resolvedAtt2) resolvedAtt2 = baseAtt2Meters || (corpObj.attachment_fabric2 ? String(corpObj.attachment_fabric2) : '');
+    if (!resolvedBtn) resolvedBtn = baseBtnCount || (corpObj.button_count ? String(corpObj.button_count) : '');
+    if (!resolvedThr) resolvedThr = baseThrCount || (corpObj.thread_count ? String(corpObj.thread_count) : '1');
   }
 
   // Universal fallbacks if still empty
@@ -346,15 +382,46 @@ export const getAutoProductDefaults = ({
   }
   if (!resolvedMain) resolvedMain = baseMainMeters;
 
-  // Fabrics and trims are only selected when the user explicitly selects them
+  // Populate width-calibrated baseline & initial display meters from matrix/product;
+  // attachment fabric slots only reveal when configured on the Readymade product.
+  const hasAtt1Slot =
+    baseAttFabrics.length >= 1 ||
+    Boolean(prod.attachment_fabric1_id) ||
+    (resolvedAtt1 !== '' && parseFloat(resolvedAtt1) > 0);
+  const hasAtt2Slot =
+    baseAttFabrics.length >= 2 ||
+    Boolean(prod.attachment_fabric2_id) ||
+    (resolvedAtt2 !== '' && parseFloat(resolvedAtt2) > 0);
+  const extraAttachmentFabrics =
+    baseAttFabrics.length > 2
+      ? baseAttFabrics.slice(2).map((ef: any, idx: number) => {
+          const efMeters = ef?.meters !== undefined && ef?.meters !== null && ef?.meters !== '' ? String(ef.meters) : '';
+          return {
+            id: ef?.id || `extra_${idx + 3}`,
+            role: ef?.role || `Attachment ${idx + 3}`,
+            fabric_id: '',
+            meters: efMeters,
+            base_meters: efMeters,
+            rate: '0.00',
+            sam: efMeters && parseFloat(efMeters) > 0 ? '6.777' : ''
+          };
+        })
+      : [];
+
   return {
     base_main_fabric_meters: resolvedMain,
-    main_fabric_meters: '',
-    base_attachment_fabric1_meters: resolvedAtt1,
-    attachment_fabric1_meters: '',
-    base_attachment_fabric2_meters: resolvedAtt2,
-    attachment_fabric2_meters: '',
-    button_count: resolvedBtn || '',
+    main_fabric_meters: resolvedMain || '',
+    base_attachment_fabric1_meters: hasAtt1Slot ? resolvedAtt1 : '',
+    attachment_fabric1_meters: hasAtt1Slot ? (resolvedAtt1 || '') : '',
+    base_attachment_fabric2_meters: hasAtt2Slot ? resolvedAtt2 : '',
+    attachment_fabric2_meters: hasAtt2Slot ? (resolvedAtt2 || '') : '',
+    show_att_fabric1: hasAtt1Slot,
+    show_att_fabric2: hasAtt2Slot,
+    att_fabric1_role: baseAttFabrics[0]?.role ? String(baseAttFabrics[0].role) : '',
+    att_fabric2_role: baseAttFabrics[1]?.role ? String(baseAttFabrics[1].role) : '',
+    extra_attachment_fabrics: extraAttachmentFabrics,
+    matched_matrix: matchedSpecific,
+    button_count: resolvedBtn ? toNaturalNumberString(resolvedBtn, '') : '',
     thread_count: resolvedThr || '',
     button_uom: 'pcs',
     thread_uom: 'spools',
@@ -366,8 +433,8 @@ export const getAutoProductDefaults = ({
     trims: [],
     sam_value: prod.sam_value !== null && prod.sam_value !== undefined ? String(prod.sam_value) : '',
     main_fabric_sam: '6.777',
-    attachment_fabric1_sam: (resolvedAtt1 && resolvedAtt1 !== '0') ? '6.777' : '',
-    attachment_fabric2_sam: (resolvedAtt2 && resolvedAtt2 !== '0') ? '6.777' : '',
+    attachment_fabric1_sam: (hasAtt1Slot && resolvedAtt1 && resolvedAtt1 !== '0') ? '6.777' : '',
+    attachment_fabric2_sam: (hasAtt2Slot && resolvedAtt2 && resolvedAtt2 !== '0') ? '6.777' : '',
     design_number: '',
     art_number: prod.art_number || ''
   };
@@ -899,15 +966,143 @@ export default function WizardStep2({
         m.customer_type?.toUpperCase() === customerType.toUpperCase()
     );
     if (!marginRow) return 0;
-    const effectiveBrand = (itemBrandTier || brandTier || fabric.brand_type || 'NON_BRANDED').toLowerCase();
-    if (effectiveBrand.includes('semi')) {
+    const effectiveTier = fabric.brand_type
+      ? normalizeBrandTier(fabric.brand_type)
+      : normalizeBrandTier(itemBrandTier || 'NON_BRANDED');
+    if (effectiveTier === 'SEMI_BRANDED') {
       return parseFloat(marginRow.semi_branded) || 0;
-    } else if (effectiveBrand.includes('brand') && !effectiveBrand.includes('non')) {
+    } else if (effectiveTier === 'BRANDED') {
       return parseFloat(marginRow.branded) || 0;
     } else {
       return parseFloat(marginRow.non_branded) || 0;
     }
   };
+
+  const getProductEffectiveGender = React.useCallback((prod: any): string => {
+    if (!prod) return '';
+    if (prod.gender && String(prod.gender).trim()) return String(prod.gender).trim();
+    const art = String(prod.art_number || '').trim();
+    if (art.includes('-')) {
+      const middle = art.split('-')[1] || '';
+      const gCode = middle.slice(0, 1);
+      const matchedG = dbGenders.find((dg: any) => String(dg.code) === gCode);
+      if (matchedG?.name) return matchedG.name;
+    }
+    return '';
+  }, [dbGenders]);
+
+  const doesProductMatchGender = React.useCallback((prod: any, targetGenderVal?: string | null): boolean => {
+    if (!targetGenderVal) return true;
+    const rawProdGen = getProductEffectiveGender(prod);
+    if (!rawProdGen) return false;
+
+    const pLow = rawProdGen.toLowerCase().trim();
+    const tLow = String(targetGenderVal).toLowerCase().trim();
+    if (pLow === tLow) return true;
+
+    const targetGenderObj = dbGenders.find((g: any) =>
+      (g.name && g.name.toLowerCase().trim() === tLow) ||
+      (g.code && String(g.code).toLowerCase().trim() === tLow)
+    );
+    const prodGenderObj = dbGenders.find((g: any) =>
+      (g.name && g.name.toLowerCase().trim() === pLow) ||
+      (g.code && String(g.code).toLowerCase().trim() === pLow)
+    );
+
+    if (targetGenderObj && prodGenderObj) {
+      if (String(targetGenderObj.id) === String(prodGenderObj.id)) return true;
+      const pName = (prodGenderObj.name || '').toLowerCase();
+      if (pName === 'unisex' || pName === 'all') return true;
+      return false;
+    }
+
+    if (pLow === 'unisex' || pLow === 'all') return true;
+    if (tLow === 'unisex' || tLow === 'all') return pLow === 'unisex' || pLow === 'all';
+
+    const hasBothBoyAndMen = dbGenders.some((g: any) => (g.name || '').toLowerCase().includes('boy')) &&
+                             dbGenders.some((g: any) => /\bmen\b|\bmale\b/i.test(g.name || ''));
+    const hasBothGirlAndWomen = dbGenders.some((g: any) => (g.name || '').toLowerCase().includes('girl')) &&
+                                dbGenders.some((g: any) => /\bwomen\b|\bfemale\b/i.test(g.name || ''));
+
+    if (!hasBothBoyAndMen) {
+      const maleSet = new Set(['male', 'm', 'boy', 'boys', 'men', 'man']);
+      if (maleSet.has(tLow) && maleSet.has(pLow)) return true;
+    }
+    if (!hasBothGirlAndWomen) {
+      const femaleSet = new Set(['female', 'f', 'girl', 'girls', 'women', 'woman']);
+      if (femaleSet.has(tLow) && femaleSet.has(pLow)) return true;
+    }
+    return normalizeGender(rawProdGen) === normalizeGender(targetGenderVal);
+  }, [dbGenders, getProductEffectiveGender, normalizeGender]);
+
+  const resolveProductMasterItem = React.useCallback((prod: any) => {
+    if (!prod) return null;
+    const formatTitle = (n: string) => {
+      const t = (n || '').trim();
+      if (!t) return '';
+      if (t.toUpperCase() === 'T-SHIRT') return 'T-Shirt';
+      return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
+    };
+
+    let itemCode = '';
+    const art = String(prod.art_number || '').trim();
+    if (art.includes('-')) {
+      const rawItem = art.split('-')[0] || '';
+      const matchedMasterByPrefix = (masterItems || [])
+        .filter((d: any) => d.code && rawItem.toUpperCase().startsWith(String(d.code).toUpperCase()))
+        .sort((a: any, b: any) => String(b.code).length - String(a.code).length)[0];
+      if (matchedMasterByPrefix) {
+        itemCode = String(matchedMasterByPrefix.code);
+      } else {
+        const m = rawItem.match(/^([0-9a-zA-Z]+?)([A-Za-z])$/);
+        itemCode = m ? m[1] : rawItem;
+      }
+    }
+
+    const matchedItem = (masterItems || []).find((d: any) =>
+      (prod.item_id !== null && prod.item_id !== undefined && String(d.id) === String(prod.item_id)) ||
+      (itemCode && String(d.code).toUpperCase() === itemCode.toUpperCase())
+    );
+
+    if (matchedItem) {
+      return {
+        itemKey: `item:${matchedItem.id}`,
+        itemId: String(matchedItem.id),
+        itemCode: String(matchedItem.code || itemCode),
+        itemName: formatTitle(matchedItem.name || matchedItem.code),
+        productTypeId: matchedItem.product_type_id ? String(matchedItem.product_type_id) : (prod.product_type_id ? String(prod.product_type_id) : ''),
+      };
+    }
+
+    if (itemCode) {
+      let fallbackName = itemCode;
+      if (itemCode === '1') fallbackName = 'Shirt';
+      else if (itemCode === '2') fallbackName = 'Trouser';
+      else if (itemCode === '3') fallbackName = 'Blazer';
+      else if (itemCode === '4') fallbackName = 'T-Shirt';
+      else if (itemCode === '5') fallbackName = 'Skirt';
+      return {
+        itemKey: `code:${itemCode.toUpperCase()}`,
+        itemId: '',
+        itemCode: itemCode.toUpperCase(),
+        itemName: formatTitle(fallbackName),
+        productTypeId: prod.product_type_id ? String(prod.product_type_id) : '',
+      };
+    }
+
+    if (prod.product_type_id) {
+      const pt = (productTypes || []).find((t: any) => String(t.id) === String(prod.product_type_id));
+      return {
+        itemKey: `pt:${prod.product_type_id}`,
+        itemId: '',
+        itemCode: '',
+        itemName: pt?.name || 'Garment',
+        productTypeId: String(prod.product_type_id),
+      };
+    }
+
+    return null;
+  }, [masterItems, productTypes]);
 
   // Compute costs for a single item
   const getItemCosts = (item: ManualItem) => {
@@ -935,6 +1130,14 @@ export default function WizardStep2({
       ? parseFloat(item.attachment_fabric2_cost)
       : calcAtt2Cost;
 
+    const extraAttCost = (item.extra_attachment_fabrics || []).reduce((sum, ef) => {
+      const calcEf = calculateFabricCost(ef.fabric_id, ef.meters, ef.sam, item.product_type_id, item.brand_tier);
+      const val = (ef.cost !== undefined && ef.cost !== '' && !isNaN(parseFloat(ef.cost)))
+        ? parseFloat(ef.cost)
+        : calcEf;
+      return sum + val;
+    }, 0);
+
     const buttonCost = 0; // included in product price
     const threadCost = 0; // included in product price
 
@@ -943,7 +1146,7 @@ export default function WizardStep2({
       ? parseFloat(item.final_sam_price)
       : calcSamCost;
 
-    const unitTotal = mainFabricCost + att1Cost + att2Cost + buttonCost + threadCost + samCost;
+    const unitTotal = mainFabricCost + att1Cost + att2Cost + extraAttCost + buttonCost + threadCost + samCost;
     const btnPrice = buttonsList.find((b: any) => String(b.id) === String(item.button_id))?.unit_price || 0;
     const thrPrice = threadsList.find((t: any) => String(t.id) === String(item.thread_id))?.unit_price || 0;
     return {
@@ -1100,7 +1303,7 @@ export default function WizardStep2({
 
   // Plain function (not memoised) so it always uses the current costing inputs
   const handleApplyArtNumber = (artVal: string, currentItem: ManualItem, deptName?: string): Partial<ManualItem> => {
-    const clean = (artVal || '').trim();
+    const clean = (artVal || '').replace(/[\r\n\t]/g, '').trim();
     if (!clean) {
       return { art_number: '' };
     }
@@ -1134,6 +1337,7 @@ export default function WizardStep2({
           name: accName,
           design_number: matchedProd.design_number || 'ACC-STANDARD',
           gender: normalizeGender(matchedProd.gender) || currentItem.gender || 'unisex',
+          hsn_code: matchedProd.hsn_code || currentItem.hsn_code || '',
           price: basePrice > 0 ? basePrice.toFixed(2) : (currentItem.price || '0.00'),
           size_breakdown: {
             ...(currentItem.size_breakdown || {}),
@@ -1143,10 +1347,11 @@ export default function WizardStep2({
         };
       }
 
+      const effectiveDeptName = deptName !== undefined ? deptName : (currentItem.department_name || '');
       const autoDefaults = getAutoProductDefaults({
         prod: matchedProd,
         isSchool,
-        deptName: deptName || '',
+        deptName: effectiveDeptName,
         fabricsList,
         buttonsList,
         threadsList,
@@ -1154,13 +1359,17 @@ export default function WizardStep2({
         trimCategories
       });
 
+      const resolvedItemMeta = resolveProductMasterItem(matchedProd);
       const formattedProdName = formatProductDisplayName(matchedProd, masterItems);
       const updates: Partial<ManualItem> = {
         art_number: matchedProd.art_number || clean,
         product_id: String(matchedProd.id),
-        product_type_id: String(matchedProd.product_type_id || currentItem.product_type_id || ''),
+        selected_item_key: resolvedItemMeta?.itemKey || currentItem.selected_item_key || '',
+        product_type_id: String(matchedProd.product_type_id || resolvedItemMeta?.productTypeId || currentItem.product_type_id || ''),
         product_name: formattedProdName || matchedProd.name || '',
         name: formattedProdName || matchedProd.name || '',
+        materials: matchedProd.materials || '',
+        hsn_code: matchedProd.hsn_code || currentItem.hsn_code || '',
         design_number: '',
         final_sam_price: undefined,
         main_fabric_cost: undefined,
@@ -1168,21 +1377,52 @@ export default function WizardStep2({
         attachment_fabric2_cost: undefined,
       };
 
-      if (matchedProd.gender) {
-        const normG = normalizeGender(matchedProd.gender);
-        if (!currentItem.gender || (normG && normG !== 'unisex')) {
-          updates.gender = normG;
-        }
+      const effGender = getProductEffectiveGender(matchedProd);
+      if (effGender) {
+        updates.gender = normalizeGender(effGender);
       }
 
       if (autoDefaults) {
+        const mainFab = fabricsList.find((f: any) => String(f.id) === String(currentItem.fabric_id));
+        const att1Fab = fabricsList.find((f: any) => String(f.id) === String(currentItem.attachment_fabric1_id));
+        const att2Fab = fabricsList.find((f: any) => String(f.id) === String(currentItem.attachment_fabric2_id));
+
+        const baseMain = autoDefaults.base_main_fabric_meters || autoDefaults.main_fabric_meters || '';
+        const baseAtt1 = autoDefaults.base_attachment_fabric1_meters || autoDefaults.attachment_fabric1_meters || '';
+        const baseAtt2 = autoDefaults.base_attachment_fabric2_meters || autoDefaults.attachment_fabric2_meters || '';
+
         updates.sam_value = autoDefaults.sam_value;
-        updates.base_main_fabric_meters = autoDefaults.base_main_fabric_meters || autoDefaults.main_fabric_meters;
-        updates.main_fabric_meters = autoDefaults.main_fabric_meters;
-        updates.base_attachment_fabric1_meters = autoDefaults.base_attachment_fabric1_meters || autoDefaults.attachment_fabric1_meters;
-        updates.attachment_fabric1_meters = autoDefaults.attachment_fabric1_meters;
-        updates.base_attachment_fabric2_meters = autoDefaults.base_attachment_fabric2_meters || autoDefaults.attachment_fabric2_meters;
-        updates.attachment_fabric2_meters = autoDefaults.attachment_fabric2_meters;
+        updates.base_main_fabric_meters = baseMain;
+        updates.main_fabric_meters = (mainFab?.width && Number(mainFab.width) !== 58 && baseMain)
+          ? convertFabricMetersByWidth(baseMain, mainFab.width)
+          : baseMain;
+
+        updates.base_attachment_fabric1_meters = baseAtt1;
+        updates.attachment_fabric1_meters = (att1Fab?.width && Number(att1Fab.width) !== 58 && baseAtt1)
+          ? convertFabricMetersByWidth(baseAtt1, att1Fab.width)
+          : baseAtt1;
+
+        updates.base_attachment_fabric2_meters = baseAtt2;
+        updates.attachment_fabric2_meters = (att2Fab?.width && Number(att2Fab.width) !== 58 && baseAtt2)
+          ? convertFabricMetersByWidth(baseAtt2, att2Fab.width)
+          : baseAtt2;
+
+        updates.show_att_fabric1 = autoDefaults.show_att_fabric1;
+        updates.show_att_fabric2 = autoDefaults.show_att_fabric2;
+        updates.att_fabric1_role = autoDefaults.att_fabric1_role;
+        updates.att_fabric2_role = autoDefaults.att_fabric2_role;
+        updates.extra_attachment_fabrics = autoDefaults.extra_attachment_fabrics;
+        if (!autoDefaults.show_att_fabric1) {
+          updates.attachment_fabric1_id = '';
+          updates.attachment_fabric1_rate = '';
+          updates.attachment_fabric1_cost = undefined;
+        }
+        if (!autoDefaults.show_att_fabric2) {
+          updates.attachment_fabric2_id = '';
+          updates.attachment_fabric2_rate = '';
+          updates.attachment_fabric2_cost = undefined;
+        }
+
         updates.button_count = autoDefaults.button_count;
         updates.thread_count = autoDefaults.thread_count;
         if (autoDefaults.fabric_id) updates.fabric_id = autoDefaults.fabric_id;
@@ -1223,13 +1463,21 @@ export default function WizardStep2({
         unit_price: 0
       });
     }
-    curTrims[trimIndex] = { ...curTrims[trimIndex], ...changes };
+    const nextTrim = { ...curTrims[trimIndex], ...changes };
+    if (isPcsUom(nextTrim.uom)) {
+      if ('count' in changes && !('uom' in changes) && !('trim_id' in changes) && !('category' in changes)) {
+        nextTrim.count = sanitizeNaturalNumberInput(String(nextTrim.count ?? ''));
+      } else {
+        nextTrim.count = toNaturalNumberString(nextTrim.count, '1');
+      }
+    }
+    curTrims[trimIndex] = nextTrim;
     item.trims = curTrims;
 
     const btn = curTrims.find((t: any) => (t.category || '').toLowerCase().includes('button') || (t.name || '').toLowerCase().includes('button') || String(t.id).startsWith('btn'));
     if (btn) {
       item.button_id = btn.trim_id || '';
-      item.button_count = btn.count || '';
+      item.button_count = isPcsUom(btn.uom || 'pcs') ? toNaturalNumberString(btn.count, '') : (btn.count || '');
     }
     const thr = curTrims.find((t: any) => (t.category || '').toLowerCase().includes('thread') || (t.name || '').toLowerCase().includes('thread') || String(t.id).startsWith('thr'));
     if (thr) {
@@ -1282,12 +1530,119 @@ export default function WizardStep2({
     setManualItems(updated);
   };
 
+  const addAttachmentFabricSlot = (itemIndex: number) => {
+    const item = manualItems[itemIndex];
+    if (!item) return;
+    const isAtt1Visible = Boolean(
+      item.show_att_fabric1 ||
+      item.attachment_fabric1_id ||
+      (item.attachment_fabric1_meters && parseFloat(item.attachment_fabric1_meters) > 0)
+    );
+    const isAtt2Visible = Boolean(
+      item.show_att_fabric2 ||
+      item.attachment_fabric2_id ||
+      (item.attachment_fabric2_meters && parseFloat(item.attachment_fabric2_meters) > 0)
+    );
+    if (!isAtt1Visible) {
+      updateItem(itemIndex, { show_att_fabric1: true });
+      return;
+    }
+    if (!isAtt2Visible) {
+      updateItem(itemIndex, { show_att_fabric2: true });
+      return;
+    }
+    const curExtras = Array.isArray(item.extra_attachment_fabrics) ? [...item.extra_attachment_fabrics] : [];
+    curExtras.push({
+      id: newLocalId(),
+      role: `Att. Fabric ${curExtras.length + 3}`,
+      fabric_id: '',
+      meters: '',
+      base_meters: '',
+      rate: '0.00',
+      sam: ''
+    });
+    updateItem(itemIndex, { extra_attachment_fabrics: curExtras });
+  };
+
+  const removeAttachmentFabricSlot = (itemIndex: number, slot: 'att1' | 'att2' | 'extra', extraIdx?: number) => {
+    const item = manualItems[itemIndex];
+    if (!item) return;
+    if (slot === 'att1') {
+      updateItem(itemIndex, {
+        show_att_fabric1: false,
+        att_fabric1_role: '',
+        attachment_fabric1_id: '',
+        attachment_fabric1_meters: '',
+        base_attachment_fabric1_meters: '',
+        attachment_fabric1_rate: '0.00',
+        attachment_fabric1_sam: '',
+        attachment_fabric1_cost: undefined
+      });
+      return;
+    }
+    if (slot === 'att2') {
+      updateItem(itemIndex, {
+        show_att_fabric2: false,
+        att_fabric2_role: '',
+        attachment_fabric2_id: '',
+        attachment_fabric2_meters: '',
+        base_attachment_fabric2_meters: '',
+        attachment_fabric2_rate: '0.00',
+        attachment_fabric2_sam: '',
+        attachment_fabric2_cost: undefined
+      });
+      return;
+    }
+    if (slot === 'extra' && typeof extraIdx === 'number') {
+      const curExtras = Array.isArray(item.extra_attachment_fabrics) ? [...item.extra_attachment_fabrics] : [];
+      curExtras.splice(extraIdx, 1);
+      updateItem(itemIndex, { extra_attachment_fabrics: curExtras });
+    }
+  };
+
+  const updateExtraAttachmentFabric = (itemIndex: number, extraIdx: number, changes: any) => {
+    const item = manualItems[itemIndex];
+    if (!item) return;
+    const curExtras = Array.isArray(item.extra_attachment_fabrics) ? [...item.extra_attachment_fabrics] : [];
+    if (!curExtras[extraIdx]) return;
+    const prev = curExtras[extraIdx];
+    const next = { ...prev, ...changes };
+
+    if ('fabric_id' in changes && !('meters' in changes)) {
+      const selFab = fabricsList.find((f: any) => String(f.id) === String(next.fabric_id));
+      const baseM = next.base_meters || next.meters || '';
+      if (baseM) {
+        next.base_meters = baseM;
+        next.meters = (selFab?.width && Number(selFab.width) !== 58)
+          ? convertFabricMetersByWidth(baseM, selFab.width)
+          : baseM;
+      }
+    } else if ('meters' in changes && !('base_meters' in changes)) {
+      const selFab = fabricsList.find((f: any) => String(f.id) === String(next.fabric_id));
+      const fabWidth = selFab?.width ? Number(selFab.width) : 58;
+      next.base_meters = (fabWidth && fabWidth !== 58 && Number(changes.meters) > 0)
+        ? String(Number(changes.meters) * fabWidth / 58)
+        : String(changes.meters || '');
+    }
+
+    curExtras[extraIdx] = next;
+    updateItem(itemIndex, { extra_attachment_fabrics: curExtras });
+  };
+
   // ── Item lines: every line is added/edited in a modal, then shown in the item table ──
   // The modal edits the line in place inside manualItems so all existing readymade logic
   // (ART auto-load, trims, DNS resolution, costing) keeps working unchanged.
   const [modalLine, setModalLine] = useState<{ id: number; isNew: boolean; snapshot: ManualItem | null } | null>(null);
   const modalIndex = modalLine ? manualItems.findIndex(it => it.id === modalLine.id) : -1;
   const modalItem = modalIndex >= 0 ? manualItems[modalIndex] : null;
+
+  // Barcode scanner states & refs for ART Number input
+  const artInputRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const scanBufferRef = useRef<{ buf: string; lastTs: number }>({ buf: '', lastTs: 0 });
+  const [scanReadyMode, setScanReadyMode] = useState(false);
+  const [cameraScanOpen, setCameraScanOpen] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
 
   const patchLine = (index: number, changes: Partial<ManualItem>) => {
     const updated = [...manualItems];
@@ -1296,10 +1651,140 @@ export default function WizardStep2({
     setManualItems(updated);
   };
 
+  const commitScannedArtNumber = (rawCode: string, index: number, currentItem: ManualItem) => {
+    const cleaned = (rawCode || '').replace(/[\r\n\t]/g, '').trim();
+    if (!cleaned) return;
+    const updates = handleApplyArtNumber(cleaned, currentItem, currentItem.department_name || '');
+    updateItem(index, updates);
+    setScanReadyMode(false);
+    if (updates.product_id) {
+      toast.success(`Scanned & loaded: ${updates.product_name || updates.art_number}`);
+    } else {
+      toast.error(`No matching catalog product found for scanned ART #: ${cleaned}`);
+    }
+  };
+
+  // Global HID keyboard-wedge barcode burst listener while Readymade/Accessory modal is open
+  useEffect(() => {
+    if (!modalLine || !modalItem || cameraScanOpen) return;
+    const kind = getItemKind(modalItem);
+    if (kind !== 'READYMADE' && kind !== 'ACCESSORY') return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const activeEl = document.activeElement as HTMLElement | null;
+      const isArtFocused = activeEl === artInputRef.current;
+      const tag = activeEl?.tagName?.toLowerCase();
+      const inOtherField = !isArtFocused && (tag === 'input' || tag === 'textarea' || tag === 'select' || activeEl?.isContentEditable);
+      if (inOtherField && !scanReadyMode) return;
+      if (isArtFocused) return; // artInput's own onKeyDown handles direct scans
+
+      const now = Date.now();
+      if (e.key === 'Enter') {
+        if (scanBufferRef.current.buf.length >= 3 && now - scanBufferRef.current.lastTs < 150) {
+          e.preventDefault();
+          const scanned = scanBufferRef.current.buf;
+          scanBufferRef.current = { buf: '', lastTs: 0 };
+          commitScannedArtNumber(scanned, modalIndex, modalItem);
+        } else {
+          scanBufferRef.current = { buf: '', lastTs: 0 };
+        }
+        return;
+      }
+
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (now - scanBufferRef.current.lastTs > 100) {
+          scanBufferRef.current.buf = e.key;
+        } else {
+          scanBufferRef.current.buf += e.key;
+        }
+        scanBufferRef.current.lastTs = now;
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  // Live Camera Barcode Scanner (when supported via BarcodeDetector API)
+  useEffect(() => {
+    if (!cameraScanOpen) return;
+    let cancelled = false;
+    let stream: MediaStream | null = null;
+    let rafId = 0;
+
+    const startCamera = async () => {
+      setCameraError(null);
+      const BarcodeDetectorCtor = (window as any).BarcodeDetector;
+      if (!BarcodeDetectorCtor) {
+        setCameraError('Camera BarcodeDetector is unavailable in this browser. Close this dialog and scan directly using your USB/Bluetooth barcode scanner — the ART Number input is ready.');
+        return;
+      }
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setCameraError('Camera access is not supported in this browser context. Please use a USB/Bluetooth barcode scanner.');
+        return;
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        if (cancelled) {
+          stream.getTracks().forEach(t => t.stop());
+          return;
+        }
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play();
+        }
+        const detector = new BarcodeDetectorCtor({
+          formats: ['code_128', 'code_39', 'code_93', 'codabar', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'qr_code']
+        });
+        const scanFrame = async () => {
+          if (cancelled || !videoRef.current) return;
+          try {
+            if (videoRef.current.readyState >= 2) {
+              const codes = await detector.detect(videoRef.current);
+              if (codes && codes.length > 0 && codes[0].rawValue) {
+                const detected = String(codes[0].rawValue).trim();
+                setCameraScanOpen(false);
+                if (modalIndex >= 0 && modalItem) {
+                  commitScannedArtNumber(detected, modalIndex, modalItem);
+                }
+                return;
+              }
+            }
+          } catch {}
+          rafId = requestAnimationFrame(scanFrame);
+        };
+        rafId = requestAnimationFrame(scanFrame);
+      } catch (err: any) {
+        setCameraError(err?.message || 'Unable to access camera. Ensure camera permissions are granted or use a USB barcode scanner.');
+      }
+    };
+
+    startCamera();
+
+    return () => {
+      cancelled = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+      }
+    };
+  }, [cameraScanOpen]);
+
   const openAddLine = (kind: ItemKind) => {
     const line = createBlankLine(kind);
+    if (orgDepartments && orgDepartments.length === 1) {
+      const onlyDept = orgDepartments[0];
+      line.department_id = String(onlyDept.id);
+      line.department_name = onlyDept.division
+        ? `${onlyDept.name} (${onlyDept.division})`
+        : onlyDept.name;
+    }
     setManualItems([...manualItems, line]);
     setModalLine({ id: line.id, isNew: true, snapshot: null });
+    if (kind === 'READYMADE' || kind === 'ACCESSORY') {
+      setScanReadyMode(false);
+      setTimeout(() => artInputRef.current?.focus(), 60);
+    }
   };
 
   const openEditLine = (index: number) => {
@@ -1370,7 +1855,6 @@ export default function WizardStep2({
     // The card is driven by the line's own kind (readymade or accessory); fabric lines use renderFabricLineForm.
     const isAccessoryType = getItemKind(item) === 'ACCESSORY';
     const quotationType: string = isAccessoryType ? 'ACCESSORIES' : 'STANDARD';
-    const displayProductTypes = isAccessoryType ? productTypesByKind.accessory : productTypesByKind.garment;
     const availableArtNumbers = isAccessoryType ? artNumbersByKind.accessory : artNumbersByKind.garment;
     const unitTotal = (isAccessoryType || item.rate_manual) ? (parseFloat(item.price) || 0) : calculatedUnitTotal;
 
@@ -1384,6 +1868,39 @@ export default function WizardStep2({
       return pArt === clean || (cleanNoDash.length >= 3 && pArtNoDash === cleanNoDash);
     });
 
+    const garmentReadymadeProducts = (allProducts || []).filter((p: any) => {
+      if (isAccessoryProduct(p)) return false;
+      const parsedType = (parseMaterialsField(p.materials).type || '').toLowerCase();
+      if (parsedType && parsedType !== 'readymade' && parsedType !== 'custom_manufactured') return false;
+      return true;
+    });
+
+    const effectiveGender = normalizeGender(item.gender || (matchedProduct ? getProductEffectiveGender(matchedProduct) : ''));
+    const effectiveItemKey = item.selected_item_key || (matchedProduct ? resolveProductMasterItem(matchedProduct)?.itemKey : '') || '';
+
+    // Items dropdown: strictly show items that have Readymade products for the selected gender
+    const itemsForSelectedGender = (() => {
+      if (isAccessoryType || !effectiveGender) return [];
+      const map = new Map<string, { itemKey: string; itemName: string; productTypeId: string; count: number }>();
+      garmentReadymadeProducts.forEach((p: any) => {
+        if (!doesProductMatchGender(p, effectiveGender)) return;
+        const meta = resolveProductMasterItem(p);
+        if (!meta) return;
+        const prev = map.get(meta.itemKey);
+        if (prev) {
+          prev.count += 1;
+        } else {
+          map.set(meta.itemKey, {
+            itemKey: meta.itemKey,
+            itemName: meta.itemName,
+            productTypeId: meta.productTypeId,
+            count: 1
+          });
+        }
+      });
+      return Array.from(map.values()).sort((a, b) => a.itemName.localeCompare(b.itemName));
+    })();
+
     const filteredProducts = (allProducts || []).filter(p => {
       const isAcc = isAccessoryProduct(p);
       if (isAccessoryType) {
@@ -1395,46 +1912,38 @@ export default function WizardStep2({
       }
       if (isAcc) return false;
 
-      const isCorrectCategory = String(p.product_type_id) === String(item.product_type_id);
-      if (quotationType === 'STANDARD') {
-        // In-house garments only. The Items form saves readymade products WITHOUT a
-        // [ProductType: ...] tag, so an untagged product counts as in-house readymade;
-        // only explicitly tagged non-in-house products (e.g. trade readymades) are excluded.
-        const parsedType = (parseMaterialsField(p.materials).type || '').toLowerCase();
-        if (parsedType && parsedType !== 'readymade' && parsedType !== 'custom_manufactured') return false;
-      }
-      if (!isCorrectCategory) return false;
+      const parsedType = (parseMaterialsField(p.materials).type || '').toLowerCase();
+      if (parsedType && parsedType !== 'readymade' && parsedType !== 'custom_manufactured') return false;
 
-      // Filter by gender if specified
-      const itemGen = (item.gender || 'unisex').toLowerCase();
-      const prodGen = (p.gender || '').toLowerCase();
-      if (itemGen === 'male' || itemGen === 'boy' || itemGen === 'boys' || itemGen === 'men') {
-        return prodGen === 'male' || prodGen === 'boys' || prodGen === 'boy' || prodGen === 'men' || prodGen === 'unisex' || prodGen === 'all' || !prodGen;
-      }
-      if (itemGen === 'female' || itemGen === 'girl' || itemGen === 'girls' || itemGen === 'women') {
-        return prodGen === 'female' || prodGen === 'girls' || prodGen === 'girl' || prodGen === 'women' || prodGen === 'unisex' || prodGen === 'all' || !prodGen;
-      }
-      return true;
+      if (!effectiveGender || !effectiveItemKey) return false;
+      if (!doesProductMatchGender(p, effectiveGender)) return false;
+      const meta = resolveProductMasterItem(p);
+      return Boolean(meta && meta.itemKey === effectiveItemKey);
     });
-
 
     const mainFabric = fabricsList.find((f: any) => String(f.id) === item.fabric_id);
     const att1Fabric = fabricsList.find((f: any) => String(f.id) === item.attachment_fabric1_id);
     const att2Fabric = fabricsList.find((f: any) => String(f.id) === item.attachment_fabric2_id);
+    const resolvedMainTier = mainFabric
+      ? BRAND_TIER_LABELS[normalizeBrandTier(mainFabric.brand_type)]
+      : null;
+    const matrixMatchedRow = (!isAccessoryType && matchedProduct && item.department_name)
+      ? resolveClassConsumption(matchedProduct, item.department_name)
+      : null;
 
     return (
       <div key={item.id} className="bg-white">
 
         {/* ── Card Header ── */}
           <div className="pb-6 border-b border-zinc-100">
-            {/* ── TOP SECTION: ART NUMBER & QUICK SPEC IDENTIFIER ── */}
+            {/* ── TOP SECTION: ART NUMBER & BARCODE SCANNER ── */}
             <div className="mb-5 p-4 bg-sky-50/50 border border-sky-100 rounded-2xl flex items-center justify-between gap-4 flex-wrap">
               <div className="flex items-center gap-3 flex-wrap flex-1">
-                <div className="min-w-[240px] max-w-[340px] flex-1">
-                  <div className="flex items-center justify-between mb-1">
+                <div className="min-w-[280px] max-w-[420px] flex-1">
+                  <div className="flex items-center justify-between mb-1 gap-2 flex-wrap">
                     <label className="text-[10px] font-black uppercase tracking-wider text-sky-800 flex items-center gap-1.5">
                       <Hash size={13} className="text-sky-600" />
-                      ART Number
+                      ART Number (Barcode Scan Ready)
                     </label>
                     {matchedProduct && (
                       <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 flex items-center gap-1">
@@ -1442,26 +1951,65 @@ export default function WizardStep2({
                       </span>
                     )}
                   </div>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      list={`art-list-manual-${index}`}
-                      value={item.art_number || ''}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        const updates = handleApplyArtNumber(val, item);
-                        updateItem(index, updates);
+                  <div className="flex items-center gap-1.5">
+                    <div className="relative flex-1">
+                      <input
+                        ref={artInputRef}
+                        type="text"
+                        list={`art-list-manual-${index}`}
+                        value={item.art_number || ''}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          const updates = handleApplyArtNumber(val, item, item.department_name || '');
+                          updateItem(index, updates);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            commitScannedArtNumber(e.currentTarget.value, index, item);
+                          }
+                        }}
+                        placeholder={scanReadyMode ? 'Scan barcode now (waiting for scanner)...' : 'Scan barcode or enter ART #...'}
+                        className={`w-full px-3 py-2 text-xs font-mono font-black border rounded-xl text-sky-950 bg-white placeholder:text-zinc-400 placeholder:font-normal focus:outline-none transition-all shadow-2xs ${
+                          scanReadyMode
+                            ? 'border-[#C82A2B] ring-2 ring-[#C82A2B]/30'
+                            : 'border-sky-300 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500'
+                        }`}
+                      />
+                      <datalist id={`art-list-manual-${index}`}>
+                        {availableArtNumbers.map(a => (
+                          <option key={a.art_number} value={a.art_number}>
+                            {a.product_name}
+                          </option>
+                        ))}
+                      </datalist>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScanReadyMode(true);
+                        artInputRef.current?.focus();
+                        artInputRef.current?.select();
+                        toast.info('Ready for USB / Bluetooth barcode scanner — scan barcode label now');
                       }}
-                      placeholder="Enter ART # to auto-load product..."
-                      className="w-full px-3 py-2 text-xs font-mono font-black border border-sky-300 rounded-xl text-sky-950 bg-white placeholder:text-zinc-400 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all shadow-2xs"
-                    />
-                    <datalist id={`art-list-manual-${index}`}>
-                      {availableArtNumbers.map(a => (
-                        <option key={a.art_number} value={a.art_number}>
-                          {a.product_name}
-                        </option>
-                      ))}
-                    </datalist>
+                      title="Focus for USB / Bluetooth barcode scanner"
+                      className={`h-[34px] px-2.5 rounded-xl border text-[10px] font-black uppercase tracking-wider flex items-center gap-1 transition-all cursor-pointer shrink-0 ${
+                        scanReadyMode
+                          ? 'bg-[#C82A2B] text-white border-[#C82A2B] shadow-sm'
+                          : 'bg-white text-sky-700 border-sky-300 hover:bg-sky-50'
+                      }`}
+                    >
+                      <ScanBarcode size={14} />
+                      <span className="hidden sm:inline">Scan</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCameraScanOpen(true)}
+                      title="Scan ART barcode with device camera"
+                      className="h-[34px] px-2.5 rounded-xl border border-sky-300 bg-white hover:bg-sky-50 text-sky-700 text-[10px] font-black uppercase tracking-wider flex items-center gap-1 transition-all cursor-pointer shrink-0"
+                    >
+                      <Camera size={14} />
+                    </button>
                   </div>
                 </div>
 
@@ -1483,28 +2031,56 @@ export default function WizardStep2({
                   </div>
                 </div>
 
-                <div className="min-w-[170px]">
-                  <label className="block text-[10px] font-black uppercase tracking-wider text-rose-700 mb-1">
-                    Brand Tier
-                  </label>
-                  <Select
-                    className="h-[38px] px-2.5 py-1.5 border border-rose-200 rounded-xl bg-white text-xs font-bold text-zinc-800 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 shadow-2xs"
-                    value={item.brand_tier || ''}
-                    onChange={(e) => updateItem(index, { brand_tier: e.target.value })}
-                  >
-                    <option value="">Default ({brandTier === 'BRANDED' ? 'Branded' : brandTier === 'SEMI_BRANDED' ? 'Semi-Brand' : 'Non-Brand'})</option>
-                    <option value="BRANDED">Branded</option>
-                    <option value="SEMI_BRANDED">Semi-Brand</option>
-                    <option value="NON_BRANDED">Non-Brand</option>
-                  </Select>
-                </div>
+                {!isAccessoryType && (
+                  <div className="min-w-[170px]">
+                    <label className="block text-[10px] font-black uppercase tracking-wider text-rose-700 mb-1">
+                      Brand Tier (From Fabric)
+                    </label>
+                    <div className="h-[38px] px-3 py-1.5 border border-rose-200 rounded-xl bg-rose-50/70 flex items-center justify-between gap-2">
+                      <span className={`text-xs font-black truncate ${resolvedMainTier ? 'text-rose-900' : 'text-zinc-400 font-semibold'}`}>
+                        {resolvedMainTier || 'Auto from Fabric'}
+                      </span>
+                      <span className="text-[8px] font-black uppercase px-1.5 py-0.5 rounded bg-white text-rose-700 border border-rose-200 shrink-0">
+                        Auto
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
+
+            {cameraScanOpen && (
+              <div className="mb-4 p-4 rounded-2xl bg-zinc-900 text-white border border-zinc-700 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider">
+                    <Camera size={15} className="text-[#C82A2B]" />
+                    <span>Camera Barcode Scanner</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCameraScanOpen(false)}
+                    className="p-1 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white cursor-pointer"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+                {cameraError ? (
+                  <p className="text-xs text-amber-300 font-medium bg-amber-950/50 border border-amber-800/60 p-3 rounded-xl">
+                    {cameraError}
+                  </p>
+                ) : (
+                  <div className="relative rounded-xl overflow-hidden bg-black aspect-video max-h-64 mx-auto border border-zinc-700">
+                    <video ref={videoRef} playsInline muted className="w-full h-full object-cover" />
+                    <div className="pointer-events-none absolute inset-x-8 top-1/2 -translate-y-1/2 h-0.5 bg-[#C82A2B] shadow-[0_0_8px_#C82A2B]" />
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="flex items-start gap-4 flex-wrap">
               {/* Department Dropdown */}
               {orgDepartments && orgDepartments.length > 0 && (
-                <div className="min-w-[150px]">
+                <div className="min-w-[160px]">
                   <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400 mb-1.5">Department</p>
                   <Select
                     className={selectCls}
@@ -1512,10 +2088,60 @@ export default function WizardStep2({
                     onChange={(e) => {
                       const deptId = e.target.value;
                       const selectedD = orgDepartments.find((d: any) => String(d.id) === deptId);
-                      updateItem(index, {
+                      const newDeptName = selectedD ? (selectedD.division ? `${selectedD.name} (${selectedD.division})` : selectedD.name) : '';
+                      const deptUpdates: Partial<ManualItem> = {
                         department_id: deptId,
-                        department_name: selectedD ? (selectedD.division ? `${selectedD.name} (${selectedD.division})` : selectedD.name) : ''
-                      });
+                        department_name: newDeptName
+                      };
+
+                      // Re-evaluate measurement matrix meters/trims whenever department changes on an already-chosen product
+                      if (!isAccessoryType && matchedProduct) {
+                        const autoDefaults = getAutoProductDefaults({
+                          prod: matchedProduct,
+                          isSchool,
+                          deptName: newDeptName,
+                          fabricsList,
+                          buttonsList,
+                          threadsList,
+                          trimsList,
+                          trimCategories
+                        });
+                        if (autoDefaults) {
+                          const baseMain = autoDefaults.base_main_fabric_meters || autoDefaults.main_fabric_meters || '';
+                          const baseAtt1 = autoDefaults.base_attachment_fabric1_meters || autoDefaults.attachment_fabric1_meters || '';
+                          const baseAtt2 = autoDefaults.base_attachment_fabric2_meters || autoDefaults.attachment_fabric2_meters || '';
+
+                          deptUpdates.base_main_fabric_meters = baseMain;
+                          deptUpdates.main_fabric_meters = (mainFabric?.width && Number(mainFabric.width) !== 58 && baseMain)
+                            ? convertFabricMetersByWidth(baseMain, mainFabric.width)
+                            : baseMain;
+                          deptUpdates.base_attachment_fabric1_meters = baseAtt1;
+                          deptUpdates.attachment_fabric1_meters = (att1Fabric?.width && Number(att1Fabric.width) !== 58 && baseAtt1)
+                            ? convertFabricMetersByWidth(baseAtt1, att1Fabric.width)
+                            : baseAtt1;
+                          deptUpdates.base_attachment_fabric2_meters = baseAtt2;
+                          deptUpdates.attachment_fabric2_meters = (att2Fabric?.width && Number(att2Fabric.width) !== 58 && baseAtt2)
+                            ? convertFabricMetersByWidth(baseAtt2, att2Fabric.width)
+                            : baseAtt2;
+                          deptUpdates.show_att_fabric1 = Boolean(
+                            autoDefaults.show_att_fabric1 ||
+                            item.show_att_fabric1 ||
+                            item.attachment_fabric1_id
+                          );
+                          deptUpdates.show_att_fabric2 = Boolean(
+                            autoDefaults.show_att_fabric2 ||
+                            item.show_att_fabric2 ||
+                            item.attachment_fabric2_id
+                          );
+                          deptUpdates.button_count = autoDefaults.button_count;
+                          deptUpdates.thread_count = autoDefaults.thread_count;
+                          deptUpdates.main_fabric_cost = undefined;
+                          deptUpdates.attachment_fabric1_cost = undefined;
+                          deptUpdates.attachment_fabric2_cost = undefined;
+                        }
+                      }
+
+                      updateItem(index, deptUpdates);
                     }}
                   >
                     <option value="">General / None</option>
@@ -1529,12 +2155,56 @@ export default function WizardStep2({
               )}
 
               {/* Gender Dropdown */}
-              <div className="min-w-[130px]">
+              <div className="min-w-[140px]">
                 <p className="text-[9px] font-black uppercase tracking-widest text-zinc-900 mb-1.5 font-bold">Gender</p>
                 <Select
                   className={selectCls}
-                  value={normalizeGender(item.gender)}
-                  onChange={(e) => updateItem(index, { gender: e.target.value })}
+                  value={effectiveGender}
+                  onChange={(e) => {
+                    const nextGender = e.target.value;
+                    if (isAccessoryType) {
+                      updateItem(index, { gender: nextGender });
+                      return;
+                    }
+                    // Clear item & specification if gender changes so cascade stays strictly scoped
+                    const keepsCurrent = matchedProduct && nextGender && doesProductMatchGender(matchedProduct, nextGender);
+                    if (keepsCurrent) {
+                      updateItem(index, { gender: nextGender });
+                    } else {
+                      updateItem(index, {
+                        gender: nextGender,
+                        selected_item_key: '',
+                        product_type_id: '',
+                        product_id: '',
+                        product_name: '',
+                        name: '',
+                        art_number: '',
+                        sam_value: '',
+                        design_number: '',
+                        base_main_fabric_meters: '',
+                        main_fabric_meters: '',
+                        attachment_fabric1_id: '',
+                        base_attachment_fabric1_meters: '',
+                        attachment_fabric1_meters: '',
+                        attachment_fabric1_sam: '',
+                        attachment_fabric2_id: '',
+                        base_attachment_fabric2_meters: '',
+                        attachment_fabric2_meters: '',
+                        attachment_fabric2_sam: '',
+                        show_att_fabric1: false,
+                        show_att_fabric2: false,
+                        att_fabric1_role: '',
+                        att_fabric2_role: '',
+                        extra_attachment_fabrics: [],
+                        button_count: '',
+                        thread_count: '',
+                        final_sam_price: undefined,
+                        main_fabric_cost: undefined,
+                        attachment_fabric1_cost: undefined,
+                        attachment_fabric2_cost: undefined,
+                      });
+                    }
+                  }}
                 >
                   <option value="">Select Gender...</option>
                   {availableGenders.map((g: any) => (
@@ -1545,43 +2215,82 @@ export default function WizardStep2({
                 </Select>
               </div>
 
-              {/* Product Type: garments only. Accessory products usually have no product type
-                  (and no "Accessories" type may exist), so they are picked directly below. */}
+              {/* Item Dropdown (Readymades: strictly items that have products for the selected Gender) */}
               {!isAccessoryType && (
-              <div className="min-w-[150px]">
-                <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400 mb-1.5">Product Type</p>
-                <Select
-                  className={selectCls}
-                  value={item.product_type_id}
-                  onChange={(e) => updateItem(index, {
-                    product_type_id: e.target.value,
-                    product_id: '', sam_value: '', design_number: ''
-                  })}
-                >
-                  <option value="">Select type...</option>
-                  {displayProductTypes.map(pt => (
-                    <option key={pt.id} value={String(pt.id)}>{pt.name}</option>
-                  ))}
-                </Select>
-              </div>
+                <div className="min-w-[160px]">
+                  <p className="text-[9px] font-black uppercase tracking-widest text-zinc-900 mb-1.5 font-bold">Item</p>
+                  <Select
+                    className={`${selectCls} ${!effectiveGender ? 'opacity-50 cursor-not-allowed' : ''}`}
+                    value={effectiveItemKey}
+                    disabled={!effectiveGender}
+                    onChange={(e) => {
+                      const nextItemKey = e.target.value;
+                      const pickedItem = itemsForSelectedGender.find(it => it.itemKey === nextItemKey);
+                      updateItem(index, {
+                        selected_item_key: nextItemKey,
+                        product_type_id: pickedItem?.productTypeId || '',
+                        product_id: '',
+                        product_name: '',
+                        name: '',
+                        art_number: '',
+                        sam_value: '',
+                        design_number: '',
+                        base_main_fabric_meters: '',
+                        main_fabric_meters: '',
+                        attachment_fabric1_id: '',
+                        base_attachment_fabric1_meters: '',
+                        attachment_fabric1_meters: '',
+                        attachment_fabric1_sam: '',
+                        attachment_fabric2_id: '',
+                        base_attachment_fabric2_meters: '',
+                        attachment_fabric2_meters: '',
+                        attachment_fabric2_sam: '',
+                        show_att_fabric1: false,
+                        show_att_fabric2: false,
+                        att_fabric1_role: '',
+                        att_fabric2_role: '',
+                        extra_attachment_fabrics: [],
+                        button_count: '',
+                        thread_count: '',
+                        final_sam_price: undefined,
+                        main_fabric_cost: undefined,
+                        attachment_fabric1_cost: undefined,
+                        attachment_fabric2_cost: undefined,
+                      });
+                    }}
+                  >
+                    <option value="">
+                      {!effectiveGender
+                        ? 'Select gender first'
+                        : itemsForSelectedGender.length === 0
+                        ? 'No items for this gender'
+                        : 'Select item...'}
+                    </option>
+                    {itemsForSelectedGender.map(it => (
+                      <option key={it.itemKey} value={it.itemKey}>{it.itemName}</option>
+                    ))}
+                  </Select>
+                </div>
               )}
 
-              {/* Specification (Replaces Product for readymades) */}
+              {/* Specification (Readymades: filtered strictly by Selected Gender + Selected Item) */}
               <div className="flex-1 min-w-[200px]">
                 <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400 mb-1.5">
                   {isAccessoryType ? 'Product' : 'Specification'}
                 </p>
                 <Select
-                  className={`${selectCls} ${!isAccessoryType && !item.product_type_id ? 'opacity-50 cursor-not-allowed' : ''}`}
+                  className={`${selectCls} ${!isAccessoryType && (!effectiveGender || !effectiveItemKey) ? 'opacity-50 cursor-not-allowed' : ''}`}
                   value={item.product_id || ''}
-                  disabled={!isAccessoryType && !item.product_type_id}
+                  disabled={!isAccessoryType && (!effectiveGender || !effectiveItemKey)}
                   onChange={(e) => {
                     const val = e.target.value;
                     const prod = allProducts.find(p => String(p.id) === val);
                     const formattedTitle = formatProductDisplayName(prod, masterItems);
+                    const resolvedItemMeta = prod ? resolveProductMasterItem(prod) : null;
                     const updates: Partial<ManualItem> = {
                       product_id: val,
-                      product_type_id: String(prod?.product_type_id || item.product_type_id || ''),
+                      selected_item_key: resolvedItemMeta?.itemKey || item.selected_item_key || '',
+                      product_type_id: String(prod?.product_type_id || resolvedItemMeta?.productTypeId || item.product_type_id || ''),
                       product_name: formattedTitle || prod?.name || '',
                       name: formattedTitle || prod?.name || ''
                     };
@@ -1595,6 +2304,7 @@ export default function WizardStep2({
                           name: formattedTitle || prod.name || '',
                           art_number: prod.art_number || item.art_number || '',
                           gender: normalizeGender(prod.gender) || item.gender || 'unisex',
+                          hsn_code: prod.hsn_code || item.hsn_code || '',
                           price: basePrice > 0 ? basePrice.toFixed(2) : (item.price || '0.00'),
                           size_breakdown: {
                             ...(item.size_breakdown || {}),
@@ -1611,6 +2321,7 @@ export default function WizardStep2({
                       const autoDefaults = getAutoProductDefaults({
                         prod,
                         isSchool,
+                        deptName: item.department_name || '',
                         fabricsList,
                         buttonsList,
                         threadsList,
@@ -1618,13 +2329,36 @@ export default function WizardStep2({
                         trimCategories
                       });
                       if (autoDefaults) {
+                        const baseMain = autoDefaults.base_main_fabric_meters || autoDefaults.main_fabric_meters || '';
+                        const baseAtt1 = autoDefaults.base_attachment_fabric1_meters || autoDefaults.attachment_fabric1_meters || '';
+                        const baseAtt2 = autoDefaults.base_attachment_fabric2_meters || autoDefaults.attachment_fabric2_meters || '';
+
                         updates.sam_value = autoDefaults.sam_value;
-                        updates.base_main_fabric_meters = autoDefaults.base_main_fabric_meters || autoDefaults.main_fabric_meters;
-                        updates.main_fabric_meters = autoDefaults.main_fabric_meters;
-                        updates.base_attachment_fabric1_meters = autoDefaults.base_attachment_fabric1_meters || autoDefaults.attachment_fabric1_meters;
-                        updates.attachment_fabric1_meters = autoDefaults.attachment_fabric1_meters;
-                        updates.base_attachment_fabric2_meters = autoDefaults.base_attachment_fabric2_meters || autoDefaults.attachment_fabric2_meters;
-                        updates.attachment_fabric2_meters = autoDefaults.attachment_fabric2_meters;
+                        updates.base_main_fabric_meters = baseMain;
+                        updates.main_fabric_meters = (mainFabric?.width && Number(mainFabric.width) !== 58 && baseMain)
+                          ? convertFabricMetersByWidth(baseMain, mainFabric.width)
+                          : baseMain;
+                        updates.base_attachment_fabric1_meters = baseAtt1;
+                        updates.attachment_fabric1_meters = (att1Fabric?.width && Number(att1Fabric.width) !== 58 && baseAtt1)
+                          ? convertFabricMetersByWidth(baseAtt1, att1Fabric.width)
+                          : baseAtt1;
+                        updates.base_attachment_fabric2_meters = baseAtt2;
+                        updates.attachment_fabric2_meters = (att2Fabric?.width && Number(att2Fabric.width) !== 58 && baseAtt2)
+                          ? convertFabricMetersByWidth(baseAtt2, att2Fabric.width)
+                          : baseAtt2;
+                        updates.show_att_fabric1 = autoDefaults.show_att_fabric1;
+                        updates.show_att_fabric2 = autoDefaults.show_att_fabric2;
+                        updates.att_fabric1_role = autoDefaults.att_fabric1_role;
+                        updates.att_fabric2_role = autoDefaults.att_fabric2_role;
+                        updates.extra_attachment_fabrics = autoDefaults.extra_attachment_fabrics;
+                        if (!autoDefaults.show_att_fabric1) {
+                          updates.attachment_fabric1_id = '';
+                          updates.attachment_fabric1_rate = '';
+                        }
+                        if (!autoDefaults.show_att_fabric2) {
+                          updates.attachment_fabric2_id = '';
+                          updates.attachment_fabric2_rate = '';
+                        }
                         updates.button_count = autoDefaults.button_count;
                         updates.thread_count = autoDefaults.thread_count;
                         if (autoDefaults.fabric_id) updates.fabric_id = autoDefaults.fabric_id;
@@ -1644,30 +2378,47 @@ export default function WizardStep2({
                         updates.attachment_fabric2_cost = undefined;
                       } else {
                         updates.art_number = prod.art_number || item.art_number || '';
+                        updates.show_att_fabric1 = false;
+                        updates.show_att_fabric2 = false;
+                        updates.att_fabric1_role = '';
+                        updates.att_fabric2_role = '';
+                        updates.extra_attachment_fabrics = [];
+                        updates.attachment_fabric1_id = '';
+                        updates.attachment_fabric2_id = '';
                         updates.final_sam_price = undefined;
                         updates.main_fabric_cost = undefined;
                         updates.attachment_fabric1_cost = undefined;
                         updates.attachment_fabric2_cost = undefined;
                       }
                       updates.materials = prod.materials || '';
-                      if (prod.gender) {
-                        const normG = normalizeGender(prod.gender);
+                      updates.hsn_code = prod.hsn_code || item.hsn_code || '';
+                      const prodEffGender = getProductEffectiveGender(prod);
+                      if (prodEffGender) {
+                        const normG = normalizeGender(prodEffGender);
                         if (!item.gender || (normG && normG !== 'unisex')) {
                           updates.gender = normG;
                         }
                       }
-                      if (quotationType === 'READYMADE') {
-                        const defaultSz = prod.base_size ? normalizeSize(prod.base_size) : (getGarmentDimensions(prod.name).fallback);
-                        updates.size_breakdown = {
-                          ...(item.size_breakdown || {}),
-                          selected_size: item.size_breakdown?.selected_size || defaultSz
-                        };
-                      }
+                      const defaultSz = prod.base_size ? normalizeSize(prod.base_size) : (getGarmentDimensions(prod.name).fallback);
+                      updates.size_breakdown = {
+                        ...(item.size_breakdown || {}),
+                        selected_size: item.size_breakdown?.selected_size || defaultSz
+                      };
                     } else {
                       updates.sam_value = '';
                       updates.main_fabric_meters = '';
+                      updates.base_main_fabric_meters = '';
+                      updates.attachment_fabric1_id = '';
                       updates.attachment_fabric1_meters = '';
+                      updates.base_attachment_fabric1_meters = '';
+                      updates.attachment_fabric2_id = '';
                       updates.attachment_fabric2_meters = '';
+                      updates.base_attachment_fabric2_meters = '';
+                      updates.show_att_fabric1 = false;
+                      updates.show_att_fabric2 = false;
+                      updates.att_fabric1_role = '';
+                      updates.att_fabric2_role = '';
+                      updates.extra_attachment_fabrics = [];
                       updates.button_count = '';
                       updates.thread_count = '';
                       updates.trims = [];
@@ -1684,7 +2435,17 @@ export default function WizardStep2({
                     updateItem(index, updates);
                   }}
                 >
-                  <option value="">{isAccessoryType ? 'Select accessory...' : (item.product_type_id ? 'Select specification...' : 'Select type first')}</option>
+                  <option value="">
+                    {isAccessoryType
+                      ? 'Select accessory...'
+                      : !effectiveGender
+                      ? 'Select gender first'
+                      : !effectiveItemKey
+                      ? 'Select item first'
+                      : filteredProducts.length === 0
+                      ? 'No specifications available'
+                      : 'Select specification...'}
+                  </option>
                   {filteredProducts.map(p => {
                     const specLabel = !isAccessoryType
                       ? (formatSpecificationDisplayName(p, masterItems) || formatProductDisplayName(p, masterItems) || p.name)
@@ -1913,9 +2674,17 @@ export default function WizardStep2({
         {/* ── Costing Breakdown Table ── */}
         <div className="pt-6" style={{ display: (quotationType === 'READYMADE' || isAccessoryType) ? 'none' : 'block' }}>
           <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
-            <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400">Material Cost Breakdown</p>
+            <div className="flex items-center gap-2 flex-wrap">
+              <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400">Material Cost Breakdown</p>
+              {matrixMatchedRow && (
+                <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200 flex items-center gap-1">
+                  <CheckCircle2 size={11} className="text-emerald-600" />
+                  Matrix matched: {item.department_name} ({item.base_main_fabric_meters || item.main_fabric_meters || '—'} m @ 58&quot;)
+                </span>
+              )}
+            </div>
             <span className="text-[10px] text-amber-700 font-bold bg-amber-50/80 px-2 py-0.5 rounded-lg border border-amber-200">
-              ℹ️ Base fabric length is calibrated for 58" width
+              ℹ️ Base fabric length is calibrated for 58&quot; width
             </span>
           </div>
           <div className="rounded-2xl border border-zinc-100 overflow-hidden">
@@ -1947,20 +2716,24 @@ export default function WizardStep2({
                       value={item.fabric_id}
                       onChange={(e) => {
                         const val = e.target.value;
+                        const selFab = fabricsList.find((f: any) => String(f.id) === String(val));
                         const updates: Partial<ManualItem> = {
                           fabric_id: val,
                           main_fabric_rate: '0.00',
-                          main_fabric_cost: undefined
+                          main_fabric_cost: undefined,
+                          brand_tier: selFab?.brand_type ? normalizeBrandTier(selFab.brand_type) : ''
                         };
                         if (val) {
-                          if (!item.main_fabric_meters || item.main_fabric_meters === '0') {
-                            updates.main_fabric_meters = item.base_main_fabric_meters || '1.5';
-                          }
+                          const baseM = item.base_main_fabric_meters || (item.main_fabric_meters && item.main_fabric_meters !== '0' ? item.main_fabric_meters : '') || '1.5';
+                          updates.base_main_fabric_meters = baseM;
+                          updates.main_fabric_meters = (selFab?.width && Number(selFab.width) !== 58)
+                            ? convertFabricMetersByWidth(baseM, selFab.width)
+                            : baseM;
                           if (!item.main_fabric_sam) {
                             updates.main_fabric_sam = '6.777';
                           }
                         } else {
-                          updates.main_fabric_meters = '';
+                          updates.main_fabric_meters = item.base_main_fabric_meters || '';
                           updates.main_fabric_sam = '';
                           updates.main_fabric_cost = '0';
                         }
@@ -1976,7 +2749,7 @@ export default function WizardStep2({
                     </Select>
                     {item.fabric_id && (
                       <div className="text-[9px] text-[#C82A2B] font-bold mt-1">
-                        Trans: ₹{getRateForFabric(item.fabric_id)}/m | Margin: {getMarginForFabric(item.fabric_id, item.brand_tier)}%
+                        Trans: ₹{getRateForFabric(item.fabric_id)}/m | Margin: {getMarginForFabric(item.fabric_id, item.brand_tier)}% ({BRAND_TIER_LABELS[normalizeBrandTier(mainFabric?.brand_type)]})
                       </div>
                     )}
                   </td>
@@ -2024,12 +2797,22 @@ export default function WizardStep2({
                   </td>
                 </tr>
 
-                {/* ── Attachment Fabric 1 (OPTIONAL) ── */}
+                {/* ── Attachment Fabric 1 (Dynamic: shown when configured on Readymade or added) ── */}
+                {Boolean(
+                  item.show_att_fabric1 ||
+                  item.attachment_fabric1_id ||
+                  (item.attachment_fabric1_meters && parseFloat(item.attachment_fabric1_meters) > 0)
+                ) && (
                 <tr className="hover:bg-zinc-50/50">
                   <td className="p-3">
-                    <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-zinc-300 flex-shrink-0"></span>
-                      <span className="font-semibold text-zinc-500">Att. Fabric 1</span>
+                    <div className="flex flex-col gap-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-zinc-400 flex-shrink-0"></span>
+                        <span className="font-semibold text-zinc-700">Att. Fabric 1</span>
+                      </div>
+                      {item.att_fabric1_role && (
+                        <span className="text-[9px] text-zinc-400 font-bold pl-4">{item.att_fabric1_role}</span>
+                      )}
                     </div>
                   </td>
                   <td className="p-3">
@@ -2038,13 +2821,27 @@ export default function WizardStep2({
                       value={item.attachment_fabric1_id}
                       onChange={(e) => {
                         const val = e.target.value;
+                        const selFab = fabricsList.find((f: any) => String(f.id) === String(val));
                         const updates: Partial<ManualItem> = {
                           attachment_fabric1_id: val,
                           attachment_fabric1_rate: '0.00',
                           attachment_fabric1_cost: undefined
                         };
-                        if (val && !item.attachment_fabric1_sam) {
-                          updates.attachment_fabric1_sam = '6.777';
+                        if (val) {
+                          const baseAtt1 = item.base_attachment_fabric1_meters || item.attachment_fabric1_meters || '';
+                          if (baseAtt1) {
+                            updates.base_attachment_fabric1_meters = baseAtt1;
+                            updates.attachment_fabric1_meters = (selFab?.width && Number(selFab.width) !== 58)
+                              ? convertFabricMetersByWidth(baseAtt1, selFab.width)
+                              : baseAtt1;
+                          }
+                          if (!item.attachment_fabric1_sam) {
+                            updates.attachment_fabric1_sam = '6.777';
+                          }
+                        } else {
+                          updates.attachment_fabric1_meters = item.base_attachment_fabric1_meters || '';
+                          updates.attachment_fabric1_sam = '';
+                          updates.attachment_fabric1_cost = '0';
                         }
                         updateItem(index, updates);
                       }}
@@ -2058,7 +2855,7 @@ export default function WizardStep2({
                     </Select>
                     {item.attachment_fabric1_id && (
                       <div className="text-[9px] text-[#C82A2B] font-bold mt-1">
-                        Trans: ₹{getRateForFabric(item.attachment_fabric1_id)}/m | Margin: {getMarginForFabric(item.attachment_fabric1_id, item.brand_tier)}%
+                        Trans: ₹{getRateForFabric(item.attachment_fabric1_id)}/m | Margin: {getMarginForFabric(item.attachment_fabric1_id, item.brand_tier)}% ({BRAND_TIER_LABELS[normalizeBrandTier(att1Fabric?.brand_type)]})
                       </div>
                     )}
                   </td>
@@ -2088,30 +2885,51 @@ export default function WizardStep2({
                     )}
                   </td>
                   <td className="p-3 text-right">
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      placeholder={calcAtt1Cost.toFixed(2)}
-                      value={item.attachment_fabric1_cost !== undefined ? item.attachment_fabric1_cost : (item.attachment_fabric1_id ? calcAtt1Cost.toFixed(2) : '')}
-                      onChange={(e) => updateItem(index, { attachment_fabric1_cost: e.target.value })}
-                      onBlur={() => {
-                        if (item.attachment_fabric1_cost === '') {
-                          updateItem(index, { attachment_fabric1_cost: undefined });
-                        }
-                      }}
-                      className="w-24 px-2 py-1 text-right text-xs font-mono font-black border border-zinc-200 rounded-lg text-zinc-900 focus:border-[#C82A2B] focus:outline-none bg-white shadow-2xs"
-                      title="Enter custom cost of fabric or leave empty to use auto-calculated cost"
-                    />
+                    <div className="flex items-center justify-end gap-1.5">
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder={calcAtt1Cost.toFixed(2)}
+                        value={item.attachment_fabric1_cost !== undefined ? item.attachment_fabric1_cost : (item.attachment_fabric1_id ? calcAtt1Cost.toFixed(2) : '')}
+                        onChange={(e) => updateItem(index, { attachment_fabric1_cost: e.target.value })}
+                        onBlur={() => {
+                          if (item.attachment_fabric1_cost === '') {
+                            updateItem(index, { attachment_fabric1_cost: undefined });
+                          }
+                        }}
+                        className="w-24 px-2 py-1 text-right text-xs font-mono font-black border border-zinc-200 rounded-lg text-zinc-900 focus:border-[#C82A2B] focus:outline-none bg-white shadow-2xs"
+                        title="Enter custom cost of fabric or leave empty to use auto-calculated cost"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeAttachmentFabricSlot(index, 'att1')}
+                        className="text-zinc-300 hover:text-red-500 transition-colors p-1"
+                        title="Remove Attachment Fabric 1"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
                   </td>
                 </tr>
+                )}
 
-                {/* ── Attachment Fabric 2 (OPTIONAL) ── */}
+                {/* ── Attachment Fabric 2 (Dynamic: shown when configured on Readymade or added) ── */}
+                {Boolean(
+                  item.show_att_fabric2 ||
+                  item.attachment_fabric2_id ||
+                  (item.attachment_fabric2_meters && parseFloat(item.attachment_fabric2_meters) > 0)
+                ) && (
                 <tr className="hover:bg-zinc-50/50">
                   <td className="p-3">
-                    <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-zinc-200 flex-shrink-0"></span>
-                      <span className="font-semibold text-zinc-450">Att. Fabric 2</span>
+                    <div className="flex flex-col gap-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-zinc-300 flex-shrink-0"></span>
+                        <span className="font-semibold text-zinc-600">Att. Fabric 2</span>
+                      </div>
+                      {item.att_fabric2_role && (
+                        <span className="text-[9px] text-zinc-400 font-bold pl-4">{item.att_fabric2_role}</span>
+                      )}
                     </div>
                   </td>
                   <td className="p-3">
@@ -2120,13 +2938,27 @@ export default function WizardStep2({
                       value={item.attachment_fabric2_id}
                       onChange={(e) => {
                         const val = e.target.value;
+                        const selFab = fabricsList.find((f: any) => String(f.id) === String(val));
                         const updates: Partial<ManualItem> = {
                           attachment_fabric2_id: val,
                           attachment_fabric2_rate: '0.00',
                           attachment_fabric2_cost: undefined
                         };
-                        if (val && !item.attachment_fabric2_sam) {
-                          updates.attachment_fabric2_sam = '6.777';
+                        if (val) {
+                          const baseAtt2 = item.base_attachment_fabric2_meters || item.attachment_fabric2_meters || '';
+                          if (baseAtt2) {
+                            updates.base_attachment_fabric2_meters = baseAtt2;
+                            updates.attachment_fabric2_meters = (selFab?.width && Number(selFab.width) !== 58)
+                              ? convertFabricMetersByWidth(baseAtt2, selFab.width)
+                              : baseAtt2;
+                          }
+                          if (!item.attachment_fabric2_sam) {
+                            updates.attachment_fabric2_sam = '6.777';
+                          }
+                        } else {
+                          updates.attachment_fabric2_meters = item.base_attachment_fabric2_meters || '';
+                          updates.attachment_fabric2_sam = '';
+                          updates.attachment_fabric2_cost = '0';
                         }
                         updateItem(index, updates);
                       }}
@@ -2140,7 +2972,7 @@ export default function WizardStep2({
                     </Select>
                     {item.attachment_fabric2_id && (
                       <div className="text-[9px] text-[#C82A2B] font-bold mt-1">
-                        Trans: ₹{getRateForFabric(item.attachment_fabric2_id)}/m | Margin: {getMarginForFabric(item.attachment_fabric2_id, item.brand_tier)}%
+                        Trans: ₹{getRateForFabric(item.attachment_fabric2_id)}/m | Margin: {getMarginForFabric(item.attachment_fabric2_id, item.brand_tier)}% ({BRAND_TIER_LABELS[normalizeBrandTier(att2Fabric?.brand_type)]})
                       </div>
                     )}
                   </td>
@@ -2170,21 +3002,160 @@ export default function WizardStep2({
                     )}
                   </td>
                   <td className="p-3 text-right">
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      placeholder={calcAtt2Cost.toFixed(2)}
-                      value={item.attachment_fabric2_cost !== undefined ? item.attachment_fabric2_cost : (item.attachment_fabric2_id ? calcAtt2Cost.toFixed(2) : '')}
-                      onChange={(e) => updateItem(index, { attachment_fabric2_cost: e.target.value })}
-                      onBlur={() => {
-                        if (item.attachment_fabric2_cost === '') {
-                          updateItem(index, { attachment_fabric2_cost: undefined });
-                        }
-                      }}
-                      className="w-24 px-2 py-1 text-right text-xs font-mono font-black border border-zinc-200 rounded-lg text-zinc-900 focus:border-[#C82A2B] focus:outline-none bg-white shadow-2xs"
-                      title="Enter custom cost of fabric or leave empty to use auto-calculated cost"
-                    />
+                    <div className="flex items-center justify-end gap-1.5">
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder={calcAtt2Cost.toFixed(2)}
+                        value={item.attachment_fabric2_cost !== undefined ? item.attachment_fabric2_cost : (item.attachment_fabric2_id ? calcAtt2Cost.toFixed(2) : '')}
+                        onChange={(e) => updateItem(index, { attachment_fabric2_cost: e.target.value })}
+                        onBlur={() => {
+                          if (item.attachment_fabric2_cost === '') {
+                            updateItem(index, { attachment_fabric2_cost: undefined });
+                          }
+                        }}
+                        className="w-24 px-2 py-1 text-right text-xs font-mono font-black border border-zinc-200 rounded-lg text-zinc-900 focus:border-[#C82A2B] focus:outline-none bg-white shadow-2xs"
+                        title="Enter custom cost of fabric or leave empty to use auto-calculated cost"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeAttachmentFabricSlot(index, 'att2')}
+                        className="text-zinc-300 hover:text-red-500 transition-colors p-1"
+                        title="Remove Attachment Fabric 2"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+                )}
+
+                {/* ── Extra Attachment Fabrics (3rd+ slots from Readymade or "+ Add Attachment Fabric") ── */}
+                {(item.extra_attachment_fabrics || []).map((ef, efIdx) => {
+                  const efFabric = fabricsList.find((f: any) => String(f.id) === String(ef.fabric_id));
+                  const calcEfCost = calculateFabricCost(ef.fabric_id, ef.meters, ef.sam, item.product_type_id, item.brand_tier);
+                  return (
+                    <tr key={ef.id || efIdx} className="hover:bg-zinc-50/50">
+                      <td className="p-3">
+                        <div className="flex flex-col gap-0.5">
+                          <div className="flex items-center gap-2">
+                            <span className="w-2 h-2 rounded-full bg-zinc-300 flex-shrink-0"></span>
+                            <span className="font-semibold text-zinc-600">Att. Fabric {efIdx + 3}</span>
+                          </div>
+                          {ef.role && (
+                            <span className="text-[9px] text-zinc-400 font-bold pl-4">{ef.role}</span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="p-3">
+                        <Select
+                          className={selectCls}
+                          value={ef.fabric_id || ''}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            const selFab = fabricsList.find((f: any) => String(f.id) === String(val));
+                            const changes: any = {
+                              fabric_id: val,
+                              rate: '0.00',
+                              cost: undefined
+                            };
+                            if (val) {
+                              const baseM = ef.base_meters || ef.meters || '';
+                              if (baseM) {
+                                changes.base_meters = baseM;
+                                changes.meters = (selFab?.width && Number(selFab.width) !== 58)
+                                  ? convertFabricMetersByWidth(baseM, selFab.width)
+                                  : baseM;
+                              }
+                              if (!ef.sam) changes.sam = '6.777';
+                            } else {
+                              changes.meters = ef.base_meters || '';
+                              changes.sam = '';
+                              changes.cost = '0';
+                            }
+                            updateExtraAttachmentFabric(index, efIdx, changes);
+                          }}
+                        >
+                          <option value="">Select Att. Fabric {efIdx + 3} (Optional)...</option>
+                          {fabricsList.map((f: any) => (
+                            <option key={f.id} value={String(f.id)}>
+                              {formatFabricDisplayName(f)}
+                            </option>
+                          ))}
+                        </Select>
+                        {ef.fabric_id && (
+                          <div className="text-[9px] text-[#C82A2B] font-bold mt-1">
+                            Trans: ₹{getRateForFabric(ef.fabric_id)}/m | Margin: {getMarginForFabric(ef.fabric_id, item.brand_tier)}% ({BRAND_TIER_LABELS[normalizeBrandTier(efFabric?.brand_type)]})
+                          </div>
+                        )}
+                      </td>
+                      <td className="p-3">
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="number" step="0.1" min="0" placeholder="0.0"
+                            value={ef.meters || ''}
+                            onChange={(e) => updateExtraAttachmentFabric(index, efIdx, { meters: e.target.value })}
+                            className={`${inputCls} w-20`}
+                          />
+                          <span className="text-zinc-400 font-bold text-[10px]">m</span>
+                        </div>
+                      </td>
+                      <td className="p-3">
+                        <span className="font-semibold text-zinc-600">
+                          {efFabric?.width ? `${efFabric.width}"` : '—'}
+                        </span>
+                      </td>
+                      <td className="p-3">
+                        {ef.fabric_id ? (
+                          <span className="font-mono font-bold text-xs text-zinc-600 bg-zinc-100 px-2 py-1 rounded-md border border-zinc-200 block text-right" title="Fabric SAM is read-only">
+                            {ef.sam ? `₹${parseFloat(ef.sam).toFixed(2)}` : '—'}
+                          </span>
+                        ) : (
+                          <span className="text-zinc-300 italic text-[10px]">—</span>
+                        )}
+                      </td>
+                      <td className="p-3 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            placeholder={calcEfCost.toFixed(2)}
+                            value={ef.cost !== undefined ? ef.cost : (ef.fabric_id ? calcEfCost.toFixed(2) : '')}
+                            onChange={(e) => updateExtraAttachmentFabric(index, efIdx, { cost: e.target.value })}
+                            onBlur={() => {
+                              if (ef.cost === '') {
+                                updateExtraAttachmentFabric(index, efIdx, { cost: undefined });
+                              }
+                            }}
+                            className="w-24 px-2 py-1 text-right text-xs font-mono font-black border border-zinc-200 rounded-lg text-zinc-900 focus:border-[#C82A2B] focus:outline-none bg-white shadow-2xs"
+                            title="Enter custom cost of fabric or leave empty to use auto-calculated cost"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removeAttachmentFabricSlot(index, 'extra', efIdx)}
+                            className="text-zinc-300 hover:text-red-500 transition-colors p-1"
+                            title={`Remove Attachment Fabric ${efIdx + 3}`}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+
+                {/* ── Add Attachment Fabric Option ── */}
+                <tr className="bg-zinc-50/40">
+                  <td colSpan={6} className="px-3 py-2 border-t border-zinc-100">
+                    <button
+                      type="button"
+                      onClick={() => addAttachmentFabricSlot(index)}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#C82A2B] hover:text-[#9E1B1D] uppercase tracking-wider transition-colors cursor-pointer"
+                    >
+                      <Plus size={13} strokeWidth={2.5} /> Add Attachment Fabric
+                    </button>
                   </td>
                 </tr>
 
@@ -2203,6 +3174,13 @@ export default function WizardStep2({
                   const trimCat = trimItem.category || dbTrim?.category?.name || dbTrim?.trim_categories?.name || 'Trim';
                   const catMeta = getTrimCategoryMeta(trimCat, dbTrim?.code);
                   const isThr = catMeta.isThr;
+                  const resolvedTrimUom = isThr ? 'spools' : (trimItem.uom || dbTrim?.uom || catMeta.defaultUom);
+                  const isPcsTrim = !isThr && isPcsUom(resolvedTrimUom);
+                  const displayTrimCount = isThr
+                    ? (trimItem.count || item.thread_count || '1')
+                    : (isPcsTrim && trimItem.count !== undefined && trimItem.count !== '' && String(trimItem.count).includes('.'))
+                      ? toNaturalNumberString(trimItem.count, '1')
+                      : (trimItem.count ?? '');
 
                   return (
                     <tr key={trimItem.id || trimIdx} className="hover:bg-zinc-50/50">
@@ -2243,6 +3221,8 @@ export default function WizardStep2({
                             let newCount = trimItem.count;
                             if (itemMeta.isThr && (!newCount || newCount === '0' || newCount === '')) {
                               newCount = item.thread_count || '1';
+                            } else if (!itemMeta.isThr && isPcsUom(resolvedUom)) {
+                              newCount = toNaturalNumberString(newCount, '1');
                             }
 
                             updateItemTrim(index, trimIdx, {
@@ -2291,13 +3271,32 @@ export default function WizardStep2({
                       <td className="p-3">
                         <div className="flex items-center gap-1.5">
                           <input
-                            type="number" step="0.5" min="0" placeholder="0"
-                            value={isThr ? (trimItem.count || item.thread_count || '1') : (trimItem.count || '')}
-                            onChange={(e) => updateItemTrim(index, trimIdx, { count: e.target.value })}
+                            type="number"
+                            step={isPcsTrim ? '1' : '0.5'}
+                            min={isPcsTrim ? '1' : '0'}
+                            inputMode={isPcsTrim ? 'numeric' : 'decimal'}
+                            pattern={isPcsTrim ? '[0-9]*' : undefined}
+                            placeholder={isPcsTrim ? '1' : '0'}
+                            value={displayTrimCount}
+                            onKeyDown={isPcsTrim ? (e) => {
+                              if (['.', ',', 'e', 'E', '+', '-'].includes(e.key)) {
+                                e.preventDefault();
+                              }
+                            } : undefined}
+                            onChange={(e) => {
+                              const rawVal = e.target.value;
+                              const nextVal = isPcsTrim ? sanitizeNaturalNumberInput(rawVal) : rawVal;
+                              updateItemTrim(index, trimIdx, { count: nextVal });
+                            }}
+                            onBlur={isPcsTrim ? () => {
+                              if (!trimItem.count || parseInt(String(trimItem.count), 10) < 1) {
+                                updateItemTrim(index, trimIdx, { count: '1' });
+                              }
+                            } : undefined}
                             className={`${inputCls} w-20`}
                           />
                           <span className="text-zinc-400 font-bold text-[10px]">
-                            {isThr ? 'spools' : (trimItem.uom || dbTrim?.uom || catMeta.defaultUom)}
+                            {resolvedTrimUom}
                           </span>
                         </div>
                       </td>
@@ -2443,9 +3442,9 @@ export default function WizardStep2({
   };
 
   const renderFabricLineForm = (item: ManualItem, index: number) => {
-    const activeTier = item.brand_tier || brandTier;
-    const tierLabel = activeTier === 'BRANDED' ? 'Branded' : activeTier === 'SEMI_BRANDED' ? 'Semi-Brand' : 'Non-Brand';
-    const quoteTierLabel = brandTier === 'BRANDED' ? 'Branded' : brandTier === 'SEMI_BRANDED' ? 'Semi-Brand' : 'Non-Brand';
+    const selFabric = fabricsList.find((f: any) => String(f.id) === String(item.fabric_id));
+    const resolvedTier = selFabric ? normalizeBrandTier(selFabric.brand_type) : null;
+    const tierLabel = resolvedTier ? BRAND_TIER_LABELS[resolvedTier] : null;
 
     return (
       <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
@@ -2456,9 +3455,12 @@ export default function WizardStep2({
             value={item.fabric_id}
             onChange={(e) => {
               const fabricId = e.target.value;
+              const fabObj = fabricsList.find((f: any) => String(f.id) === String(fabricId));
+              const nextTier = fabObj?.brand_type ? normalizeBrandTier(fabObj.brand_type) : '';
               patchLine(index, {
                 fabric_id: fabricId,
-                price: item.rate_manual && item.price !== '' ? item.price : getDefaultFabricRate(fabricId, item.brand_tier),
+                brand_tier: nextTier,
+                price: item.rate_manual && item.price !== '' ? item.price : getDefaultFabricRate(fabricId, nextTier),
               });
             }}
           >
@@ -2474,23 +3476,15 @@ export default function WizardStep2({
           )}
         </div>
         <div className="space-y-1.5">
-          <p className="text-[9px] font-black uppercase tracking-widest text-zinc-900">Brand Tier</p>
-          <Select
-            className={selectCls}
-            value={item.brand_tier || ''}
-            onChange={(e) => {
-              const newTier = e.target.value;
-              patchLine(index, {
-                brand_tier: newTier,
-                price: item.rate_manual && item.price !== '' ? item.price : getDefaultFabricRate(item.fabric_id, newTier),
-              });
-            }}
-          >
-            <option value="">Default ({quoteTierLabel})</option>
-            <option value="BRANDED">Branded</option>
-            <option value="SEMI_BRANDED">Semi-Brand</option>
-            <option value="NON_BRANDED">Non-Brand</option>
-          </Select>
+          <p className="text-[9px] font-black uppercase tracking-widest text-zinc-900">Brand Tier (Auto)</p>
+          <div className="h-[38px] px-3 py-1.5 border border-rose-200 rounded-xl bg-rose-50/70 flex items-center justify-between gap-2">
+            <span className={`text-xs font-black truncate ${tierLabel ? 'text-rose-900' : 'text-zinc-400 font-semibold'}`}>
+              {tierLabel || 'Auto from Fabric'}
+            </span>
+            <span className="text-[8px] font-black uppercase px-1.5 py-0.5 rounded bg-white text-rose-700 border border-rose-200 shrink-0">
+              Auto
+            </span>
+          </div>
         </div>
         <div className="space-y-1.5">
           <p className="text-[9px] font-black uppercase tracking-widest text-zinc-900">Meters</p>

@@ -136,6 +136,17 @@ export interface SeparateFabricItem {
   brand_tier?: string;
 }
 
+export interface ExtraAttachmentFabric {
+  id: string | number;
+  role?: string;
+  fabric_id: string;
+  meters: string;
+  base_meters?: string;
+  rate?: string;
+  sam: string;
+  cost?: string;
+}
+
 export interface ManualItem {
   id: number;
   product_type_id: string;
@@ -160,6 +171,12 @@ export interface ManualItem {
   base_attachment_fabric2_meters?: string; // 58" width baseline measurement
   attachment_fabric2_rate: string;
   attachment_fabric2_sam: string; // Fabric SAM (minutes)
+  // Dynamic fabric slot visibility, configured roles & 3rd+ attachment fabrics
+  show_att_fabric1?: boolean;
+  show_att_fabric2?: boolean;
+  att_fabric1_role?: string;
+  att_fabric2_role?: string;
+  extra_attachment_fabrics?: ExtraAttachmentFabric[];
   // Trims & Accessories
   trims?: Array<{
     id?: string | number;
@@ -191,6 +208,7 @@ export interface ManualItem {
   department_id?: string;
   department_name?: string;
   gender?: string;
+  selected_item_key?: string;
   qty_mode?: 'members_sets' | 'direct_products';
   no_of_members?: string;
   no_of_sets?: string;

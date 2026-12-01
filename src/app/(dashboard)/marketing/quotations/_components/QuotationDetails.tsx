@@ -400,6 +400,12 @@ export default function QuotationDetails({
             const att2Fabric = fabricsList.find((f: any) => String(f.id) === String(att2Id));
             const att2Brand = formatFabricDisplayName(att2Fabric);
             const att2Line = att2Id ? `FAB(A) - ${att2Brand}` : '';
+            const extraAttLines = (Array.isArray(item.size_breakdown?.extra_attachment_fabrics) ? item.size_breakdown.extra_attachment_fabrics : [])
+              .filter((ef: any) => ef?.fabric_id)
+              .map((ef: any) => {
+                const f = fabricsList.find((fab: any) => String(fab.id) === String(ef.fabric_id));
+                return `FAB(A) - ${formatFabricDisplayName(f) || 'Custom Fabric'}`;
+              });
             
             firstCellHtml = `
               <div class="py-0.5 text-left">
@@ -410,6 +416,7 @@ export default function QuotationDetails({
                 ${mainFabricLine ? `<div class="text-gray-400 text-[10px] pl-2 font-medium">${mainFabricLine}</div>` : ''}
                 ${att1Line ? `<div class="text-gray-400 text-[10px] pl-2 font-medium">${att1Line}</div>` : ''}
                 ${att2Line ? `<div class="text-gray-400 text-[10px] pl-2 font-medium">${att2Line}</div>` : ''}
+                ${extraAttLines.map((l: string) => `<div class="text-gray-400 text-[10px] pl-2 font-medium">${l}</div>`).join('')}
               </div>
             `;
 
@@ -1349,7 +1356,17 @@ export default function QuotationDetails({
                                       <span className="text-zinc-600 font-medium text-[11px]">{getFabricTitle(att2Fabric)}</span>
                                     </div>
                                   ) : null}
-                                  {!fabricId && !att1Id && !att2Id && (
+                                  {(Array.isArray(item.size_breakdown?.extra_attachment_fabrics) ? item.size_breakdown.extra_attachment_fabrics : []).map((ef: any, efIdx: number) => {
+                                    if (!ef?.fabric_id) return null;
+                                    const efFab = fabricsList.find((f: any) => String(f.id) === String(ef.fabric_id));
+                                    return (
+                                      <div key={ef.id || efIdx} className="flex items-center gap-1.5">
+                                        <span className="px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600 text-[9px] font-black uppercase tracking-wider border border-zinc-200/60">FAB(A{efIdx + 3})</span>
+                                        <span className="text-zinc-600 font-medium text-[11px]">{getFabricTitle(efFab)}</span>
+                                      </div>
+                                    );
+                                  })}
+                                  {!fabricId && !att1Id && !att2Id && !(Array.isArray(item.size_breakdown?.extra_attachment_fabrics) && item.size_breakdown.extra_attachment_fabrics.some((ef: any) => ef?.fabric_id)) && (
                                     <span className="text-zinc-350">—</span>
                                   )}
                                 </div>

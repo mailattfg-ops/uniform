@@ -218,6 +218,9 @@ export interface LeadActivity {
   lead_id: number;
   stage: string;
   activity_type: string;
+  is_custom_log?: boolean;
+  is_last_log?: boolean;
+  can_delete?: boolean;
   response_type?: string | null;
   outcome?: string | null;
   remarks?: string | null;
@@ -3215,6 +3218,11 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
   const [customLogText, setCustomLogText] = useState('');
   const [customLogType, setCustomLogType] = useState('Manual Note');
   const [isSavingCustomLog, setIsSavingCustomLog] = useState(false);
+  const [activityToDelete, setActivityToDelete] = useState<LeadActivity | null>(null);
+  const [isDeletingActivity, setIsDeletingActivity] = useState(false);
+
+  const capitalizeCustomLogInput = (val: string) =>
+    val.replace(/^(\s*)([a-z])/, (_, ws, ch) => ws + ch.toUpperCase());
 
   const handleViewQuotation = useCallback(async (qId?: any, qNo?: string) => {
     let target = leadQuotations.find((q: any) => 
@@ -3323,6 +3331,9 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
         lead_id: act.lead_id || lead.id,
         stage: act.stage || selectedStageTab,
         activity_type: act.activity_type || act.response_type || 'Note',
+        is_custom_log: Boolean(act.is_custom_log),
+        is_last_log: Boolean(act.is_last_log),
+        can_delete: Boolean(act.can_delete),
         response_type: act.response_type || act.response || act.outcome,
         remarks: act.remarks || act.notes || act.text || '',
         staff_name: realAuthor(act.staff_name, act.performed_by_name, act.author?.name) || 'Not recorded',
@@ -3597,7 +3608,8 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
   }, [isOpen, lead, selectedStageTab, fetchLogs]);
 
   const handleSaveCustomLog = async () => {
-    if (!customLogText.trim() || !lead) return;
+    const normalizedText = capitalizeFirstLetter(customLogText.trim());
+    if (!normalizedText || !lead) return;
     setIsSavingCustomLog(true);
     const toastId = toast.loading('Recording log entry...');
     try {
@@ -3612,10 +3624,12 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
       await api.post(`/leads/${lead.id}/activity`, {
         stage: effectiveStage,
         activity_type: customLogType || 'Manual Note',
-        notes: customLogText.trim(),
-        text: customLogText.trim(),
-        remarks: customLogText.trim(),
+        notes: normalizedText,
+        text: normalizedText,
+        remarks: normalizedText,
         response_type: 'hold',
+        is_custom_log: true,
+        metadata: { is_custom_log: true },
         staff_name: storedUser?.name || storedUser?.full_name || 'Staff Member',
         staff_employee_id: storedUser?.employee_id || storedUser?.id || 'STAFF',
         staff_designation: storedUser?.designation || storedUser?.role || 'Executive',
@@ -3631,6 +3645,23 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
       toast.error(err.response?.data?.error || 'Failed to save log entry', { id: toastId });
     } finally {
       setIsSavingCustomLog(false);
+    }
+  };
+
+  const handleConfirmDeleteActivity = async () => {
+    if (!lead || !activityToDelete || isDeletingActivity) return;
+    setIsDeletingActivity(true);
+    const toastId = toast.loading('Deleting manual log entry...');
+    try {
+      await api.delete(`/leads/${lead.id}/activities/${encodeURIComponent(String(activityToDelete.id))}`);
+      toast.success('Manual log entry deleted', { id: toastId });
+      setActivityToDelete(null);
+      await fetchLogs();
+      if (onReload) onReload();
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Failed to delete log entry', { id: toastId });
+    } finally {
+      setIsDeletingActivity(false);
     }
   };
 
@@ -4411,6 +4442,21 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
                                     <ExternalLink size={10} className="shrink-0" />
                                   </button>
                                 )}
+
+                                {act.can_delete && (
+                                  <button
+                                    type="button"
+                                    disabled={isDeletingActivity}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setActivityToDelete(act);
+                                    }}
+                                    title="Delete your last manually entered log"
+                                    className="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-all cursor-pointer disabled:opacity-50"
+                                  >
+                                    <Trash2 size={13} />
+                                  </button>
+                                )}
                               </div>
                             </div>
 
@@ -4495,7 +4541,8 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
                   <div className="space-y-2.5">
                     <textarea
                       value={customLogText}
-                      onChange={(e) => setCustomLogText(e.target.value)}
+                      onChange={(e) => setCustomLogText(capitalizeCustomLogInput(e.target.value))}
+                      autoCapitalize="sentences"
                       placeholder={`Enter custom communication log or activity note for ${lead.name} (e.g. phone call notes, customer discussion, site visit notes)...`}
                       rows={2}
                       className="w-full text-xs p-3 rounded-xl border border-zinc-300 focus:border-[#C82A2B] focus:ring-1 focus:ring-[#C82A2B] bg-white resize-none outline-none font-medium text-zinc-800 placeholder:text-zinc-400 leading-relaxed shadow-2xs"
@@ -4640,6 +4687,17 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(activityToDelete)}
+        title="Delete Manual Log Entry"
+        message={`Are you sure you want to delete your last log entry${activityToDelete?.remarks ? `: "${activityToDelete.remarks.slice(0, 120)}${activityToDelete.remarks.length > 120 ? '...' : ''}"` : ''}? This action cannot be undone.`}
+        confirmLabel={isDeletingActivity ? 'Deleting...' : 'Delete Log'}
+        cancelLabel="Keep Log"
+        variant="danger"
+        onConfirm={handleConfirmDeleteActivity}
+        onCancel={() => { if (!isDeletingActivity) setActivityToDelete(null); }}
+      />
     </div>
   );
 };
@@ -4724,7 +4782,25 @@ export const FeedOutcomeModal: React.FC<FeedOutcomeModalProps> = ({
             Field Contact Response Outcome *
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            {/* 1. Hold / Pending (Default) */}
+            {/* 1. Negative (Left) */}
+            <button
+              type="button"
+              onClick={() => setResponseType('negative')}
+              className={`p-3 rounded-2xl border-2 text-left transition-all cursor-pointer ${
+                responseType === 'negative'
+                  ? 'border-rose-500 bg-rose-50 text-rose-800 shadow-sm'
+                  : 'border-zinc-200 text-zinc-600 hover:border-zinc-300'
+              }`}
+            >
+              <span className="text-xs font-black block flex items-center gap-1 text-rose-700">
+                <Snowflake size={11} className="shrink-0" /> Negative
+              </span>
+              <p className="text-[10px] text-rose-700/80 font-medium mt-0.5 block">
+                Not interested (Cold)
+              </p>
+            </button>
+
+            {/* 2. Hold / Pending (Middle, Default) */}
             <button
               type="button"
               onClick={() => setResponseType('hold')}
@@ -4740,7 +4816,7 @@ export const FeedOutcomeModal: React.FC<FeedOutcomeModalProps> = ({
               </p>
             </button>
 
-            {/* 2. Positive */}
+            {/* 3. Positive (Right) */}
             <button
               type="button"
               onClick={() => setResponseType('positive')}
@@ -4753,24 +4829,6 @@ export const FeedOutcomeModal: React.FC<FeedOutcomeModalProps> = ({
               <span className="text-xs font-black block">Positive</span>
               <p className="text-[10px] text-emerald-700/80 font-medium mt-0.5 block">
                 {lead.is_returning_customer || lead.branch_id || lead.origin === 'BRANCH' ? 'Converts to New' : 'Converts to Open'}
-              </p>
-            </button>
-
-            {/* 3. Negative */}
-            <button
-              type="button"
-              onClick={() => setResponseType('negative')}
-              className={`p-3 rounded-2xl border-2 text-left transition-all cursor-pointer ${
-                responseType === 'negative'
-                  ? 'border-rose-500 bg-rose-50 text-rose-800 shadow-sm'
-                  : 'border-zinc-200 text-zinc-600 hover:border-zinc-300'
-              }`}
-            >
-              <span className="text-xs font-black block flex items-center gap-1 text-rose-700">
-                <Snowflake size={11} className="shrink-0" /> Negative
-              </span>
-              <p className="text-[10px] text-rose-700/80 font-medium mt-0.5 block">
-                Not interested (Cold)
               </p>
             </button>
           </div>
@@ -5107,35 +5165,7 @@ export const FollowUpOutcomeModal: React.FC<FollowUpOutcomeModalProps> = ({
         <div className="space-y-2">
           <label className="text-[10px] font-black uppercase text-[#C82A2B]">Call / Follow-up Outcome *</label>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            {/* 1. Hold / Pending (Default) */}
-            <button
-              type="button"
-              onClick={() => setResponseType('hold')}
-              className={`p-3 rounded-2xl border-2 text-left transition-all cursor-pointer ${
-                responseType === 'hold'
-                  ? 'border-amber-500 bg-amber-50 text-amber-800 shadow-sm'
-                  : 'border-zinc-200 text-zinc-600 hover:border-zinc-300'
-              }`}
-            >
-              <span className="text-xs font-black block">Hold</span>
-              <span className="text-[10px] text-amber-700/80 font-medium mt-0.5 block">Stays in Follow-ups</span>
-            </button>
-
-            {/* 2. Positive */}
-            <button
-              type="button"
-              onClick={() => setResponseType('positive')}
-              className={`p-3 rounded-2xl border-2 text-left transition-all cursor-pointer ${
-                responseType === 'positive'
-                  ? 'border-emerald-500 bg-emerald-50 text-emerald-800 shadow-sm'
-                  : 'border-zinc-200 text-zinc-600 hover:border-zinc-300'
-              }`}
-            >
-              <span className="text-xs font-black block">Positive</span>
-              <span className="text-[10px] text-emerald-700/80 font-medium mt-0.5 block">Advances to Meetings</span>
-            </button>
-
-            {/* 3. Negative */}
+            {/* 1. Negative (Left) */}
             <button
               type="button"
               onClick={() => setResponseType('negative')}
@@ -5149,6 +5179,34 @@ export const FollowUpOutcomeModal: React.FC<FollowUpOutcomeModalProps> = ({
                 <Snowflake size={11} className="shrink-0" /> Negative
               </span>
               <span className="text-[10px] text-rose-700/80 font-medium mt-0.5 block">Mark as Cold Lead</span>
+            </button>
+
+            {/* 2. Hold / Pending (Middle, Default) */}
+            <button
+              type="button"
+              onClick={() => setResponseType('hold')}
+              className={`p-3 rounded-2xl border-2 text-left transition-all cursor-pointer ${
+                responseType === 'hold'
+                  ? 'border-amber-500 bg-amber-50 text-amber-800 shadow-sm'
+                  : 'border-zinc-200 text-zinc-600 hover:border-zinc-300'
+              }`}
+            >
+              <span className="text-xs font-black block">Hold</span>
+              <span className="text-[10px] text-amber-700/80 font-medium mt-0.5 block">Stays in Follow-ups</span>
+            </button>
+
+            {/* 3. Positive (Right) */}
+            <button
+              type="button"
+              onClick={() => setResponseType('positive')}
+              className={`p-3 rounded-2xl border-2 text-left transition-all cursor-pointer ${
+                responseType === 'positive'
+                  ? 'border-emerald-500 bg-emerald-50 text-emerald-800 shadow-sm'
+                  : 'border-zinc-200 text-zinc-600 hover:border-zinc-300'
+              }`}
+            >
+              <span className="text-xs font-black block">Positive</span>
+              <span className="text-[10px] text-emerald-700/80 font-medium mt-0.5 block">Advances to Meetings</span>
             </button>
           </div>
         </div>

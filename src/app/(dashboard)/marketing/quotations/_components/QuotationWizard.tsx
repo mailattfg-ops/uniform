@@ -8,7 +8,7 @@ import { AlertTriangle, Check } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Organization, ProductType, SeparateFabricItem, ManualItem, TemplateLineItem } from '../page';
 import { formatFabricDisplayName } from '@/lib/fabricFormatter';
-import { getItemKind, getLineError, parseQty, toSeparateFabrics, fabricLineFromSeparate, formatProductDisplayName, getLineTaxPercent, lineTaxAmount } from '../_lib/itemLines';
+import { getItemKind, getLineError, parseQty, toSeparateFabrics, fabricLineFromSeparate, formatProductDisplayName, getLineTaxPercent, lineTaxAmount, normalizeBrandTier } from '../_lib/itemLines';
 
 // Map a saved quotation item back into an editable item line.
 // legacyType is the old metrics_summary.quotation_type, used to infer the kind of older items.
@@ -35,13 +35,26 @@ const savedItemToLine = (item: any, legacyType?: string): ManualItem => {
     attachment_fabric2_meters: String(sb.attachment_fabric2_meters || ''),
     attachment_fabric2_rate: String(sb.attachment_fabric2_rate || ''),
     attachment_fabric2_sam: String(sb.attachment_fabric2_sam || ''),
+    show_att_fabric1: Boolean(
+      sb.show_att_fabric1 ||
+      sb.attachment_fabric1_id ||
+      (sb.attachment_fabric1_meters && parseFloat(String(sb.attachment_fabric1_meters)) > 0)
+    ),
+    show_att_fabric2: Boolean(
+      sb.show_att_fabric2 ||
+      sb.attachment_fabric2_id ||
+      (sb.attachment_fabric2_meters && parseFloat(String(sb.attachment_fabric2_meters)) > 0)
+    ),
+    att_fabric1_role: sb.att_fabric1_role || '',
+    att_fabric2_role: sb.att_fabric2_role || '',
+    extra_attachment_fabrics: Array.isArray(sb.extra_attachment_fabrics) ? sb.extra_attachment_fabrics : [],
     button_id: String(sb.button_id || ''),
-    button_count: String(sb.button_count || ''),
+    button_count: sb.button_count ? String(Math.max(1, Math.round(parseFloat(String(sb.button_count)) || 0))) : '',
     thread_id: String(sb.thread_id || ''),
     thread_count: String(sb.thread_count || ''),
     trims: kind === 'READYMADE'
       ? (sb.trims || [
-          { id: 'btn', trim_id: String(sb.button_id || ''), category: 'Buttons', name: 'Buttons', count: String(sb.button_count || '10'), uom: 'pcs', unit_price: 0 },
+          { id: 'btn', trim_id: String(sb.button_id || ''), category: 'Buttons', name: 'Buttons', count: String(sb.button_count ? Math.max(1, Math.round(parseFloat(String(sb.button_count)) || 10)) : '10'), uom: 'pcs', unit_price: 0 },
           { id: 'thr', trim_id: String(sb.thread_id || ''), category: 'Thread', name: 'Thread', count: String(sb.thread_count || ''), uom: 'spools', unit_price: 0 }
         ])
       : (sb.trims || []),
@@ -473,12 +486,25 @@ export default function QuotationWizard({
         attachment_fabric2_meters: prod.attachment_fabric2 ? '0.5' : '',
         attachment_fabric2_rate: '0.00',
         attachment_fabric2_sam: '',
+        show_att_fabric1: Boolean(prod.attachment_fabric1 || prod.attachment_fabric1_id || (Array.isArray(prod.attachment_fabrics) && prod.attachment_fabrics.length >= 1)),
+        show_att_fabric2: Boolean(prod.attachment_fabric2 || prod.attachment_fabric2_id || (Array.isArray(prod.attachment_fabrics) && prod.attachment_fabrics.length >= 2)),
+        extra_attachment_fabrics: Array.isArray(prod.attachment_fabrics) && prod.attachment_fabrics.length > 2
+          ? prod.attachment_fabrics.slice(2).map((ef: any, idx: number) => ({
+              id: ef.id || `extra_${idx + 3}`,
+              role: ef.role || '',
+              fabric_id: String(ef.fabric_id || ''),
+              meters: ef.meters ? String(ef.meters) : '',
+              base_meters: ef.meters ? String(ef.meters) : '',
+              rate: '0.00',
+              sam: ef.meters ? '6.777' : ''
+            }))
+          : [],
         button_id: String(prod.button_id || buttonsList[0]?.id || ''),
-        button_count: String(prod.button_count || '0'),
+        button_count: prod.button_count ? String(Math.max(1, Math.round(parseFloat(String(prod.button_count)) || 0))) : '0',
         thread_id: String(prod.thread_id || threadsList[0]?.id || ''),
         thread_count: String(prod.thread_count || ''),
         trims: [
-          { id: 'btn', trim_id: String(prod.button_id || buttonsList[0]?.id || ''), category: 'Buttons', name: 'Buttons', count: String(prod.button_count || '10'), uom: 'pcs', unit_price: 0 },
+          { id: 'btn', trim_id: String(prod.button_id || buttonsList[0]?.id || ''), category: 'Buttons', name: 'Buttons', count: String(prod.button_count ? Math.max(1, Math.round(parseFloat(String(prod.button_count)) || 10)) : '10'), uom: 'pcs', unit_price: 0 },
           { id: 'thr', trim_id: String(prod.thread_id || threadsList[0]?.id || ''), category: 'Thread', name: 'Thread', count: String(prod.thread_count || ''), uom: 'spools', unit_price: 0 }
         ],
         sam_value: String(prod.sam_value || ''),
@@ -677,11 +703,13 @@ export default function QuotationWizard({
     
     let marginPct = 0;
     if (marginRow) {
-      // Priority: item-level override -> quote-level brandTier -> fabric.brand_type -> default 'NON_BRANDED'
-      const effectiveBrand = (itemBrandTier || brandTier || fabric.brand_type || 'NON_BRANDED').toLowerCase();
-      if (effectiveBrand.includes('semi')) {
+      // Calculated strictly from the selected fabric's brand_type (never overridden by quote-level dropdown)
+      const effectiveTier = fabric.brand_type
+        ? normalizeBrandTier(fabric.brand_type)
+        : normalizeBrandTier(itemBrandTier || 'NON_BRANDED');
+      if (effectiveTier === 'SEMI_BRANDED') {
         marginPct = parseFloat(marginRow.semi_branded) || 0;
-      } else if (effectiveBrand.includes('brand') && !effectiveBrand.includes('non')) {
+      } else if (effectiveTier === 'BRANDED') {
         marginPct = parseFloat(marginRow.branded) || 0;
       } else {
         marginPct = parseFloat(marginRow.non_branded) || 0;
@@ -707,7 +735,13 @@ export default function QuotationWizard({
     const att2Cost = (item.attachment_fabric2_cost !== undefined && item.attachment_fabric2_cost !== '' && !isNaN(parseFloat(item.attachment_fabric2_cost)))
       ? parseFloat(item.attachment_fabric2_cost)
       : calculateFabricCost(item.attachment_fabric2_id, item.attachment_fabric2_meters, item.attachment_fabric2_sam, item.product_type_id, item.brand_tier);
-    return productSAMCost + mainFabricCost + att1Cost + att2Cost;
+    const extraAttCost = (item.extra_attachment_fabrics || []).reduce((sum, ef) => {
+      const c = (ef.cost !== undefined && ef.cost !== '' && !isNaN(parseFloat(ef.cost)))
+        ? parseFloat(ef.cost)
+        : calculateFabricCost(ef.fabric_id, ef.meters, ef.sam, item.product_type_id, item.brand_tier);
+      return sum + c;
+    }, 0);
+    return productSAMCost + mainFabricCost + att1Cost + att2Cost + extraAttCost;
   };
 
   // Run lead time & delivery calculations dynamically
@@ -776,9 +810,14 @@ export default function QuotationWizard({
       (override !== undefined && override !== '' && !isNaN(parseFloat(override)))
         ? parseFloat(override)
         : calculateFabricCost(fabricId, meters, sam, item.product_type_id, item.brand_tier);
+    const extraCost = (item.extra_attachment_fabrics || []).reduce(
+      (sum, ef) => sum + pick(ef.cost, ef.fabric_id, ef.meters, ef.sam),
+      0
+    );
     return pick(item.main_fabric_cost, item.fabric_id, item.main_fabric_meters, item.main_fabric_sam) +
       pick(item.attachment_fabric1_cost, item.attachment_fabric1_id, item.attachment_fabric1_meters, item.attachment_fabric1_sam) +
-      pick(item.attachment_fabric2_cost, item.attachment_fabric2_id, item.attachment_fabric2_meters, item.attachment_fabric2_sam);
+      pick(item.attachment_fabric2_cost, item.attachment_fabric2_id, item.attachment_fabric2_meters, item.attachment_fabric2_sam) +
+      extraCost;
   };
 
   const getItemSamCost = (item: ManualItem) =>
@@ -955,6 +994,7 @@ export default function QuotationWizard({
       if (kind === 'FABRIC') {
         const fabric = fabricsList.find((f: any) => String(f.id) === String(item.fabric_id));
         const fabricName = formatFabricDisplayName(fabric) || 'Custom Fabric';
+        const resolvedFabricTier = fabric?.brand_type ? normalizeBrandTier(fabric.brand_type) : (item.brand_tier || 'NON_BRANDED');
         const lineTaxPct = getLineTaxPercent(item, allProducts, fabricsList, hsnList);
         const lineTaxVal = Math.round(qty * rate * (lineTaxPct / 100) * 100) / 100;
         payloadItems.push({
@@ -971,7 +1011,7 @@ export default function QuotationWizard({
             is_separate_fabric: true,
             item_kind: 'FABRIC',
             fabric_id: item.fabric_id,
-            brand_tier: item.brand_tier || brandTier,
+            brand_tier: resolvedFabricTier,
             meters: qty,
             rate: rate,
             hsn_code: item.hsn_code || fabric?.hsn_code || undefined,
@@ -979,7 +1019,7 @@ export default function QuotationWizard({
             tax_amount: lineTaxVal,
             ...dept
           },
-          fabric_cost_per_item: calculateFabricCost(item.fabric_id, '1', '6.777', '', item.brand_tier),
+          fabric_cost_per_item: calculateFabricCost(item.fabric_id, '1', '6.777', '', resolvedFabricTier),
           accessories_cost_per_item: 0,
           labor_cost_per_item: 0
         });
@@ -1081,8 +1121,10 @@ export default function QuotationWizard({
       // READYMADE (in-house): the line rate is what the customer is quoted
       const unitCost = item.price !== '' && !isNaN(parseFloat(item.price)) ? rate : computeItemUnitCost(item);
       const lineTaxVal = Math.round(qty * unitCost * (lineTaxPct / 100) * 100) / 100;
+      const mainFabricObj = fabricsList.find((f: any) => String(f.id) === String(item.fabric_id));
+      const resolvedReadymadeTier = mainFabricObj?.brand_type ? normalizeBrandTier(mainFabricObj.brand_type) : (item.brand_tier || 'NON_BRANDED');
       payloadItems.push({
-        product_type_id: parseInt(item.product_type_id),
+        product_type_id: parseInt(item.product_type_id) || actualProduct?.product_type_id || null,
         product_type_name: productType?.name || 'Uniform Item',
         product_name: resolvedProductName,
         name: resolvedProductName,
@@ -1108,7 +1150,7 @@ export default function QuotationWizard({
           item_kind: 'READYMADE',
           product_id: productId,
           product_name: resolvedProductName,
-          brand_tier: item.brand_tier || brandTier,
+          brand_tier: resolvedReadymadeTier,
           fabric_id: item.fabric_id || null,
           main_fabric_meters: parseFloat(item.main_fabric_meters) || null,
           main_fabric_rate: parseFloat(item.main_fabric_rate) || null,
@@ -1121,8 +1163,15 @@ export default function QuotationWizard({
           attachment_fabric2_meters: parseFloat(item.attachment_fabric2_meters) || null,
           attachment_fabric2_rate: parseFloat(item.attachment_fabric2_rate) || null,
           attachment_fabric2_sam: parseFloat(item.attachment_fabric2_sam) || null,
+          show_att_fabric1: Boolean(item.show_att_fabric1 || item.attachment_fabric1_id),
+          show_att_fabric2: Boolean(item.show_att_fabric2 || item.attachment_fabric2_id),
+          att_fabric1_role: item.att_fabric1_role || undefined,
+          att_fabric2_role: item.att_fabric2_role || undefined,
+          extra_attachment_fabrics: Array.isArray(item.extra_attachment_fabrics) && item.extra_attachment_fabrics.length > 0
+            ? item.extra_attachment_fabrics
+            : undefined,
           button_id: item.button_id || null,
-          button_count: parseFloat(item.button_count) || null,
+          button_count: item.button_count ? Math.max(1, Math.round(parseFloat(item.button_count) || 0)) || null : null,
           thread_id: item.thread_id || null,
           thread_count: parseFloat(item.thread_count) || null,
           trims: item.trims || [],

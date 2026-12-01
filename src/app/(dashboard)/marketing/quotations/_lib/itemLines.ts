@@ -33,6 +33,22 @@ export const ITEM_KIND_LABELS: Record<ItemKind, string> = {
   CUSTOM: 'Custom',
 };
 
+export type NormalizedBrandTier = 'BRANDED' | 'SEMI_BRANDED' | 'NON_BRANDED';
+
+export const BRAND_TIER_LABELS: Record<NormalizedBrandTier, string> = {
+  BRANDED: 'Branded',
+  SEMI_BRANDED: 'Semi-Brand',
+  NON_BRANDED: 'Non-Brand',
+};
+
+export const normalizeBrandTier = (raw?: string | null): NormalizedBrandTier => {
+  const s = String(raw || '').trim().toLowerCase();
+  if (!s) return 'NON_BRANDED';
+  if (s.includes('semi')) return 'SEMI_BRANDED';
+  if (s.includes('brand') && !s.includes('non')) return 'BRANDED';
+  return 'NON_BRANDED';
+};
+
 export const KIND_BADGE: Record<ItemKind, string> = {
   CUSTOM: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   READYMADE: 'bg-[#FFF1F1] text-[#C82A2B] border-[#C82A2B]/20',
@@ -137,6 +153,9 @@ export const createBlankLine = (kind: ItemKind): ManualItem => ({
   fabric_id: '', main_fabric_meters: '', main_fabric_rate: '', main_fabric_sam: '',
   attachment_fabric1_id: '', attachment_fabric1_meters: '', attachment_fabric1_rate: '', attachment_fabric1_sam: '',
   attachment_fabric2_id: '', attachment_fabric2_meters: '', attachment_fabric2_rate: '', attachment_fabric2_sam: '',
+  show_att_fabric1: false,
+  show_att_fabric2: false,
+  extra_attachment_fabrics: [],
   button_id: '', button_count: '', thread_id: '', thread_count: '',
   trims: [],
   sam_value: '', design_number: '',
@@ -181,8 +200,8 @@ export const getLineError = (item: ManualItem): string | null => {
     if (!item.product_id) return 'Select an accessory';
     if (!(qty > 0)) return 'Enter quantity';
   } else {
-    if (!item.product_type_id) return 'Select a product type';
-    if (!item.product_id) return 'Select a product';
+    if (!item.product_type_id && !item.selected_item_key && !item.product_id) return 'Select an item';
+    if (!item.product_id) return 'Select a specification';
     // Fabrics and trims are only selected when the user chooses; if selected, validate meters
     if (item.fabric_id && !(parseFloat(item.main_fabric_meters) > 0)) return 'Enter main fabric meters';
     if (!(qty > 0)) return 'Enter quantity';
