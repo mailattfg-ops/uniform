@@ -852,15 +852,32 @@ const TrimsEditor: React.FC<{
                 <label className="text-[9px] font-black uppercase tracking-wider text-zinc-900 block mb-1">
                   Qty / Count
                 </label>
-                <input
-                  type="number"
-                  step="any"
-                  min="0"
-                  placeholder="e.g. 6"
-                  value={item.count}
-                  onChange={(e) => handleUpdate(index, { count: e.target.value })}
-                  className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-mono font-bold text-zinc-900 focus:outline-none focus:border-[#C82A2B]"
-                />
+                {(() => {
+                  const isPcsUom = ['pcs', 'pc', 'piece', 'pieces', 'no', 'nos'].includes((item.uom || 'Pcs').toLowerCase().trim());
+                  return (
+                    <input
+                      type="number"
+                      step={isPcsUom ? '1' : 'any'}
+                      min={isPcsUom ? '1' : '0'}
+                      inputMode={isPcsUom ? 'numeric' : 'decimal'}
+                      placeholder={isPcsUom ? 'e.g. 6' : 'e.g. 1.5'}
+                      value={item.count}
+                      onKeyDown={isPcsUom ? (e) => {
+                        if (['.', ',', 'e', 'E', '+', '-'].includes(e.key)) e.preventDefault();
+                      } : undefined}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        const nextVal = isPcsUom ? raw.replace(/[^\d]/g, '').replace(/^0+(?=\d)/, '') : raw;
+                        handleUpdate(index, { count: nextVal });
+                      }}
+                      onBlur={isPcsUom ? () => {
+                        const n = parseInt(String(item.count || ''), 10);
+                        if (!n || n < 1) handleUpdate(index, { count: '1' });
+                      } : undefined}
+                      className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-mono font-bold text-zinc-900 focus:outline-none focus:border-[#C82A2B]"
+                    />
+                  );
+                })()}
               </div>
               <div className="w-24 shrink-0">
                 <label className="text-[9px] font-black uppercase tracking-wider text-zinc-900 block mb-1">
@@ -868,7 +885,16 @@ const TrimsEditor: React.FC<{
                 </label>
                 <Select
                   value={item.uom || 'Pcs'}
-                  onChange={(e) => handleUpdate(index, { uom: e.target.value })}
+                  onChange={(e) => {
+                    const nextUom = e.target.value;
+                    const isPcsUom = ['pcs', 'pc', 'piece', 'pieces', 'no', 'nos'].includes(nextUom.toLowerCase().trim());
+                    const updates: Partial<TrimEntry> = { uom: nextUom };
+                    if (isPcsUom && item.count) {
+                      const n = Math.max(1, Math.round(parseFloat(String(item.count)) || 1));
+                      updates.count = String(n);
+                    }
+                    handleUpdate(index, updates);
+                  }}
                   className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-bold text-zinc-900 focus:outline-none focus:border-[#C82A2B]"
                 >
                   <option value="Pcs">Pcs</option>
@@ -1076,8 +1102,17 @@ const ClassConsumptionMatrixEditor: React.FC<{
                       <td className="p-2">
                         <input
                           type="number"
+                          step="1"
+                          min="1"
+                          inputMode="numeric"
                           value={rowData.button_count || ''}
-                          onChange={(e) => handleCellChange(cls, 'button_count', e.target.value)}
+                          onKeyDown={(e) => {
+                            if (['.', ',', 'e', 'E', '+', '-'].includes(e.key)) e.preventDefault();
+                          }}
+                          onChange={(e) => {
+                            const cleaned = e.target.value.replace(/[^\d]/g, '').replace(/^0+(?=\d)/, '');
+                            handleCellChange(cls, 'button_count', cleaned);
+                          }}
                           placeholder="e.g. 6"
                           className="w-24 px-2.5 py-1.5 border border-zinc-200 rounded-lg text-xs font-bold focus:outline-none focus:border-[#C82A2B] bg-zinc-50/50 focus:bg-white"
                         />
