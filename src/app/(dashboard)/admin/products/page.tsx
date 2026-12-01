@@ -1157,6 +1157,7 @@ export default function ProductManagement() {
   const [selectedProductForDetails, setSelectedProductForDetails] = useState<Product | null>(null);
   const [activeDetailImageIndex, setActiveDetailImageIndex] = useState(0);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
+  const [lightboxData, setLightboxData] = useState<{ images: string[]; title: string } | null>(null);
   const [isCopiedArtNo, setIsCopiedArtNo] = useState(false);
   const [isDetailsActionsOpen, setIsDetailsActionsOpen] = useState(false);
   const detailsActionsRef = useRef<HTMLDivElement>(null);
@@ -2623,19 +2624,22 @@ export default function ProductManagement() {
           <div className="flex items-center justify-center gap-3">
             <div
               className={`w-12 h-12 rounded-xl bg-zinc-50 border border-zinc-200 overflow-hidden shrink-0 flex items-center justify-center transition-all ${
-                canViewDetails && hasImg ? 'cursor-zoom-in hover:border-[#9E1B1D]/40 hover:shadow-sm' : ''
+                hasImg ? 'cursor-zoom-in hover:border-[#9E1B1D]/40 hover:shadow-sm' : ''
               }`}
               onClick={
-                canViewDetails && hasImg
+                hasImg
                   ? (e) => {
                       e.stopPropagation();
-                      setSelectedProductForDetails(p);
                       setActiveDetailImageIndex(0);
+                      setLightboxData({
+                        images: itemImgs,
+                        title: fullName || p.name || ''
+                      });
                       setIsLightboxOpen(true);
                     }
                   : undefined
               }
-              title={canViewDetails && hasImg ? 'Click to enlarge image' : undefined}
+              title={hasImg ? 'Click to enlarge image' : undefined}
             >
               {hasImg ? (
                 <img
@@ -2977,7 +2981,13 @@ export default function ProductManagement() {
                           />
                           <button
                             type="button"
-                            onClick={() => setIsLightboxOpen(true)}
+                            onClick={() => {
+                              setLightboxData({
+                                images: productImages,
+                                title: getProductDisplayName(selectedProductForDetails, dresses, genders)
+                              });
+                              setIsLightboxOpen(true);
+                            }}
                             className="absolute bottom-3 right-3 px-3 py-1.5 bg-black/70 hover:bg-black/90 text-white rounded-xl backdrop-blur-xs text-xs font-bold flex items-center gap-1.5 shadow-md transition cursor-pointer"
                             title="Click to Enlarge Fullscreen"
                           >
@@ -3382,10 +3392,13 @@ export default function ProductManagement() {
       {/* Zoomable Image Lightbox Modal */}
       <ZoomableImageLightbox
         isOpen={isLightboxOpen}
-        onClose={() => setIsLightboxOpen(false)}
-        images={selectedProductForDetails?.images || []}
+        onClose={() => {
+          setIsLightboxOpen(false);
+          setLightboxData(null);
+        }}
+        images={lightboxData?.images || []}
         initialIndex={activeDetailImageIndex}
-        title={selectedProductForDetails ? getProductDisplayName(selectedProductForDetails, dresses, genders) : ''}
+        title={lightboxData?.title || ''}
       />
 
       {/* Double verify: Edit Confirmation */}
