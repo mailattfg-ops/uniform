@@ -3803,15 +3803,10 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
                   <div className="flex items-center gap-2">
                     <button
                       onClick={onFeedOutcome}
-                      className="px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider bg-white/10 hover:bg-white/20 text-white transition-all border border-white/20 cursor-pointer"
+                      className="px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider bg-[#C82A2B] hover:bg-[#A81D1E] text-white transition-all shadow-lg shadow-[#C82A2B]/20 cursor-pointer flex items-center gap-1.5"
                     >
+                      <MessageSquarePlus size={13} />
                       Follow-up
-                    </button>
-                    <button
-                      onClick={onConvertFeed}
-                      className="px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider bg-[#C82A2B] text-white hover:bg-[#A81D1E] transition-all shadow-lg shadow-[#C82A2B]/20 cursor-pointer flex items-center gap-1.5"
-                    >
-                      Convert to Lead
                     </button>
                   </div>
                 ) : (
@@ -4216,63 +4211,39 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left Column: Vertically Aligned Prospect Detail Cards */}
             <div className="lg:col-span-4 flex flex-col gap-3">
-              {/* Combined Contact Card: Contact Person, Designation, Phone & Email */}
-              <div className="p-4 bg-zinc-50 rounded-2xl border border-zinc-200/80 shadow-2xs space-y-3">
-                {/* Contact Person */}
-                <div className="space-y-1">
-                  <label className="text-[9px] font-black text-zinc-400 uppercase tracking-widest block">
-                    Contact Person
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <User size={14} className="text-[#9E1B1D] shrink-0" />
-                    <p className="text-xs font-black text-zinc-900">
-                      {lead.contact_person
-                        ? `${lead.contact_title ? lead.contact_title + ' ' : ''}${lead.contact_person}`
-                        : 'Not specified'}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Designation - explicit individual title */}
-                <div className="space-y-1 pt-2.5 border-t border-zinc-200/60">
-                  <label className="text-[9px] font-black text-zinc-400 uppercase tracking-widest block">
-                    Designation
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <Briefcase size={14} className="text-[#9E1B1D] shrink-0" />
-                    {lead.contact_designation ? (
-                      <span className="text-xs font-bold text-zinc-800">
-                        {lead.contact_designation}
+              {/* 1. Contact Person & Details */}
+              <div className="p-4 bg-zinc-50 rounded-2xl border border-zinc-200/80 shadow-2xs space-y-2">
+                <span className="flex items-center gap-2 text-[9px] font-black text-zinc-400 uppercase tracking-widest">
+                  <User size={12} /> Contact Person &amp; Details
+                </span>
+                <div className="space-y-1.5">
+                  <p className="text-sm font-bold text-zinc-900">
+                    {lead.contact_person
+                      ? formatContactPerson(lead.contact_person, lead.contact_title)
+                      : 'Not specified'}
+                    {lead.contact_designation && (
+                      <span className="text-xs font-semibold text-zinc-500 ml-1.5">
+                        ({lead.contact_designation})
                       </span>
-                    ) : (
-                      <span className="text-xs font-medium text-zinc-400 italic">Not specified</span>
                     )}
-                  </div>
-                </div>
-
-                {/* Contact Info (Phone & Email) */}
-                <div className="space-y-2 pt-2.5 border-t border-zinc-200/60">
-                  <label className="text-[9px] font-black text-zinc-400 uppercase tracking-widest block">
-                    Contact Info
-                  </label>
-                  {/* Phone */}
-                  <div className="flex items-center gap-2">
-                    <Phone size={13} className="text-[#9E1B1D] shrink-0" />
-                    <div className="text-xs font-bold text-zinc-800">
-                      <ContactPhoneLink phone={lead.phone} name={lead.contact_person || lead.name} />
-                    </div>
-                  </div>
-
-                  {/* Email */}
-                  <div className="flex items-center gap-2">
-                    <Mail size={13} className="text-[#9E1B1D] shrink-0" />
+                  </p>
+                  <div className="flex flex-col gap-1.5 pt-1 text-xs font-semibold text-zinc-600">
+                    {(lead.contact_number || lead.phone) ? (
+                      <div className="inline-flex items-center gap-1.5 font-mono text-zinc-800">
+                        <Phone size={12} className="text-[#C82A2B] shrink-0" />
+                        <ContactPhoneLink phone={lead.contact_number || lead.phone} name={lead.contact_person || lead.name} />
+                      </div>
+                    ) : (
+                      <span className="text-xs font-medium text-zinc-400 italic">No phone number</span>
+                    )}
                     {lead.email ? (
                       <a
                         href={`mailto:${lead.email}`}
-                        className="text-xs font-bold text-zinc-900 hover:text-[#C82A2B] truncate transition-colors"
+                        className="inline-flex items-center gap-1.5 text-zinc-600 hover:text-[#C82A2B] transition-colors min-w-0"
                         title={lead.email}
                       >
-                        {lead.email}
+                        <Mail size={12} className="text-[#C82A2B] shrink-0" />
+                        <span className="truncate">{lead.email}</span>
                       </a>
                     ) : (
                       <span className="text-xs font-medium text-zinc-400 italic">—</span>
@@ -4281,44 +4252,141 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
                 </div>
               </div>
 
-              {/* Location & Address */}
-              <div className="p-4 bg-zinc-50 rounded-2xl border border-zinc-200/80 shadow-2xs">
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-[9px] font-black text-zinc-400 uppercase tracking-widest">
-                    Location &amp; Address
-                  </label>
-                  {lead.google_maps_link && (
-                    <a
-                      href={lead.google_maps_link.startsWith('http') ? lead.google_maps_link : `https://${lead.google_maps_link}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-2 py-0.5 bg-[#FFF1F1] hover:bg-red-100 text-[#9E1B1D] rounded-lg text-[9px] font-black uppercase tracking-wider flex items-center gap-1 transition-colors border border-[#C82A2B]/20"
-                    >
-                      <Navigation size={10} /> Maps
-                    </a>
-                  )}
-                </div>
-                <div className="flex items-start gap-2">
-                  <MapPin size={14} className="text-[#9E1B1D] shrink-0 mt-0.5" />
-                  <div className="flex-1 space-y-0.5 min-w-0">
-                    <p className="text-xs font-bold text-zinc-900">
-                      {[lead.city, lead.state].filter(Boolean).join(', ') || 'Location unlisted'}
+              {/* 2. Additional Contact Person */}
+              <div className="p-4 bg-zinc-50 rounded-2xl border border-zinc-200/80 shadow-2xs space-y-2">
+                <span className="flex items-center gap-2 text-[9px] font-black text-zinc-400 uppercase tracking-widest">
+                  <User size={12} /> Additional Contact Person
+                </span>
+                {(lead.alt_contact_person || lead.alt_contact_designation || lead.alt_contact_number || lead.alt_phone) ? (
+                  <div className="space-y-1">
+                    <p className="text-sm font-bold text-zinc-900">
+                      {lead.alt_contact_person
+                        ? formatContactPerson(lead.alt_contact_person, lead.alt_contact_title)
+                        : '—'}
                     </p>
-                    {lead.address && <p className="text-[11px] text-zinc-600 font-medium">{lead.address}</p>}
-                    {(lead.pincode || lead.country) && (
-                      <p className="text-[10px] text-zinc-400 font-medium">
-                        {[lead.pincode ? `PIN: ${lead.pincode}` : null, lead.country || 'India'].filter(Boolean).join(' • ')}
+                    {lead.alt_contact_designation && (
+                      <p className="text-xs font-semibold text-zinc-500">
+                        {lead.alt_contact_designation}
                       </p>
                     )}
-                    {lead.zones?.name && (
-                      <div className="pt-1 flex items-center gap-1.5">
-                        <span className="px-2 py-0.5 rounded-md bg-[#FFF1F1] text-[#9E1B1D] border border-[#C82A2B]/20 text-[10px] font-black uppercase">
-                          Zone: {lead.zones.name}
-                        </span>
+                    {(lead.alt_contact_number || lead.alt_phone) && (
+                      <div className="pt-0.5">
+                        <a
+                          href={`tel:${lead.alt_contact_number || lead.alt_phone}`}
+                          className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-zinc-800 hover:text-[#C82A2B] transition-colors"
+                        >
+                          <Phone size={12} className="text-[#C82A2B] shrink-0" />
+                          <span>{formatPhoneNumber(lead.alt_contact_number || lead.alt_phone, lead.country || 'India')}</span>
+                        </a>
                       </div>
                     )}
                   </div>
+                ) : (
+                  <p className="text-xs font-semibold text-zinc-400 italic">
+                    No additional contact person added
+                  </p>
+                )}
+              </div>
+
+              {/* 3. Location (Ordered Address + Clickable Square Map Preview) */}
+              <div className="p-4 bg-zinc-50 rounded-2xl border border-zinc-200/80 shadow-2xs flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2 text-[9px] font-black text-zinc-400 uppercase tracking-widest mb-1.5">
+                    <MapPin size={12} /> Location
+                  </span>
+                  {(() => {
+                    const cityStatePin = [
+                      [lead.city, lead.state].filter(Boolean).join(', '),
+                      lead.pincode ? String(lead.pincode).trim() : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' - ');
+                    const hasAnyAddress = Boolean(lead.address || cityStatePin || lead.country);
+
+                    if (!hasAnyAddress) {
+                      return (
+                        <p className="text-xs font-bold text-zinc-400 italic">
+                          Location unlisted
+                        </p>
+                      );
+                    }
+
+                    return (
+                      <div className="space-y-1">
+                        {lead.address && (
+                          <p className="text-xs font-bold text-zinc-900 leading-snug">
+                            {lead.address}
+                          </p>
+                        )}
+                        {cityStatePin && (
+                          <p className="text-[11px] font-semibold text-zinc-700">
+                            {cityStatePin}
+                          </p>
+                        )}
+                        {(lead.country || lead.zones?.name) && (
+                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                            {lead.country && (
+                              <span className="text-[11px] font-semibold text-zinc-500">
+                                {lead.country}
+                              </span>
+                            )}
+                            {lead.zones?.name && (
+                              <span className="px-2 py-0.5 rounded-md bg-[#FFF1F1] text-[#9E1B1D] border border-[#C82A2B]/20 text-[10px] font-black uppercase">
+                                Zone: {lead.zones.name}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
+
+                {(() => {
+                  const fullAddressQuery = [lead.address, lead.city, lead.state, lead.pincode, lead.country]
+                    .filter(Boolean)
+                    .join(', ');
+                  const rawLink = lead.google_maps_link ? String(lead.google_maps_link).trim() : '';
+                  const mapOpenUrl = rawLink
+                    ? (rawLink.startsWith('http') ? rawLink : `https://${rawLink}`)
+                    : fullAddressQuery
+                      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddressQuery)}`
+                      : null;
+                  const embedQuery = fullAddressQuery || lead.name || '';
+                  const mapEmbedUrl = embedQuery
+                    ? `https://maps.google.com/maps?q=${encodeURIComponent(embedQuery)}&t=&z=14&ie=UTF8&iwloc=&output=embed`
+                    : null;
+
+                  if (!mapOpenUrl) return null;
+
+                  return (
+                    <a
+                      href={mapOpenUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Click to open location in Google Maps"
+                      className="w-24 h-24 rounded-2xl overflow-hidden border border-zinc-200 bg-zinc-100 shrink-0 relative group shadow-xs block hover:border-[#C82A2B]/60 hover:shadow-md transition-all"
+                    >
+                      {mapEmbedUrl ? (
+                        <iframe
+                          src={mapEmbedUrl}
+                          title="Lead Location Map"
+                          loading="lazy"
+                          tabIndex={-1}
+                          className="w-full h-full border-0 pointer-events-none scale-110"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-zinc-400">
+                          <MapPin size={22} />
+                        </div>
+                      )}
+                      <div className="absolute inset-x-0 bottom-0 bg-zinc-900/75 group-hover:bg-[#C82A2B] text-white py-1 px-1.5 flex items-center justify-center gap-1 text-[9px] font-black uppercase tracking-wider transition-colors backdrop-blur-[2px]">
+                        <span>Open Map</span>
+                        <ExternalLink size={9} />
+                      </div>
+                    </a>
+                  );
+                })()}
               </div>
 
               {/* Sales Person / Operator */}
