@@ -474,7 +474,7 @@ const DualSizeCombinationEditor: React.FC<{
     const d1Set: string[] = [];
     const d2Set: string[] = [];
     parsedCombinations.forEach((combo) => {
-      const parts = combo.split(/[×x]/i).map((p) => p.trim()).filter(Boolean);
+      const parts = combo.split(/\s*(?:[×xL])\s*/i).map((p) => p.trim()).filter(Boolean);
       if (parts[0] && !d1Set.includes(parts[0])) d1Set.push(parts[0]);
       if (parts[1] && !d2Set.includes(parts[1])) d2Set.push(parts[1]);
     });
@@ -490,7 +490,7 @@ const DualSizeCombinationEditor: React.FC<{
     const combos: string[] = [];
     nextD1.forEach((a) => {
       nextD2.forEach((b) => {
-        combos.push(`${a} × ${b}`);
+        combos.push(`${a} L${b}`);
       });
     });
     onChange(combos.join(', '));
@@ -552,7 +552,7 @@ const DualSizeCombinationEditor: React.FC<{
     <div className="space-y-4 bg-zinc-50/70 p-4 rounded-2xl border border-zinc-200">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <span className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider">
-          Format: {dim1Label} × {dim2Label} ({unit}) — All combinations auto-generated
+          Format: {dim1Label} L{dim2Label} ({unit}) — All combinations auto-generated
         </span>
         <button
           type="button"

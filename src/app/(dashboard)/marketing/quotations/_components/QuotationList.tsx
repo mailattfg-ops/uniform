@@ -453,7 +453,7 @@ export default function QuotationList({
       accessor: (q) => (
         <div className="text-right">
           <p className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-[#C82A2B]">
-            ₹{Number(q.final_quote_value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            {Number(q.final_quote_value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </p>
         </div>
       )
@@ -572,27 +572,9 @@ export default function QuotationList({
       className: 'w-[155px] min-w-[145px] whitespace-nowrap text-center align-middle',
       sortable: false,
       accessor: (q) => {
-        // Before BM + Ops approval: log the customer's reply as a manual note
-        const draftTools = (
-          <span className="inline-flex items-center gap-1">
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); setFollowUpQuotation(q); }}
-              className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-white hover:bg-zinc-100 text-zinc-600 border border-zinc-200 cursor-pointer"
-              title="Log customer response (manual note, status unchanged until approved)"
-              aria-label="Log customer response"
-            >
-              <MessageSquare size={11} />
-            </button>
-          </span>
-        );
-
-        const isBmForThisQuote = isAdmin || !currentUser?.branchId || String(q.branch_id || (q.organizations as any)?.branch_id || '') === String(currentUser.branchId);
-        const canDirectApprove = canApproveAsBm && isBmForThisQuote;
-
         if (q.status === 'Draft') {
           return canSubmitToBm && onSubmitToBm ? (
-            <div className="flex items-center justify-center gap-1.5">
+            <div className="flex items-center justify-center">
               <button
                 type="button"
                 onClick={(e) => {
@@ -605,7 +587,6 @@ export default function QuotationList({
                 <Send size={10} />
                 <span>Send to BM</span>
               </button>
-              {draftTools}
             </div>
           ) : (
             <div className="flex items-center justify-center">
@@ -625,51 +606,17 @@ export default function QuotationList({
         }
 
         if (q.status === 'Pending Branch Approval') {
-          return canDirectApprove ? (
-            <div className="flex items-center justify-center gap-1.5 mx-auto">
-              {onBmApprove && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onBmApprove(q);
-                  }}
-                  className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-md text-[9px] font-black uppercase tracking-wider bg-[#C82A2B] hover:bg-[#A81D1E] text-white shadow-2xs transition-all active:scale-95 cursor-pointer"
-                  title="Approve as Branch Manager"
-                >
-                  <Check size={10} strokeWidth={3} />
-                  <span>Approve</span>
-                </button>
-              )}
-              {onBmReject && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onBmReject(q);
-                  }}
-                  className="inline-flex items-center justify-center gap-1 px-2 py-1 rounded-md text-[9px] font-black uppercase tracking-wider bg-white hover:bg-[#FFF1F1] text-[#C82A2B] border border-[#C82A2B]/30 shadow-2xs transition-all active:scale-95 cursor-pointer"
-                  title="Request revision with notes back to Draft"
-                >
-                  <RotateCcw size={10} />
-                  <span>Revise</span>
-                </button>
-              )}
-            </div>
-          ) : (
+          return (
             <div className="flex items-center justify-center">
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-md">
-                <Lock size={10} />
-                <span>Waiting for BM</span>
-              </span>
+              <span className="text-[10px] font-bold text-zinc-400">—</span>
             </div>
           );
         }
 
         if (q.status === 'BM Approved') {
           return (
-            <div className="flex items-center justify-center gap-1.5">
-              {onSubmitToOps && (
+            <div className="flex items-center justify-center">
+              {onSubmitToOps ? (
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); onSubmitToOps(q); }}
@@ -679,8 +626,9 @@ export default function QuotationList({
                   <Send size={10} />
                   <span>Send to Ops</span>
                 </button>
+              ) : (
+                <span className="text-[10px] font-bold text-zinc-400">—</span>
               )}
-              {draftTools}
             </div>
           );
         }
@@ -688,10 +636,7 @@ export default function QuotationList({
         if (q.status === 'Pending Ops Approval') {
           return (
             <div className="flex items-center justify-center">
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-orange-700 bg-orange-50 border border-orange-200 px-2.5 py-0.5 rounded-md">
-                <Lock size={10} />
-                <span>Waiting for Ops</span>
-              </span>
+              <span className="text-[10px] font-bold text-zinc-400">—</span>
             </div>
           );
         }
@@ -742,7 +687,7 @@ export default function QuotationList({
           ) : (
             <div className="flex items-center justify-center">
               <span className="text-[9px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 mx-auto">
-                Adv: ₹{paid.toLocaleString('en-IN')}
+                Adv: {paid.toLocaleString('en-IN')}
               </span>
             </div>
           );
@@ -776,7 +721,7 @@ export default function QuotationList({
         return (
           <div className="flex items-center justify-center text-center">
             <span className="text-[10px] font-bold text-zinc-400 italic">
-              {q.status === 'Revised' && supersededBy ? `Superseded by ${supersededBy}` : '—'}
+              {q.status === 'Revised' && supersededBy ? `Replaced by ${supersededBy}` : '—'}
             </span>
           </div>
         );

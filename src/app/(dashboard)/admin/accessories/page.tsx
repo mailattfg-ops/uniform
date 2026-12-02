@@ -1619,17 +1619,6 @@ export default function AccessoriesAndTradeCatalogPage() {
                 description: 'Manage, rename & edit categories',
                 onClick: () => setIsManageCatModalOpen(true),
                 icon: <FolderPlus size={16} className="text-[#9E1B1D]" />
-              },
-              {
-                label: 'Add Category',
-                description: 'Create new accessory or trade category',
-                onClick: () => {
-                  setAddCatType(articleType === 'TRADE_READYMADE' ? 'TRADE' : 'ACCESSORY');
-                  setNewCatName('');
-                  setNewCatPrefix('');
-                  setIsAddCatModalOpen(true);
-                },
-                icon: <Plus size={16} className="text-[#9E1B1D]" />
               }
             ] : undefined}
           />

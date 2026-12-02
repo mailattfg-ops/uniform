@@ -722,7 +722,7 @@ export default function DealsRegistryPage() {
         return (
           <div className="text-right">
             <span className="text-sm md:text-base font-mono font-medium text-zinc-900 tracking-tight tabular-nums">
-              ₹{quoteAmount > 0 ? quoteAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'}
+              {quoteAmount > 0 ? quoteAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'}
             </span>
           </div>
         );
@@ -737,7 +737,7 @@ export default function DealsRegistryPage() {
         return (
           <div className="text-right">
             <span className="text-sm md:text-base font-mono font-medium text-emerald-700 tracking-tight tabular-nums">
-              ₹{advanceAmount > 0 ? advanceAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'}
+              {advanceAmount > 0 ? advanceAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'}
             </span>
           </div>
         );

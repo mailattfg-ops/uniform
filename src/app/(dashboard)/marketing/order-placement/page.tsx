@@ -664,7 +664,7 @@ export default function OrderPlacementPage() {
       className: 'whitespace-nowrap text-right',
       accessor: (item) => (
         <span className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-[#C82A2B]">
-          ₹{parseFloat(item.final_quote_value as any || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          {parseFloat(item.final_quote_value as any || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </span>
       )
     },
@@ -673,7 +673,7 @@ export default function OrderPlacementPage() {
       className: 'whitespace-nowrap text-right',
       accessor: (item) => (
         <span className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-emerald-600">
-          ₹{parseFloat(item.paid_amount as any || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          {parseFloat(item.paid_amount as any || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </span>
       )
     },
