@@ -106,18 +106,18 @@ export function getGarmentDimensions(itemOrCategory?: string | null): GarmentDim
 
 /**
  * Format dual dimensions into the canonical human-readable display string
- * e.g. (38, 28) -> "38 × 28"
+ * e.g. (38, 28) -> "38 L28"
  */
 export function formatDualSize(dim1?: string | number | null, dim2?: string | number | null): string {
   if (!dim1 && !dim2) return 'Free Size';
   if (!dim2) return String(dim1).trim();
   const d1 = String(dim1).trim();
   const d2 = String(dim2).trim();
-  return `${d1} × ${d2}`;
+  return `${d1} L${d2}`;
 }
 
 /**
- * Parse any size string (e.g. "38 × 28", "38x28", "38-28", "38/28", "Free Size")
+ * Parse any size string (e.g. "38 L28", "38 × 28", "38x28", "38-28", "38/28", "Free Size")
  * into normalized components
  */
 export function parseDualSize(sizeStr?: string | null): DualSizeInfo {
@@ -126,8 +126,8 @@ export function parseDualSize(sizeStr?: string | null): DualSizeInfo {
   }
 
   const raw = sizeStr.trim();
-  // Match dual size patterns: "38 × 28", "38x28", "38*28", "38/28", "38 - 28"
-  const dualMatch = raw.match(/^([0-9]+(?:\.[0-9]+)?)\s*(?:[×xX*\/\-]|by)\s*([0-9]+(?:\.[0-9]+)?)$/i);
+  // Match dual size patterns: "38 L28", "38 × 28", "38x28", "38*28", "38/28", "38 - 28"
+  const dualMatch = raw.match(/^([0-9]+(?:\.[0-9]+)?)\s*(?:[×xX*\/\-]|by|L)\s*([0-9]+(?:\.[0-9]+)?)$/i);
   if (dualMatch) {
     const dim1 = dualMatch[1];
     const dim2 = dualMatch[2];
@@ -135,7 +135,7 @@ export function parseDualSize(sizeStr?: string | null): DualSizeInfo {
       dim1,
       dim2,
       isDual: true,
-      formatted: `${dim1} × ${dim2}`,
+      formatted: `${dim1} L${dim2}`,
       canonicalKey: `${dim1}x${dim2}`,
       raw,
     };
@@ -150,7 +150,7 @@ export function parseDualSize(sizeStr?: string | null): DualSizeInfo {
       dim1,
       dim2,
       isDual: true,
-      formatted: `${dim1} × ${dim2}`,
+      formatted: `${dim1} L${dim2}`,
       canonicalKey: `${dim1}x${dim2}`,
       raw,
     };

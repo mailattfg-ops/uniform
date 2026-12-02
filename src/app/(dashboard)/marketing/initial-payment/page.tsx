@@ -283,8 +283,8 @@ export default function InitialPaymentPage() {
       header: 'Quote Value',
       className: 'whitespace-nowrap',
       accessor: (item) => (
-        <span className="font-black text-[#9E1B1D] text-xs md:text-sm font-mono">
-          ₹{parseFloat(item.final_quote_value as any || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        <span className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-[#9E1B1D]">
+          {parseFloat(item.final_quote_value as any || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </span>
       )
     },
@@ -292,8 +292,8 @@ export default function InitialPaymentPage() {
       header: 'Collected',
       className: 'whitespace-nowrap',
       accessor: (item) => (
-        <span className="font-bold text-emerald-600 text-xs md:text-sm font-mono">
-          ₹{parseFloat(item.paid_amount as any || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        <span className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-emerald-600">
+          {parseFloat(item.paid_amount as any || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </span>
       )
     },
@@ -303,8 +303,8 @@ export default function InitialPaymentPage() {
       accessor: (item) => {
         const remaining = Math.max(0, item.final_quote_value - (item.paid_amount || 0));
         return (
-          <span className={`font-black text-xs md:text-sm font-mono ${remaining > 0 ? 'text-amber-600' : 'text-zinc-400'}`}>
-            ₹{remaining.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          <span className={`text-sm md:text-base font-mono font-medium tracking-tight tabular-nums ${remaining > 0 ? 'text-amber-600' : 'text-zinc-400'}`}>
+            {remaining.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </span>
         );
       }

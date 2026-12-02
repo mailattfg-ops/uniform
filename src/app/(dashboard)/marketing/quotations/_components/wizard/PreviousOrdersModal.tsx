@@ -390,7 +390,7 @@ export function PreviousOrdersModal({
                           {ord.created_at ? formatDate(ord.created_at) : '—'} · {ord.items_count} items
                         </span>
                         <span className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-emerald-700">
-                          ₹{Number(ord.final_quote_value || 0).toLocaleString('en-IN', {
+                          {Number(ord.final_quote_value || 0).toLocaleString('en-IN', {
                             minimumFractionDigits: 2,
                             maximumFractionDigits: 2,
                           })}

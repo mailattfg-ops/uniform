@@ -4267,7 +4267,7 @@ function OrganizationDetailsPageContent() {
                     header: 'Amount',
                     accessor: (q) => (
                       <span className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-zinc-900 whitespace-nowrap">
-                        ₹{parseFloat(q.final_quote_value || '0').toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        {parseFloat(q.final_quote_value || '0').toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </span>
                     )
                   },
@@ -4433,7 +4433,7 @@ function OrganizationDetailsPageContent() {
                     className: 'w-[130px] whitespace-nowrap text-right',
                     accessor: (p: any) => (
                       <span className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-emerald-600 whitespace-nowrap">
-                        ₹{parseFloat(String(p.amount || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        {parseFloat(String(p.amount || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </span>
                     )
                   },
@@ -5234,7 +5234,7 @@ function OrganizationDetailsPageContent() {
                     accessor: (pi: any) => (
                       <div className="text-right">
                         <span className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-zinc-900 whitespace-nowrap">
-                          ₹{parseFloat(String(pi.amount || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                          {parseFloat(String(pi.amount || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                         </span>
                       </div>
                     )
@@ -5351,7 +5351,7 @@ function OrganizationDetailsPageContent() {
                     sortValue: (inv: any) => parseFloat(String(inv.total_amount || 0)),
                     accessor: (inv: any) => (
                       <span className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-zinc-900 whitespace-nowrap">
-                        ₹{parseFloat(String(inv.total_amount || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        {parseFloat(String(inv.total_amount || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </span>
                     )
                   },
@@ -5364,7 +5364,7 @@ function OrganizationDetailsPageContent() {
                       const bal = parseFloat(String(inv.due_amount !== undefined ? inv.due_amount : (parseFloat(String(inv.total_amount || 0)) - parseFloat(String(inv.paid_amount || 0)))));
                       return (
                         <span className={`text-sm md:text-base font-mono font-medium tracking-tight tabular-nums whitespace-nowrap ${bal > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
-                          ₹{Math.max(0, bal).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                          {Math.max(0, bal).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                         </span>
                       );
                     }
@@ -5519,7 +5519,7 @@ function OrganizationDetailsPageContent() {
                     className: 'w-[130px] whitespace-nowrap text-right',
                     accessor: (exp: any) => (
                       <span className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-zinc-900 whitespace-nowrap">
-                        ₹{parseFloat(String(exp.amount || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        {parseFloat(String(exp.amount || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </span>
                     )
                   },
@@ -5760,7 +5760,7 @@ function OrganizationDetailsPageContent() {
                       sortValue: (j: any) => (j.amount || j.debit || j.credit || 0),
                       accessor: (j: any) => (
                         <span className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-zinc-900 whitespace-nowrap">
-                          ₹{parseFloat(String(j.amount || j.debit || j.credit || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                          {parseFloat(String(j.amount || j.debit || j.credit || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                         </span>
                       )
                     },
@@ -6077,8 +6077,8 @@ function OrganizationDetailsPageContent() {
                   header: 'Amount',
                   className: 'w-[130px] whitespace-nowrap text-right',
                   accessor: (tx: any) => (
-                    <span className={`font-mono text-xs md:text-sm font-black ${tx.debit > 0 ? 'text-zinc-900' : 'text-zinc-300'}`}>
-                      {tx.debit > 0 ? `₹${parseFloat(String(tx.debit)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '—'}
+                    <span className={`text-sm md:text-base font-mono font-medium tracking-tight tabular-nums ${tx.debit > 0 ? 'text-zinc-900' : 'text-zinc-300'}`}>
+                      {tx.debit > 0 ? parseFloat(String(tx.debit)).toLocaleString('en-IN', { minimumFractionDigits: 2 }) : '—'}
                     </span>
                   )
                 },
@@ -6086,8 +6086,8 @@ function OrganizationDetailsPageContent() {
                   header: 'Payments',
                   className: 'w-[130px] whitespace-nowrap text-right',
                   accessor: (tx: any) => (
-                    <span className={`font-mono text-xs md:text-sm font-black ${tx.credit > 0 ? 'text-emerald-600' : 'text-zinc-300'}`}>
-                      {tx.credit > 0 ? `₹${parseFloat(String(tx.credit)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '—'}
+                    <span className={`text-sm md:text-base font-mono font-medium tracking-tight tabular-nums ${tx.credit > 0 ? 'text-emerald-600' : 'text-zinc-300'}`}>
+                      {tx.credit > 0 ? parseFloat(String(tx.credit)).toLocaleString('en-IN', { minimumFractionDigits: 2 }) : '—'}
                     </span>
                   )
                 },
@@ -6097,14 +6097,14 @@ function OrganizationDetailsPageContent() {
                   accessor: (tx: any) => {
                     const bal = tx.period_running_balance ?? tx.running_balance ?? 0;
                     return (
-                      <span className={`font-mono text-xs md:text-sm font-black px-2.5 py-1 rounded-lg ${
+                      <span className={`text-sm md:text-base font-mono font-medium tracking-tight tabular-nums px-2.5 py-1 rounded-lg ${
                         bal > 0
                           ? 'bg-rose-50 text-rose-700 border border-rose-100'
                           : bal === 0
                           ? 'bg-emerald-50 text-emerald-700 border border-emerald-100'
                           : 'bg-blue-50 text-blue-700 border border-blue-100'
                       }`}>
-                        ₹{parseFloat(String(bal)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        {parseFloat(String(bal)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </span>
                     );
                   }

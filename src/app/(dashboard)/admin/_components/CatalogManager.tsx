@@ -605,7 +605,7 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
         <th style="width: 40px; text-align: center;">#</th>
         <th style="text-align: center;">Fabric Type</th>
         <th>Item Name</th>
-        <th style="text-align: right;">Average Rate</th>
+        <th style="text-align: center;">Approximate Rate</th>
         <th style="text-align: right;">Quantity</th>
       </tr>
     </thead>
@@ -674,14 +674,14 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
       sortValue: (item) => formatFabricDisplayName(item)
     },
     {
-      header: 'Average Rate',
-      className: 'text-right',
+      header: 'Approximate Rate',
+      className: 'text-center',
       accessor: (item: Item) => {
         const rate = calculateFabricAvgRate(item);
         return (
-          <div className="text-right">
-            <span className="px-2.5 py-1 bg-zinc-100/80 border border-zinc-200/80 rounded-xl text-xs font-black text-zinc-900 font-mono inline-block">
-              ₹{rate.toFixed(2)}
+          <div className="text-center">
+            <span className="px-2.5 py-1 bg-zinc-100/80 border border-zinc-200/80 rounded-xl text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-zinc-900 inline-block">
+              {rate.toFixed(2)}
               <span className="text-[10px] text-zinc-400 font-sans ml-1 font-semibold">/ m</span>
             </span>
           </div>
@@ -719,7 +719,7 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
         header: 'Unit Price (₹)',
         accessor: ((item: Item) => (
           item.unit_price !== null && item.unit_price !== undefined
-            ? <span className="px-2.5 py-1 bg-green-50 border border-green-100 rounded-xl text-[11px] font-black text-green-700 font-mono">₹{Number(item.unit_price).toFixed(2)}</span>
+            ? <span className="px-2.5 py-1 bg-green-50 border border-green-100 rounded-xl text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-green-700">{Number(item.unit_price).toFixed(2)}</span>
             : <span className="text-[10px] italic text-zinc-300">—</span>
         )) as any
       }
@@ -729,7 +729,7 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
         header: 'Unit Price (₹)',
         accessor: ((item: Item) => (
           item.unit_price !== null && item.unit_price !== undefined
-            ? <span className="px-2.5 py-1 bg-green-50 border border-green-100 rounded-xl text-[11px] font-black text-green-700 font-mono">₹{Number(item.unit_price).toFixed(2)}</span>
+            ? <span className="px-2.5 py-1 bg-green-50 border border-green-100 rounded-xl text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-green-700">{Number(item.unit_price).toFixed(2)}</span>
             : <span className="text-[10px] italic text-zinc-300">—</span>
         )) as any
       }
@@ -1385,7 +1385,7 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
                             </span>
                           </div>
                           <div className="p-3.5 bg-zinc-50 rounded-2xl border border-zinc-200">
-                            <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400 block">Average Rate</span>
+                            <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400 block">Approximate Rate</span>
                             <span className="text-sm font-black text-[#C82A2B] font-mono mt-0.5 block">
                               ₹{calculateFabricAvgRate(selectedItemForDetails).toFixed(2)} / m
                             </span>

@@ -280,8 +280,8 @@ export default function OperationTeamPage() {
       header: 'Quote Value',
       className: 'whitespace-nowrap',
       accessor: (q) => (
-        <span className="font-black text-xs md:text-sm text-[#C82A2B] font-mono whitespace-nowrap">
-          ₹{Number(q.final_quote_value).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+        <span className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-[#C82A2B] whitespace-nowrap">
+          {Number(q.final_quote_value).toLocaleString(undefined, { minimumFractionDigits: 2 })}
         </span>
       )
     },

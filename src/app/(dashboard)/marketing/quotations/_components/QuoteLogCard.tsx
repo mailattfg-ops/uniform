@@ -98,7 +98,7 @@ export default function QuoteLogCard({ quote, versionLabel, defaultExpanded = fa
       </div>
 
       {supersededBy && (
-        <p className="text-[10px] font-bold text-blue-700">Superseded by {supersededBy}</p>
+        <p className="text-[10px] font-bold text-blue-700">Replaced by {supersededBy}</p>
       )}
       {feedback && (
         <div className="p-2 rounded-xl bg-rose-50 border border-rose-200 text-[10px] text-rose-800 font-medium leading-relaxed">

@@ -406,11 +406,11 @@ export default function DeliveryChallansPage() {
                               </td>
                               {printMode === 'office' && (
                                 <>
-                                  <td className="p-2.5 text-right font-mono text-slate-600">
-                                    ₹{parseFloat(item.unit_price || 0).toFixed(2)}
+                                  <td className="p-2.5 text-right text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-slate-600">
+                                    {parseFloat(item.unit_price || 0).toFixed(2)}
                                   </td>
-                                  <td className="p-2.5 text-right font-mono font-bold text-slate-900">
-                                    ₹{parseFloat(item.total_price || (item.quantity * item.unit_price) || 0).toFixed(2)}
+                                  <td className="p-2.5 text-right text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-slate-900">
+                                    {parseFloat(item.total_price || (item.quantity * item.unit_price) || 0).toFixed(2)}
                                   </td>
                                 </>
                               )}
@@ -436,19 +436,19 @@ export default function DeliveryChallansPage() {
                           <tfoot className="bg-slate-50 border-t border-slate-200 text-xs">
                             <tr>
                               <td colSpan={4} className="p-2 text-right text-slate-500">Taxable Value:</td>
-                              <td className="p-2 text-right font-mono text-slate-700">₹{taxable.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                              <td className="p-2 text-right font-mono text-slate-700">{taxable.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                             </tr>
                             <tr>
                               <td colSpan={4} className="p-2 text-right text-slate-500">CGST ({gstRate / 2}%):</td>
-                              <td className="p-2 text-right font-mono text-slate-700">₹{cgst.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                              <td className="p-2 text-right font-mono text-slate-700">{cgst.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                             </tr>
                             <tr>
                               <td colSpan={4} className="p-2 text-right text-slate-500">SGST ({gstRate / 2}%):</td>
-                              <td className="p-2 text-right font-mono text-slate-700">₹{sgst.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                              <td className="p-2 text-right font-mono text-slate-700">{sgst.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                             </tr>
                             <tr className="border-t border-slate-300">
                               <td colSpan={4} className="p-2.5 text-right font-bold text-slate-700 uppercase text-[10px]">Total Manifest Valuation (incl. GST):</td>
-                              <td className="p-2.5 text-right font-black font-mono text-indigo-600 text-sm">₹{gross.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                              <td className="p-2.5 text-right text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-indigo-600">{gross.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                             </tr>
                           </tfoot>
                         );

@@ -25,7 +25,8 @@ import {
   Tag,
   Building2,
   FileText,
-  Camera
+  Camera,
+  SlidersHorizontal
 } from 'lucide-react';
 import { ZoomableImageLightbox, parseImageGallery } from '@/components/ui/ZoomableImageLightbox';
 import api from '@/lib/api';
@@ -327,12 +328,17 @@ export default function TrimsCatalogPage() {
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
 
-  // State for Add Category Modal
+  // State for Category Management Modal
   const [newCatData, setNewCatData] = useState({
     name: '',
     code_prefix: '',
     default_uom: 'Pcs'
   });
+  const [editingCatId, setEditingCatId] = useState<string | null>(null);
+  const [editCatName, setEditCatName] = useState('');
+  const [editCatPrefix, setEditCatPrefix] = useState('');
+  const [editCatUom, setEditCatUom] = useState('Pcs');
+  const [isUpdatingCategory, setIsUpdatingCategory] = useState(false);
 
   const fetchData = async () => {
     setIsLoading(true);
@@ -388,12 +394,53 @@ export default function TrimsCatalogPage() {
 
       toast.success('Trim category registered successfully!', { id: loadingToast });
       setNewCatData({ name: '', code_prefix: '', default_uom: 'Pcs' });
-      setIsCategoryModalOpen(false);
       fetchData();
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Failed to create category', { id: loadingToast });
     } finally {
       setIsSavingCategory(false);
+    }
+  };
+
+  const handleUpdateCategory = async (catId: string) => {
+    const trimmedName = editCatName.trim();
+    if (!trimmedName) {
+      toast.error('Category name is required');
+      return;
+    }
+    setIsUpdatingCategory(true);
+    const loadingToast = toast.loading('Updating trim category...');
+    try {
+      const prefix = editCatPrefix.trim().toUpperCase() || trimmedName.substring(0, 3).toUpperCase();
+      await api.put(`/inventory/trim-categories/${catId}`, {
+        name: trimmedName,
+        code_prefix: prefix,
+        default_uom: editCatUom || 'Pcs'
+      });
+      toast.success('Category updated successfully', { id: loadingToast });
+      setEditingCatId(null);
+      fetchData();
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Failed to update category', { id: loadingToast });
+    } finally {
+      setIsUpdatingCategory(false);
+    }
+  };
+
+  const handleDeleteCategory = async (cat: TrimCategory) => {
+    const usedCount = trims.filter(t => t.category_id === cat.id).length;
+    if (usedCount > 0) {
+      toast.error(`Cannot delete "${cat.name}" — ${usedCount} trim item(s) still use this category.`);
+      return;
+    }
+    const loadingToast = toast.loading(`Deleting "${cat.name}"...`);
+    try {
+      await api.delete(`/inventory/trim-categories/${cat.id}`);
+      toast.success('Category deleted', { id: loadingToast });
+      if (selectedCategoryId === cat.id) setSelectedCategoryId('ALL');
+      fetchData();
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Failed to delete category', { id: loadingToast });
     }
   };
 
@@ -972,10 +1019,13 @@ export default function TrimsCatalogPage() {
               userReportLabel="My Report"
               extraActions={canEdit ? [
                 {
-                  label: 'Add Category',
-                  description: 'Create & define new trim category',
-                  onClick: () => setIsCategoryModalOpen(true),
-                  icon: <FolderPlus size={16} className="text-[#C82A2B]" />
+                  label: 'Category Management',
+                  description: 'Manage, rename & edit categories',
+                  onClick: () => {
+                    setEditingCatId(null);
+                    setIsCategoryModalOpen(true);
+                  },
+                  icon: <FolderPlus size={16} className="text-[#9E1B1D]" />
                 }
               ] : undefined}
             />
@@ -1363,87 +1413,198 @@ export default function TrimsCatalogPage() {
         variant="danger"
       />
 
-      {/* Quick Add Trim Category Modal */}
-      {isCategoryModalOpen && (
+      {/* Manage Trim Categories Modal (with Direct Add, Rename & Delete) */}
+      {canEdit && isCategoryModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl p-6 md:p-8 max-w-md w-full shadow-2xl border border-zinc-200 relative space-y-4 overflow-hidden"><div className="h-1.5 w-full bg-gradient-to-r from-[#801416] via-[#C82A2B] to-[#9E1B1D] absolute top-0 left-0 right-0" />
-            <button
-              type="button"
-              onClick={() => setIsCategoryModalOpen(false)}
-              className="absolute top-5 right-5 text-zinc-400 hover:text-zinc-600 transition-colors cursor-pointer"
-            >
-              <X size={18} />
-            </button>
-            <div>
-              <h3 className="text-lg font-black text-zinc-900">New Trim Category</h3>
-              <p className="text-xs text-zinc-400 mt-0.5">Define a new article group (e.g. Elastic, Velcro, Buckle, Label).</p>
+          <div className="bg-white rounded-[2.5rem] p-6 md:p-8 max-w-lg w-full shadow-2xl border border-zinc-200/80 relative space-y-5 max-h-[85vh] flex flex-col overflow-hidden animate-in slide-in-from-bottom-4 duration-300">
+            <div className="h-1.5 w-full bg-gradient-to-r from-[#801416] via-[#C82A2B] to-[#9E1B1D] absolute top-0 left-0" />
+
+            <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-zinc-900 flex items-center justify-center text-white border border-zinc-800">
+                  <SlidersHorizontal size={18} />
+                </div>
+                <div>
+                  <h3 className="text-xl font-black text-zinc-900">Manage Categories</h3>
+                  <p className="text-xs text-zinc-400 mt-0.5">Add, rename &amp; manage trim categories and code prefixes.</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingCatId(null);
+                  setIsCategoryModalOpen(false);
+                }}
+                className="w-9 h-9 rounded-xl bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center text-zinc-500 transition-colors cursor-pointer"
+              >
+                <X size={16} />
+              </button>
             </div>
 
-            <form onSubmit={handleCreateCategory} className="space-y-4">
-              <div>
-                <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900 block mb-1">
-                  Category Name *
-                </label>
+            {/* Direct Add Form */}
+            <form onSubmit={handleCreateCategory} className="p-3.5 bg-zinc-50 rounded-2xl border border-zinc-200/80 space-y-2.5">
+              <span className="text-[10px] font-black uppercase tracking-widest text-zinc-500 block">
+                Direct Add Category
+              </span>
+              <div className="grid grid-cols-12 gap-2 items-center">
                 <input
                   type="text"
                   value={newCatData.name}
                   onChange={e => setNewCatData(prev => ({ ...prev, name: e.target.value }))}
-                  placeholder="e.g. Elastic, Metal Buckles, Hang Tags"
-                  className="w-full text-xs font-bold text-zinc-900 px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl focus:border-[#C82A2B] focus:ring-4 focus:ring-[#C82A2B]/10 outline-none"
+                  placeholder="Category name (e.g. Elastic)"
+                  className="col-span-5 text-xs font-bold text-zinc-900 px-3 py-2 bg-white border border-zinc-200 rounded-xl focus:border-[#C82A2B] outline-none"
                   required
                 />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900 block mb-1">
-                    Code Prefix
-                  </label>
-                  <input
-                    type="text"
-                    value={newCatData.code_prefix}
-                    onChange={e => setNewCatData(prev => ({ ...prev, code_prefix: e.target.value.toUpperCase() }))}
-                    placeholder="e.g. ELA, BCK"
-                    maxLength={5}
-                    className="w-full text-xs font-bold text-zinc-900 px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl focus:border-[#C82A2B] focus:ring-4 focus:ring-[#C82A2B]/10 outline-none uppercase"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900 block mb-1">
-                    Default UOM
-                  </label>
-                  <Select
-                    value={newCatData.default_uom}
-                    onChange={e => setNewCatData(prev => ({ ...prev, default_uom: e.target.value }))}
-                    className="w-full text-xs font-bold text-zinc-900 px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl focus:border-[#C82A2B] focus:ring-4 focus:ring-[#C82A2B]/10 outline-none"
-                  >
-                    <option value="Pcs">Pcs (Pieces)</option>
-                    <option value="Meters">Meters</option>
-                    <option value="Spools">Spools</option>
-                    <option value="Gross">Gross</option>
-                    <option value="Sets">Sets</option>
-                    <option value="Rolls">Rolls</option>
-                  </Select>
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-3 pt-3 border-t border-zinc-100">
-                <button
-                  type="button"
-                  onClick={() => setIsCategoryModalOpen(false)}
-                  className="px-4 py-2 text-xs font-bold text-zinc-400 hover:text-zinc-600 uppercase tracking-wider cursor-pointer"
+                <input
+                  type="text"
+                  value={newCatData.code_prefix}
+                  onChange={e => setNewCatData(prev => ({ ...prev, code_prefix: e.target.value.toUpperCase() }))}
+                  placeholder="Prefix"
+                  maxLength={5}
+                  className="col-span-2 text-xs font-bold text-zinc-900 px-2.5 py-2 bg-white border border-zinc-200 rounded-xl focus:border-[#C82A2B] outline-none uppercase font-mono"
+                />
+                <Select
+                  value={newCatData.default_uom}
+                  onChange={e => setNewCatData(prev => ({ ...prev, default_uom: e.target.value }))}
+                  className="col-span-3 text-xs font-bold text-zinc-900 px-2.5 py-2 bg-white border border-zinc-200 rounded-xl focus:border-[#C82A2B] outline-none"
                 >
-                  Cancel
-                </button>
+                  <option value="Pcs">Pcs</option>
+                  <option value="Meters">Meters</option>
+                  <option value="Spools">Spools</option>
+                  <option value="Gross">Gross</option>
+                  <option value="Sets">Sets</option>
+                  <option value="Rolls">Rolls</option>
+                </Select>
                 <button
                   type="submit"
                   disabled={isSavingCategory}
-                  className="px-6 py-2.5 bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all shadow-md shadow-[#C82A2B]/25 disabled:opacity-50 cursor-pointer active:scale-95"
+                  className="col-span-2 py-2 bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-[10px] font-black uppercase tracking-wider rounded-xl transition-all shadow-xs disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1"
                 >
-                  {isSavingCategory ? 'Saving...' : 'Save'}
+                  <Plus size={12} />
+                  <span>{isSavingCategory ? '...' : 'Add'}</span>
                 </button>
               </div>
             </form>
+
+            {/* Category List */}
+            <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+              {categories.length === 0 ? (
+                <p className="text-xs text-zinc-400 italic text-center py-6">
+                  No trim categories configured yet.
+                </p>
+              ) : (
+                categories.map(cat => {
+                  const isEditing = editingCatId === cat.id;
+                  const count = trims.filter(t => t.category_id === cat.id).length;
+
+                  return (
+                    <div
+                      key={cat.id}
+                      className="p-3 bg-zinc-50/70 hover:bg-zinc-50 rounded-2xl border border-zinc-200/80 flex items-center justify-between gap-3 transition-colors"
+                    >
+                      {isEditing ? (
+                        <div className="flex-1 grid grid-cols-12 gap-2 items-center">
+                          <input
+                            type="text"
+                            value={editCatName}
+                            onChange={e => setEditCatName(e.target.value)}
+                            className="col-span-5 text-xs font-bold text-zinc-900 px-2.5 py-1.5 bg-white border border-[#C82A2B] rounded-lg outline-none"
+                          />
+                          <input
+                            type="text"
+                            value={editCatPrefix}
+                            onChange={e => setEditCatPrefix(e.target.value.toUpperCase())}
+                            maxLength={5}
+                            className="col-span-2 text-xs font-mono font-bold text-zinc-900 px-2 py-1.5 bg-white border border-zinc-200 rounded-lg uppercase outline-none"
+                          />
+                          <Select
+                            value={editCatUom}
+                            onChange={e => setEditCatUom(e.target.value)}
+                            className="col-span-3 text-xs font-bold text-zinc-900 px-2 py-1.5 bg-white border border-zinc-200 rounded-lg outline-none"
+                          >
+                            <option value="Pcs">Pcs</option>
+                            <option value="Meters">Meters</option>
+                            <option value="Spools">Spools</option>
+                            <option value="Gross">Gross</option>
+                            <option value="Sets">Sets</option>
+                            <option value="Rolls">Rolls</option>
+                          </Select>
+                          <div className="col-span-2 flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              disabled={isUpdatingCategory}
+                              onClick={() => handleUpdateCategory(cat.id)}
+                              className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                              title="Save"
+                            >
+                              <Check size={12} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingCatId(null)}
+                              className="p-1.5 rounded-lg bg-zinc-200 hover:bg-zinc-300 text-zinc-700 cursor-pointer"
+                              title="Cancel"
+                            >
+                              <X size={12} />
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="min-w-0 flex-1 flex items-center gap-2.5">
+                            <span className="px-2 py-0.5 rounded-md bg-white border border-zinc-200 font-mono text-[10px] font-black text-[#9E1B1D] shrink-0">
+                              {cat.code_prefix}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-xs font-black text-zinc-900 truncate">{cat.name}</p>
+                              <p className="text-[10px] text-zinc-400 font-semibold">
+                                UOM: {cat.default_uom || 'Pcs'} • {count} item{count === 1 ? '' : 's'}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingCatId(cat.id);
+                                setEditCatName(cat.name);
+                                setEditCatPrefix(cat.code_prefix);
+                                setEditCatUom(cat.default_uom || 'Pcs');
+                              }}
+                              className="p-2 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200 text-zinc-600 cursor-pointer transition-colors"
+                              title="Edit Category"
+                            >
+                              <Edit2 size={12} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCategory(cat)}
+                              className="p-2 rounded-xl bg-white hover:bg-rose-50 border border-zinc-200 hover:border-rose-200 text-zinc-400 hover:text-rose-600 cursor-pointer transition-colors"
+                              title="Delete Category"
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="flex justify-end pt-3 border-t border-zinc-100">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingCatId(null);
+                  setIsCategoryModalOpen(false);
+                }}
+                className="px-6 py-2.5 bg-zinc-900 text-white rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer hover:bg-zinc-800 transition-all"
+              >
+                Done
+              </button>
+            </div>
           </div>
         </div>
       )}
