@@ -2,6 +2,7 @@
 
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Header } from "@/components/layout/Header";
+import { GlobalSideDock } from "@/components/layout/GlobalSideDock";
 import { UnauthorizedAccess } from "@/components/ui/UnauthorizedAccess";
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
@@ -185,6 +186,7 @@ export default function DashboardLayout({
           </div>
         </main>
       </div>
+      <GlobalSideDock />
     </div>
   );
 }

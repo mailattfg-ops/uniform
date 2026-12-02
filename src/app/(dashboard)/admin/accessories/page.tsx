@@ -639,7 +639,9 @@ export default function AccessoriesAndTradeCatalogPage() {
       .replace(/\[Trader:[^\]]+\]/gi, '')
       .replace(/\[Category:[^\]]+\]/gi, '')
       .replace(/\[Color:[^\]]+\]/gi, '')
+      .replace(/\[Brand:[^\]]+\]/gi, '') // saving re-adds the brand tag, so strip it or it piles up on every save
       .replace(/\[MOQ:[^\]]+\]/gi, '')
+      .replace(/\s{2,}/g, ' ')
       .trim();
 
     return {
@@ -1223,16 +1225,6 @@ export default function AccessoriesAndTradeCatalogPage() {
       sortValue: (item) => item.description || ''
     },
     {
-      header: 'Quantity',
-      accessor: (item) => (
-        <span className="font-black text-xs text-zinc-900 font-mono">
-          {formatQuantity(item.quantity ?? 0)}
-        </span>
-      ),
-      sortable: true,
-      sortValue: (item) => item.quantity ?? 0
-    },
-    {
       header: 'UOM',
       accessor: (item) => (
         <span className="font-bold text-xs text-zinc-700 text-center">
@@ -1259,35 +1251,7 @@ export default function AccessoriesAndTradeCatalogPage() {
       },
       sortable: true,
       sortValue: (item) => Number(item.base_price || item.retail_sam_value || 0)
-    },
-    ...(canEdit ? [{
-      header: 'Action',
-      accessor: (item: AccessoryItem) => (
-        <div className="flex items-center gap-1.5">
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              handleOpenEditArticle(item);
-            }}
-            className="p-1.5 hover:bg-zinc-100 rounded-lg text-zinc-500 hover:text-[#9E1B1D] transition-colors cursor-pointer"
-            title="Edit Article"
-          >
-            <Edit2 size={14} />
-          </button>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setDeleteConfirm({ isOpen: true, item });
-            }}
-            className="p-1.5 hover:bg-red-50 rounded-lg text-zinc-400 hover:text-red-500 transition-colors cursor-pointer"
-            title="Delete Item"
-          >
-            <Trash2 size={14} />
-          </button>
-        </div>
-      ),
-      className: 'w-24'
-    }] : [])
+    }
   ];
   const handleSwitchArticleType = (newType: 'ACCESSORY' | 'TRADE_READYMADE') => {
     if (newType === articleType) return;
@@ -1386,9 +1350,9 @@ export default function AccessoriesAndTradeCatalogPage() {
         retail_sam_value: articleFormData.cost_price ? parseFloat(articleFormData.cost_price) : 0,
         materials: `[ProductType: ${isTrade ? 'trade_readymade' : 'accessories'}] [Category: ${articleFormData.category_name}] ${articleFormData.color ? `[Color: ${articleFormData.color}] ` : ''}${brandVal ? `[Brand: ${brandVal}] ` : ''}${articleFormData.description.trim()}`.trim(),
         images: articleFormData.images,
+        // Pictures live in `images` only; copying them into remarks doubled every product's size
         remarks: [{
-          text: `[Category: ${articleFormData.category_name}] ${articleFormData.color ? `Color: ${articleFormData.color} | ` : ''}${brandVal ? `Brand: ${brandVal} | ` : ''}${articleFormData.description.trim()}`,
-          images: articleFormData.images
+          text: `[Category: ${articleFormData.category_name}] ${articleFormData.color ? `Color: ${articleFormData.color} | ` : ''}${brandVal ? `Brand: ${brandVal} | ` : ''}${articleFormData.description.trim()}`
         }],
         is_active: true
       };
@@ -1843,18 +1807,33 @@ export default function AccessoriesAndTradeCatalogPage() {
 
                 <div className="flex items-center gap-2">
                   {canEdit && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const item = selectedAccessoryForDetails;
-                        setSelectedAccessoryForDetails(null);
-                        handleOpenEditArticle(item);
-                      }}
-                      className="px-4 py-2 rounded-xl bg-[#C82A2B] hover:bg-[#9E1B1D] text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm transition cursor-pointer"
-                    >
-                      <Edit2 size={13} />
-                      Edit Article
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const item = selectedAccessoryForDetails;
+                          setSelectedAccessoryForDetails(null);
+                          handleOpenEditArticle(item);
+                        }}
+                        className="px-4 py-2 rounded-xl bg-[#C82A2B] hover:bg-[#9E1B1D] text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+                      >
+                        <Edit2 size={13} />
+                        Edit Article
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const item = selectedAccessoryForDetails;
+                          setSelectedAccessoryForDetails(null);
+                          setDeleteConfirm({ isOpen: true, item });
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-500 text-red-600 hover:text-white border border-red-200 text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition cursor-pointer"
+                        title="Delete Article"
+                      >
+                        <Trash2 size={13} />
+                        Delete
+                      </button>
+                    </>
                   )}
                   <button
                     type="button"

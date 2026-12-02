@@ -5,7 +5,7 @@ import { DataTable, Column } from '@/components/ui/DataTable';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
-import { Plus, Trash2, Edit2, Tags, ArrowRight } from 'lucide-react';
+import { Plus, Trash2, Edit2, Tags, ArrowRight, GripVertical, Search } from 'lucide-react';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
@@ -26,6 +26,48 @@ export default function ProductTypeManagementPage() {
 
   // Form State
   const [name, setName] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [draggedId, setDraggedId] = useState<number | null>(null);
+  const [dragOverId, setDragOverId] = useState<number | null>(null);
+  const [isReordering, setIsReordering] = useState(false);
+
+  const handleDropReorder = async (targetId: number) => {
+    if (draggedId === null || draggedId === targetId) {
+      setDraggedId(null);
+      setDragOverId(null);
+      return;
+    }
+
+    const fromIndex = productTypes.findIndex((p) => p.id === draggedId);
+    const toIndex = productTypes.findIndex((p) => p.id === targetId);
+    if (fromIndex === -1 || toIndex === -1) {
+      setDraggedId(null);
+      setDragOverId(null);
+      return;
+    }
+
+    const reordered = [...productTypes];
+    const [moved] = reordered.splice(fromIndex, 1);
+    reordered.splice(toIndex, 0, moved);
+
+    const prev = productTypes;
+    setProductTypes(reordered);
+    setDraggedId(null);
+    setDragOverId(null);
+    setIsReordering(true);
+
+    try {
+      await api.put('/product-types/reorder', {
+        orderedIds: reordered.map((p) => p.id),
+      });
+      toast.success('Category order updated');
+    } catch (err: any) {
+      setProductTypes(prev);
+      toast.error(err?.response?.data?.error || 'Failed to save category order');
+    } finally {
+      setIsReordering(false);
+    }
+  };
 
   const fetchProductTypes = async () => {
     setIsLoading(true);
@@ -219,12 +261,139 @@ export default function ProductTypeManagementPage() {
           </div>
         </Card>
       ) : (
-        <DataTable
-          columns={columns}
-          data={productTypes}
-          isLoading={isLoading}
-          searchPlaceholder="Search"
-        />
+        <div className="bg-white rounded-[2.5rem] border border-gray-100 shadow-sm p-6 animate-in fade-in duration-500">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+            <div className="relative flex-1 max-w-md">
+              <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search categories..."
+                className="w-full pl-10 pr-4 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-gray-900/10 focus:border-gray-400 transition-all"
+              />
+            </div>
+            <div className="flex items-center gap-3 text-xs text-gray-500">
+              {searchQuery.trim() ? (
+                <span>Clear search to drag and reorder categories</span>
+              ) : (
+                <span>Drag rows by the handle to set dropdown &amp; filter order</span>
+              )}
+              {isReordering && (
+                <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 font-medium border border-amber-200">
+                  Saving order...
+                </span>
+              )}
+            </div>
+          </div>
+
+          {isLoading ? (
+            <div className="py-12 text-center text-sm text-gray-400">Loading product categories...</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-gray-100 text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                    <th className="py-3 px-3 w-16">#</th>
+                    <th className="py-3 px-4">Category / Fabric Type</th>
+                    <th className="py-3 px-4 text-center">Creation Date</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {productTypes
+                    .filter((pt) => {
+                      const q = searchQuery.trim().toLowerCase();
+                      if (!q) return true;
+                      return pt.name.toLowerCase().includes(q);
+                    })
+                    .map((pt, idx) => {
+                      const canDrag = !searchQuery.trim() && !isReordering;
+                      const isDragging = draggedId === pt.id;
+                      const isDragOver = dragOverId === pt.id && draggedId !== pt.id;
+                      return (
+                        <tr
+                          key={pt.id}
+                          draggable={canDrag}
+                          onDragStart={() => {
+                            if (!canDrag) return;
+                            setDraggedId(pt.id);
+                          }}
+                          onDragOver={(e) => {
+                            if (!canDrag) return;
+                            e.preventDefault();
+                            if (dragOverId !== pt.id) setDragOverId(pt.id);
+                          }}
+                          onDragLeave={() => {
+                            if (dragOverId === pt.id) setDragOverId(null);
+                          }}
+                          onDrop={(e) => {
+                            if (!canDrag) return;
+                            e.preventDefault();
+                            handleDropReorder(pt.id);
+                          }}
+                          onDragEnd={() => {
+                            setDraggedId(null);
+                            setDragOverId(null);
+                          }}
+                          className={`transition-colors ${
+                            isDragging
+                              ? 'opacity-50 bg-gray-50'
+                              : isDragOver
+                                ? 'bg-blue-50/70 ring-2 ring-inset ring-blue-300'
+                                : 'hover:bg-gray-50/80'
+                          }`}
+                        >
+                          <td className="py-3.5 px-3">
+                            <div
+                              className={`inline-flex items-center gap-1.5 text-xs font-semibold text-gray-400 ${
+                                canDrag ? 'cursor-grab active:cursor-grabbing hover:text-gray-700' : 'opacity-50 cursor-default'
+                              }`}
+                              title={canDrag ? 'Drag to reorder' : 'Clear search to reorder'}
+                            >
+                              <GripVertical className="w-4 h-4" />
+                              <span>{idx + 1}</span>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 bg-[#C82A2B]/5 rounded-xl flex items-center justify-center text-[#9E1B1D] border border-[#C82A2B]/10 shrink-0">
+                                <Tags size={18} />
+                              </div>
+                              <span className="font-black text-sm tracking-tight text-zinc-900">{pt.name}</span>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4 text-center text-xs font-bold text-zinc-500">
+                            {formatDate(pt.created_at)}
+                          </td>
+                          <td className="py-3.5 px-4 text-right">
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => startEdit(pt)}
+                                className="w-9 h-9 rounded-xl bg-[#C82A2B]/10 text-[#9E1B1D] hover:bg-[#C82A2B] hover:text-white transition-all inline-flex items-center justify-center border border-[#C82A2B]/20 cursor-pointer"
+                                title="Edit Product Type"
+                              >
+                                <Edit2 size={15} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeleteCandidate(pt)}
+                                className="w-9 h-9 rounded-xl bg-red-50 text-red-500 hover:bg-red-500 hover:text-white transition-all inline-flex items-center justify-center border border-red-200 cursor-pointer"
+                                title="Delete Product Type"
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       )}
 
       <ConfirmModal

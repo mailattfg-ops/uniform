@@ -3,7 +3,7 @@
 import React from 'react';
 import { Select } from '@/components/ui/Select';
 import { Input } from '@/components/ui/Input';
-import { CheckCircle2, Truck } from 'lucide-react';
+import { CheckCircle2, Truck, ShoppingBag, Users, Calendar } from 'lucide-react';
 import { Organization } from '../../page';
 import { formatDate } from '@/lib/formatters';
 
@@ -27,6 +27,12 @@ interface WizardStep1Props {
   generateAutoCoverLetter: () => void;
   previousOrders: any[];
   onSelectPreviousOrder: (order: any) => void;
+  onOpenPreviousOrdersModal?: () => void;
+  fetchedMembersCount?: number;
+  projectStartDate?: string;
+  setProjectStartDate?: (date: string) => void;
+  deliveryDate?: string;
+  setDeliveryDate?: (date: string) => void;
   groupDesignCombinations: any[];
   selectedGroupDesignId: string;
   onSelectGroupDesign: (gdnId: string) => void;
@@ -50,6 +56,12 @@ export default function WizardStep1({
   generateAutoCoverLetter,
   previousOrders,
   onSelectPreviousOrder,
+  onOpenPreviousOrdersModal,
+  fetchedMembersCount = 0,
+  projectStartDate = '',
+  setProjectStartDate,
+  deliveryDate = '',
+  setDeliveryDate,
 }: WizardStep1Props) {
   const selectedOrg = organizations.find(o => String(o.id) === String(selectedOrgId));
 
@@ -84,6 +96,43 @@ export default function WizardStep1({
             onChange={(e) => setQuoteTitle(e.target.value)}
           />
         </div>
+
+        {setProjectStartDate && (
+          <div className="space-y-2">
+            <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">
+              Project / Quotation Date
+            </label>
+            <Input
+              type="date"
+              value={projectStartDate}
+              onChange={(e) => setProjectStartDate(e.target.value)}
+            />
+          </div>
+        )}
+
+        {setDeliveryDate && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">
+                Expected Delivery Date
+              </label>
+              <button
+                type="button"
+                onClick={() =>
+                  window.dispatchEvent(new CustomEvent('open-global-side-dock', { detail: { tab: 'tasks' } }))
+                }
+                className="text-[9px] font-bold text-[#C82A2B] hover:underline flex items-center gap-1 cursor-pointer"
+              >
+                <Calendar size={11} /> Check Schedule Registry
+              </button>
+            </div>
+            <Input
+              type="date"
+              value={deliveryDate}
+              onChange={(e) => setDeliveryDate(e.target.value)}
+            />
+          </div>
+        )}
 
         {/* B2B Verified Commercial Customer Banner */}
         {selectedOrg && Boolean(selectedOrg.gst_number || selectedOrg.is_b2b) && (
@@ -153,44 +202,44 @@ export default function WizardStep1({
 
       </div>
 
-      {/* PREVIOUS ORDERS - always visible, all orders */}
-      <div className="space-y-4 border-t border-zinc-100 pt-6">
-        <div className="relative">
-          <h4 className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Previous Orders / Quotations Registry</h4>
-          <p className="text-[9px] text-[#C82A2B] font-bold mt-0.5">Click any order card to copy its product details and edit them</p>
-        </div>
-        {previousOrders.length === 0 ? (
-          <p className="text-[10px] text-zinc-400 font-bold italic bg-zinc-50 border border-zinc-200 p-4 rounded-xl">No previous orders in registry yet.</p>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {previousOrders.map((q, idx) => (
-              <div
-                key={q.id || idx}
-                onClick={() => onSelectPreviousOrder(q)}
-                className="bg-white hover:bg-[#FFF1F1]/40 border border-zinc-200 hover:border-[#C82A2B] rounded-2xl p-4 cursor-pointer transition-all flex flex-col gap-2 group relative"
-              >
-                <div>
-                  <p className="text-xs font-black text-zinc-900 group-hover:text-[#C82A2B] truncate">{q.title}</p>
-                  <p className="text-[9px] font-bold text-zinc-400 mt-0.5">
-                    {q.organizations?.name && (
-                      <span className="text-[#C82A2B] font-black">{q.organizations.name} · </span>
-                    )}
-                    {q.quotation_no || 'Auto'} · {formatDate(q.created_at)}
-                  </p>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="font-mono text-xs font-black text-emerald-600">₹{parseFloat(q.final_quote_value || 0).toFixed(2)}</span>
-                  <span className="px-2 py-0.5 rounded text-[8px] font-black uppercase tracking-wider bg-zinc-50 text-zinc-500 border border-zinc-200">
-                    {q.status}
-                  </span>
-                </div>
-                <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-all text-[8px] font-black uppercase bg-[#C82A2B] text-white px-2 py-0.5 rounded-[4px]">
-                  Use Order Details
-                </div>
-              </div>
-            ))}
+      {/* PREVIOUS SALES ORDERS BUTTON */}
+      <div className="border-t border-zinc-100 pt-6">
+        <div className="p-4 sm:p-5 rounded-2xl border border-zinc-200 bg-zinc-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h4 className="text-[11px] font-black uppercase tracking-widest text-zinc-900">
+                Previous Sales Orders &amp; Repeat Measurements
+              </h4>
+              {fetchedMembersCount > 0 && (
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
+                  <Users size={11} />
+                  {fetchedMembersCount} Staff Fetched
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-zinc-500 font-medium">
+              {selectedOrgId
+                ? 'View confirmed previous sales orders, filter staff or students by Department/Class → Designation/Section → Name, and fetch old measurements.'
+                : 'Select a customer above to view their previous sales orders.'}
+            </p>
           </div>
-        )}
+
+          <button
+            type="button"
+            disabled={!selectedOrgId}
+            onClick={() => {
+              if (onOpenPreviousOrdersModal) {
+                onOpenPreviousOrdersModal();
+              } else if (previousOrders.length > 0) {
+                onSelectPreviousOrder(previousOrders[0]);
+              }
+            }}
+            className="px-5 py-3 rounded-xl bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 shadow-md shadow-[#C82A2B]/20 disabled:opacity-40 cursor-pointer shrink-0 transition-all"
+          >
+            <ShoppingBag size={15} />
+            <span>View Previous Sales Orders</span>
+          </button>
+        </div>
       </div>
 
       <div className="space-y-4 border-t border-zinc-100 pt-6">

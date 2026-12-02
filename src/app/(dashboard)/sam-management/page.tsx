@@ -25,7 +25,7 @@ export default function SAMManagementDashboardPage() {
     try {
       const [cfgRes, prodRes] = await Promise.allSettled([
         api.get('/sam-management/configurations').catch(() => api.get('/sam-configurations')),
-        api.get('/products')
+        api.get('/products?lite=1')
       ]);
 
       if (cfgRes.status === 'fulfilled') setSamConfigs(cfgRes.value.data || null);

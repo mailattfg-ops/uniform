@@ -104,10 +104,10 @@ function DesignNumbersContent() {
       const [dnRes, gdRes, fabricsRes, buttonsRes, threadsRes, trimsRes] = await Promise.all([
         api.get('/quotations/design-numbers').catch(() => ({ data: [] })),
         api.get('/quotations/group-designs').catch(() => ({ data: [] })),
-        api.get('/inventory/fabrics').catch(() => ({ data: [] })),
+        api.get('/inventory/fabrics?lite=1').catch(() => ({ data: [] })),
         api.get('/inventory/buttons').catch(() => ({ data: [] })),
         api.get('/inventory/threads').catch(() => ({ data: [] })),
-        api.get('/inventory/trims').catch(() => ({ data: [] }))
+        api.get('/inventory/trims?lite=1').catch(() => ({ data: [] }))
       ]);
 
       const formattedDNS: DNSItem[] = (dnRes.data || []).map((d: any) => ({

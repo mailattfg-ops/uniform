@@ -32,10 +32,10 @@ export default function ItemsDashboardPage() {
     setIsLoading(true);
     try {
       const [prodRes, typeRes, fabRes, trimsRes, accCatRes] = await Promise.allSettled([
-        api.get('/products'),
+        api.get('/products?lite=1'),
         api.get('/product-types'),
-        api.get('/inventory/fabrics'),
-        api.get('/inventory/trims'),
+        api.get('/inventory/fabrics?lite=1'),
+        api.get('/inventory/trims?lite=1'),
         api.get('/inventory/accessory-categories')
       ]);
 

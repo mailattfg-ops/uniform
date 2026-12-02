@@ -25,7 +25,6 @@ import {
   Receipt,
   BarChart3
 } from 'lucide-react';
-import NotificationBell from './NotificationBell';
 
 interface Subsection {
   label: string;
@@ -737,10 +736,6 @@ export const Sidebar: React.FC = () => {
         {/* Navigation Container */}
         <div className="flex-1 w-full relative overflow-hidden flex flex-col px-2">
           <nav className="flex-1 overflow-y-auto no-scrollbar py-2 space-y-1.5">
-            {/* In-app notifications for this user (approvals, quote updates) */}
-            <div className="px-1.5">
-              <NotificationBell variant="sidebar" isExpanded={isExpanded} />
-            </div>
             {modules.map((item) => {
               // Use the user state loaded in useEffect
               const roleStr = (user?.role || user?.role_name || user?.user_types?.name || '').toLowerCase();

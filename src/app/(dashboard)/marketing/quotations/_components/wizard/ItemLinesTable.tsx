@@ -25,6 +25,8 @@ interface ItemLinesTableProps {
   allProducts?: any[];
   fabricsList?: any[];
   hsnList?: any[];
+  isTaxInclusive?: boolean;
+  setIsTaxInclusive?: (val: boolean) => void;
 }
 
 const KIND_OPTIONS: { kind: ItemKind; label: string; hint: string; icon: React.ReactNode }[] = [
@@ -54,7 +56,9 @@ export default function ItemLinesTable({
   onAddCustom,
   allProducts = [],
   fabricsList = [],
-  hsnList = []
+  hsnList = [],
+  isTaxInclusive = false,
+  setIsTaxInclusive,
 }: ItemLinesTableProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -115,6 +119,33 @@ export default function ItemLinesTable({
 
   return (
     <div className="space-y-4">
+      {setIsTaxInclusive && (
+        <div className="flex items-center justify-end gap-3 flex-wrap">
+          <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">
+            {isTaxInclusive ? 'Prices include GST' : 'GST added on top'}
+          </span>
+          <div className="flex bg-zinc-100 border border-zinc-200 p-1 rounded-xl w-fit shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsTaxInclusive(false)}
+              className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                !isTaxInclusive ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-800'
+              }`}
+            >
+              Tax Exclusive
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsTaxInclusive(true)}
+              className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                isTaxInclusive ? 'bg-[#C82A2B] text-white shadow-xs' : 'text-zinc-500 hover:text-zinc-800'
+              }`}
+            >
+              Tax Inclusive
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="overflow-x-auto border border-zinc-200 rounded-2xl bg-white shadow-sm">
         <table className="w-full table-fixed text-left border-collapse min-w-[700px]">

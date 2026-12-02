@@ -100,7 +100,7 @@ export default function IndustryTemplatesPage() {
 
   const fetchProducts = async () => {
     try {
-      const res = await api.get('/products');
+      const res = await api.get('/products?lite=1');
       setProducts(res.data || []);
     } catch {
       toast.error('Failed to load products registry');

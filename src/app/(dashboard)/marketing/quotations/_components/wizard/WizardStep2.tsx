@@ -470,6 +470,8 @@ interface WizardStep2Props {
   organizations?: any[];
   selectedOrgId?: string;
   hsnList?: any[];
+  isTaxInclusive?: boolean;
+  setIsTaxInclusive?: (val: boolean) => void;
 }
 
 export default function WizardStep2({
@@ -502,6 +504,8 @@ export default function WizardStep2({
   organizations = [],
   selectedOrgId = '',
   hsnList = [],
+  isTaxInclusive = false,
+  setIsTaxInclusive,
 }: WizardStep2Props) {
 
   // Master Items (Garment Items & Specifications from Art Number Hub)
@@ -3628,6 +3632,8 @@ export default function WizardStep2({
       allProducts={allProducts}
       fabricsList={fabricsList}
       hsnList={hsnList}
+      isTaxInclusive={isTaxInclusive}
+      setIsTaxInclusive={setIsTaxInclusive}
     />
   );
 

@@ -661,18 +661,18 @@ export default function OrderPlacementPage() {
     },
     {
       header: 'Ledger Value',
-      className: 'whitespace-nowrap',
+      className: 'whitespace-nowrap text-right',
       accessor: (item) => (
-        <span className="font-black text-[#C82A2B] text-xs md:text-sm font-mono">
+        <span className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-[#C82A2B]">
           ₹{parseFloat(item.final_quote_value as any || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </span>
       )
     },
     {
       header: 'Ledger Paid',
-      className: 'whitespace-nowrap',
+      className: 'whitespace-nowrap text-right',
       accessor: (item) => (
-        <span className="font-bold text-emerald-600 text-xs md:text-sm font-mono">
+        <span className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-emerald-600">
           ₹{parseFloat(item.paid_amount as any || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </span>
       )

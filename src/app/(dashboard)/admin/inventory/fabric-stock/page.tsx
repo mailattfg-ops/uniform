@@ -61,6 +61,7 @@ export default function FabricStockPage() {
   ]);
   const [modalTab, setModalTab] = useState<'BATCH_LEDGER' | 'ADD_BATCH' | 'THRESHOLD'>('BATCH_LEDGER');
   const [batchNo, setBatchNo] = useState<string>('');
+  const [productTypes, setProductTypes] = useState<{ id: number; name: string }[]>([]);
 
   const totalBatchLength = lumps.reduce((sum, l) => {
     const w = parseFloat(l.width) || 0;
@@ -78,9 +79,13 @@ export default function FabricStockPage() {
   const fetchStockData = async () => {
     setIsLoading(true);
     try {
-      const res = await api.get('/inventory/stock');
+      const [res, ptRes] = await Promise.all([
+        api.get('/inventory/stock'),
+        api.get('/product-types').catch(() => ({ data: [] }))
+      ]);
       const fabricsData = res.data?.fabrics || [];
       setFabrics(fabricsData);
+      if (Array.isArray(ptRes.data)) setProductTypes(ptRes.data);
     } catch (err: any) {
       console.error(err);
       toast.error('Failed to load fabric stock catalog.');
@@ -216,11 +221,25 @@ export default function FabricStockPage() {
   };
 
   const uniqueGarmentCategories = React.useMemo(() => {
-    const set = new Set<string>();
-    ['BOTTOM', 'SHIRTING', 'SUITING'].forEach(c => set.add(c));
-    fabrics.forEach(f => { if (f.garment_category) set.add(f.garment_category); });
-    return Array.from(set).sort();
-  }, [fabrics]);
+    const ordered: string[] = [];
+    const seen = new Set<string>();
+    productTypes.forEach(pt => {
+      const name = String(pt.name || '').trim();
+      if (name && !seen.has(name.toLowerCase())) {
+        seen.add(name.toLowerCase());
+        ordered.push(name);
+      }
+    });
+    const extra: string[] = [];
+    fabrics.forEach(f => {
+      const val = String(f.garment_category || '').trim();
+      if (val && !seen.has(val.toLowerCase())) {
+        seen.add(val.toLowerCase());
+        extra.push(val);
+      }
+    });
+    return [...ordered, ...extra.sort()];
+  }, [fabrics, productTypes]);
 
   const uniqueBrandTypes = React.useMemo(() => {
     const set = new Set<string>();

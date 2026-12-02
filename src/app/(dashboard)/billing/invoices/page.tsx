@@ -705,7 +705,7 @@ export default function InvoicesPage() {
 
                     {/* Total Amount */}
                     <td className="px-5 py-4 text-right">
-                      <p className="font-mono font-black text-zinc-900 text-xs md:text-sm">
+                      <p className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-zinc-900">
                         {formatCurrency(inv.total_amount)}
                       </p>
                       <span className="text-[10px] text-zinc-400">

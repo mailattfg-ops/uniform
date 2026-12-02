@@ -35,8 +35,8 @@ export default function InventoryDashboardPage() {
     try {
       const [stockRes, fabRes, trimsRes, accRes, trfRes, brRes] = await Promise.allSettled([
         api.get('/inventory/stock'),
-        api.get('/inventory/fabrics'),
-        api.get('/inventory/trims'),
+        api.get('/inventory/fabrics?lite=1'),
+        api.get('/inventory/trims?lite=1'),
         api.get('/inventory/accessory-categories'),
         api.get('/branches').catch(() => ({ data: [] })),
         api.get('/branches')

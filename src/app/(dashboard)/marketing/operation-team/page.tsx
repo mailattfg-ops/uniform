@@ -109,7 +109,7 @@ export default function OperationTeamPage() {
 
   const fetchFabrics = async () => {
     try {
-      const res = await api.get('/inventory/fabrics');
+      const res = await api.get('/inventory/fabrics?lite=1');
       setFabricsList(res.data || []);
     } catch (err) {
       console.error('Failed to load fabrics list', err);

@@ -1208,7 +1208,7 @@ export default function CustomersRegistry() {
         const hasDue = amt > 0;
         return (
           <div className="flex flex-col items-end" title={String(amt)}>
-            <span className={`text-xs md:text-sm font-black font-mono ${hasDue ? 'text-rose-600' : 'text-zinc-600'}`}>
+            <span className={`text-sm md:text-base font-mono font-medium tracking-tight tabular-nums ${hasDue ? 'text-rose-600' : 'text-zinc-600'}`}>
               ₹{amt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
             <span className={`text-[8px] font-bold uppercase tracking-wider ${hasDue ? 'text-rose-500' : 'text-zinc-400'}`}>
@@ -1252,7 +1252,7 @@ export default function CustomersRegistry() {
         const hasCredit = amt > 0;
         return (
           <div className="flex flex-col items-end" title={`Credit (Amount Paid - Invoice): ₹${amt.toFixed(2)}`}>
-            <span className={`text-xs md:text-sm font-black font-mono ${hasCredit ? 'text-emerald-600' : 'text-zinc-600'}`}>
+            <span className={`text-sm md:text-base font-mono font-medium tracking-tight tabular-nums ${hasCredit ? 'text-emerald-600' : 'text-zinc-600'}`}>
               ₹{amt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
             <span className={`text-[8px] font-bold uppercase tracking-wider ${hasCredit ? 'text-emerald-600' : 'text-zinc-400'}`}>

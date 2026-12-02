@@ -3213,6 +3213,13 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
   const [stageActivities, setStageActivities] = useState<LeadActivity[]>([]);
   const [isLoadingLogs, setIsLoadingLogs] = useState(false);
   const [leadQuotations, setLeadQuotations] = useState<any[]>([]);
+  const [fulfillmentData, setFulfillmentData] = useState<{
+    orders: any[];
+    activeOrderSummary: any | null;
+    stages: Array<{ key: string; label: string; state: 'pending' | 'active' | 'completed'; detail: string }>;
+    timelineEvents: any[];
+  } | null>(null);
+  const [selectedFulfillmentOrderId, setSelectedFulfillmentOrderId] = useState<number | null>(null);
   const [showRevertModal, setShowRevertModal] = useState<boolean>(false);
   const [selectedQuoteForModal, setSelectedQuoteForModal] = useState<any | null>(null);
   const [customLogText, setCustomLogText] = useState('');
@@ -3259,8 +3266,18 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
         );
         setLeadQuotations(matched);
       }).catch(() => {});
+
+      api.get(`/leads/${lead.id}/fulfillment-status`).then(res => {
+        setFulfillmentData(res.data || null);
+        setSelectedFulfillmentOrderId(res.data?.activeOrderSummary?.id || null);
+      }).catch(() => {
+        setFulfillmentData(null);
+        setSelectedFulfillmentOrderId(null);
+      });
     } else {
       setLeadQuotations([]);
+      setFulfillmentData(null);
+      setSelectedFulfillmentOrderId(null);
     }
   }, [lead]);
 
@@ -3305,7 +3322,7 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
       } else if (lead.status === 'Deals') {
         setSelectedStageTab('Deals');
       } else if (lead.status === 'SO Converted Deals' || lead.status === 'SO Converted') {
-        setSelectedStageTab('SO Converted');
+        setSelectedStageTab('SO Converted Deals');
       } else {
         setSelectedStageTab('Feeds');
       }
@@ -3367,7 +3384,7 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
                      String(r.notes || r.remarks || r.text || '').toLowerCase().includes('initial payment') ||
                      String(r.notes || r.remarks || r.text || '').toLowerCase().includes('deal');
             }
-            if (selectedStageTab === 'SO Converted') {
+            if (selectedStageTab === 'SO Converted Deals' || selectedStageTab === 'SO Converted') {
               return r.stage === 'SO Converted Deals' || r.stage === 'SO Converted' ||
                      String(r.response_type || '').toLowerCase().includes('so_converted') || 
                      String(r.outcome || '').toLowerCase().includes('so_converted') ||
@@ -3396,8 +3413,32 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
         mapped = derived;
       }
 
+      // Merge SO-to-Delivery fulfillment timeline events for Sales Order / ALL views
+      if ((selectedStageTab === 'SO Converted Deals' || selectedStageTab === 'SO Converted' || selectedStageTab === 'ALL') &&
+          fulfillmentData?.timelineEvents && fulfillmentData.timelineEvents.length > 0) {
+        const existingIds = new Set(mapped.map(m => String(m.id)));
+        fulfillmentData.timelineEvents.forEach((ev: any) => {
+          if (!existingIds.has(String(ev.id))) {
+            mapped.push({
+              id: ev.id,
+              lead_id: lead.id,
+              stage: 'SO Converted Deals',
+              activity_type: ev.activity_type || 'Sales Order',
+              response_type: ev.response_type || 'so_converted',
+              remarks: ev.remarks,
+              staff_name: ev.staff_name || 'System',
+              staff_employee_id: '',
+              staff_designation: '',
+              staff_department: '',
+              staff_branch: (lead as any).branches?.name || (lead as any).branch_name || null,
+              created_at: ev.created_at || lead.updated_at || lead.created_at
+            });
+          }
+        });
+      }
+
       // Include all quotations (Initial quote, Revised quotes, revision requests, follow-ups) whenever quotations exist
-      const shouldIncludeQuotations = (selectedStageTab === 'Quotations' || selectedStageTab === 'ALL' || selectedStageTab === 'Leads' || selectedStageTab === 'Deals' || selectedStageTab === 'SO Converted') && leadQuotations.length > 0;
+      const shouldIncludeQuotations = (selectedStageTab === 'Quotations' || selectedStageTab === 'ALL' || selectedStageTab === 'Leads' || selectedStageTab === 'Deals' || selectedStageTab === 'SO Converted Deals' || selectedStageTab === 'SO Converted') && leadQuotations.length > 0;
       if (shouldIncludeQuotations) {
         // Sort chronologically ascending
         const sortedQuotes = [...leadQuotations].sort((a, b) => {
@@ -3481,11 +3522,11 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
             staff_branch: (lead as any).branches?.name || (lead as any).branch_name || null,
             created_at: lead.updated_at || lead.created_at
           }];
-        } else if (selectedStageTab === 'SO Converted' && lead.status === 'SO Converted Deals') {
+        } else if ((selectedStageTab === 'SO Converted Deals' || selectedStageTab === 'SO Converted') && (lead.status === 'SO Converted Deals' || lead.status === 'SO Converted')) {
           mapped = [{
             id: 'milestone_so',
             lead_id: lead.id,
-            stage: 'SO Converted',
+            stage: 'SO Converted Deals',
             activity_type: 'Order Conversion',
             response_type: 'so_converted',
             remarks: 'Sales Order Converted: Commercial deal successfully advanced to production manufacturing order queue.',
@@ -3547,7 +3588,7 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
                      String(r.notes || r.remarks || r.text || '').toLowerCase().includes('initial payment') ||
                      String(r.notes || r.remarks || r.text || '').toLowerCase().includes('deal');
             }
-            if (selectedStageTab === 'SO Converted') {
+            if (selectedStageTab === 'SO Converted Deals' || selectedStageTab === 'SO Converted') {
               return r.stage === 'SO Converted Deals' || r.stage === 'SO Converted' ||
                      String(r.response_type || '').toLowerCase().includes('so_converted') || 
                      String(r.outcome || '').toLowerCase().includes('so_converted') ||
@@ -3599,7 +3640,7 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
     } finally {
       setIsLoadingLogs(false);
     }
-  }, [lead, selectedStageTab, leadQuotations]);
+  }, [lead, selectedStageTab, leadQuotations, fulfillmentData]);
 
   useEffect(() => {
     if (isOpen && lead) {
@@ -3951,7 +3992,28 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
                 return isFeedStage && hasValidOutcome;
               });
 
-            const stepperItems = [
+            const activeFulfillmentOrder =
+              fulfillmentData?.orders?.find((o: any) => o.id === selectedFulfillmentOrderId) ||
+              fulfillmentData?.activeOrderSummary ||
+              null;
+            const fulfillmentStages = activeFulfillmentOrder?.stages || fulfillmentData?.stages || [
+              { key: 'sales_order', label: 'Sales Order', state: isSOStage ? 'active' : 'pending', detail: 'Pending' },
+              { key: 'production', label: 'Production', state: 'pending', detail: 'Pending' },
+              { key: 'packaging', label: 'Packaging', state: 'pending', detail: 'Pending' },
+              { key: 'delivery', label: 'Delivery', state: 'pending', detail: 'Pending' }
+            ];
+
+            const stepperItems: Array<{
+              id: string;
+              num: number;
+              mainTitle: string;
+              subTitle: string;
+              stageKey: string;
+              isCurrent: boolean;
+              isPassed: boolean;
+              hasCold: boolean;
+              fulfillmentStages?: Array<{ key: string; label: string; state: 'pending' | 'active' | 'completed'; detail: string }>;
+            }> = [
               {
                 id: 'feeds',
                 num: 1,
@@ -3972,7 +4034,7 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
                 stageKey: 'Leads',
                 isCurrent: isLeadStage,
                 isPassed: isPastLead,
-                hasCold: lead.status === 'Follow-ups' && lead.is_cold,
+                hasCold: Boolean(lead.status === 'Follow-ups' && lead.is_cold),
               },
               {
                 id: 'quotations',
@@ -3999,12 +4061,17 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
               {
                 id: 'so_converted',
                 num: 5,
-                mainTitle: 'SO Converted',
-                subTitle: isSOStage ? 'Production' : 'Pending',
-                stageKey: 'SO Converted',
-                isCurrent: isSOStage,
-                isPassed: false,
+                mainTitle: 'Sales Order',
+                subTitle: activeFulfillmentOrder
+                  ? `${activeFulfillmentOrder.current_stage_label}: ${activeFulfillmentOrder.current_stage_detail}`
+                  : isSOStage
+                    ? 'Sales Order > Production > Packaging > Delivery'
+                    : 'Pending',
+                stageKey: 'SO Converted Deals',
+                isCurrent: isSOStage && !activeFulfillmentOrder?.is_delivered,
+                isPassed: Boolean(activeFulfillmentOrder?.is_delivered),
                 hasCold: false,
+                fulfillmentStages: (isSOStage || Boolean(activeFulfillmentOrder)) ? fulfillmentStages : undefined,
               }
             ];
 
@@ -4075,7 +4142,11 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
                         )}
                         <div
                           onClick={() => setSelectedStageTab(item.stageKey)}
-                          className={`flex flex-col items-center min-w-[85px] sm:min-w-[105px] max-w-[130px] p-2 rounded-2xl cursor-pointer transition-all ${
+                          className={`flex flex-col items-center p-2 rounded-2xl cursor-pointer transition-all ${
+                            item.fulfillmentStages
+                              ? 'min-w-[145px] sm:min-w-[185px] max-w-[230px]'
+                              : 'min-w-[85px] sm:min-w-[105px] max-w-[130px]'
+                          } ${
                             isSelected
                               ? 'bg-white shadow-md border-2 border-[#C82A2B] scale-105 ring-2 ring-red-100'
                               : 'hover:bg-white/60 border border-transparent'
@@ -4105,6 +4176,26 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
                             <span className="inline-flex items-center gap-0.5 text-[8px] font-bold text-rose-600 bg-rose-50 px-1 py-0.2 rounded border border-rose-200 mt-0.5">
                               <Snowflake size={8} /> Cold Lead
                             </span>
+                          ) : item.fulfillmentStages ? (
+                            <div className="flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 mt-1 leading-tight text-center">
+                              {item.fulfillmentStages.map((fs, fIdx) => (
+                                <React.Fragment key={fs.key}>
+                                  {fIdx > 0 && <span className="text-[8px] font-bold text-zinc-300">&gt;</span>}
+                                  <span
+                                    className={`text-[8px] whitespace-nowrap ${
+                                      fs.state === 'completed'
+                                        ? 'text-emerald-600 font-bold'
+                                        : fs.state === 'active'
+                                          ? 'text-[#C82A2B] font-black underline decoration-[#C82A2B]/50 underline-offset-2'
+                                          : 'text-zinc-400 font-medium'
+                                    }`}
+                                    title={`${fs.label}: ${fs.detail}`}
+                                  >
+                                    {fs.label}
+                                  </span>
+                                </React.Fragment>
+                              ))}
+                            </div>
                           ) : (
                             <span className={`text-[8px] text-center font-semibold truncate w-full mt-0.5 ${
                               isSelected ? 'text-[#C82A2B] font-bold' : item.isCurrent ? 'text-zinc-800 font-bold' : 'text-zinc-400'
@@ -4283,19 +4374,97 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
               </div>
 
               {/* Feed & Commercial Stage Summary Banner */}
-              {(selectedStageTab === 'Deals' || selectedStageTab === 'SO Converted' || selectedStageTab === 'Feeds') && (
-                <div className="mt-3.5 p-3 bg-gradient-to-r from-[#FFF1F1]/80 via-emerald-50/40 to-slate-50 rounded-2xl border border-[#C82A2B]/25 space-y-1">
-                  <div className="flex items-center justify-between">
+              {(selectedStageTab === 'Deals' || selectedStageTab === 'SO Converted Deals' || selectedStageTab === 'SO Converted' || selectedStageTab === 'Feeds') && (
+                <div className="mt-3.5 p-3 bg-gradient-to-r from-[#FFF1F1]/80 via-emerald-50/40 to-slate-50 rounded-2xl border border-[#C82A2B]/25 space-y-2.5">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
                     <div className="flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full bg-[#C82A2B] animate-pulse" />
                       <span className="text-[10px] font-black uppercase tracking-wider text-[#801416]">
-                        {selectedStageTab === 'Feeds' ? 'Pre-Pipeline Field Scouting Feeds' : selectedStageTab === 'Deals' ? 'Deals Commercial Stage & Feeds' : 'SO Converted Production Stage & Feeds'}
+                        {selectedStageTab === 'Feeds'
+                          ? 'Pre-Pipeline Field Scouting Feeds'
+                          : selectedStageTab === 'Deals'
+                            ? 'Deals Commercial Stage & Feeds'
+                            : 'Sales Order > Production > Packaging > Delivery'}
                       </span>
                     </div>
                     <span className="text-[9px] font-bold text-zinc-500">
                       Lead Status: <strong className="text-zinc-900">{lead.status}</strong>
                     </span>
                   </div>
+
+                  {(selectedStageTab === 'SO Converted Deals' || selectedStageTab === 'SO Converted') && fulfillmentData && fulfillmentData.orders?.length > 0 && (() => {
+                    const activeOrder =
+                      fulfillmentData.orders.find((o: any) => o.id === selectedFulfillmentOrderId) ||
+                      fulfillmentData.orders[0];
+                    return (
+                      <div className="pt-2 border-t border-[#C82A2B]/15 space-y-2">
+                        <div className="flex items-center justify-between flex-wrap gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-[10px] font-mono font-black text-zinc-900 bg-white px-2 py-0.5 rounded-lg border border-zinc-200">
+                              SO #{activeOrder.order_no}
+                            </span>
+                            {activeOrder.quotation_no && (
+                              <span className="text-[9px] font-bold text-zinc-500">
+                                Quote: {activeOrder.quotation_no}
+                              </span>
+                            )}
+                            <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              {activeOrder.status}
+                            </span>
+                          </div>
+                          {fulfillmentData.orders.length > 1 && (
+                            <select
+                              value={activeOrder.id}
+                              onChange={(e) => setSelectedFulfillmentOrderId(Number(e.target.value))}
+                              className="text-[10px] font-bold bg-white border border-zinc-200 rounded-lg px-2 py-1 text-zinc-700"
+                            >
+                              {fulfillmentData.orders.map((o: any) => (
+                                <option key={o.id} value={o.id}>
+                                  SO #{o.order_no} ({o.current_stage_label})
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                          {(activeOrder.stages || []).map((st: any, sIdx: number) => (
+                            <div
+                              key={st.key}
+                              className={`p-2 rounded-xl border text-left transition-all ${
+                                st.state === 'completed'
+                                  ? 'bg-emerald-50/90 border-emerald-200'
+                                  : st.state === 'active'
+                                    ? 'bg-white border-[#C82A2B] ring-1 ring-red-100 shadow-2xs'
+                                    : 'bg-zinc-50/70 border-zinc-200/70 opacity-75'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <span className={`text-[9px] font-black uppercase tracking-wider ${
+                                  st.state === 'completed'
+                                    ? 'text-emerald-700'
+                                    : st.state === 'active'
+                                      ? 'text-[#C82A2B]'
+                                      : 'text-zinc-500'
+                                }`}>
+                                  {sIdx + 1}. {st.label}
+                                </span>
+                                {st.state === 'completed' && (
+                                  <Check size={10} className="text-emerald-600 shrink-0" strokeWidth={3} />
+                                )}
+                                {st.state === 'active' && (
+                                  <span className="w-1.5 h-1.5 rounded-full bg-[#C82A2B] animate-pulse shrink-0" />
+                                )}
+                              </div>
+                              <p className="text-[10px] font-bold text-zinc-800 truncate mt-0.5" title={st.detail}>
+                                {st.detail}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
 

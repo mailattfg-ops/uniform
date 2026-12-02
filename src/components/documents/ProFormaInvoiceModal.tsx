@@ -116,7 +116,7 @@ export default function ProFormaInvoiceModal({
         })
         .catch(() => {});
 
-      api.get('/products')
+      api.get('/products?lite=1')
         .then(res => {
           if (Array.isArray(res.data)) {
             setAllProducts(res.data);

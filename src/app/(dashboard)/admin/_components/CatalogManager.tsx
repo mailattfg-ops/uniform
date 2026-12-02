@@ -365,6 +365,7 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
   const [copiedCode, setCopiedCode] = useState(false);
   const [inwardRates, setInwardRates] = useState<InwardRate[]>([]);
   const [fabricMargins, setFabricMargins] = useState<MarginCalculation[]>([]);
+  const [productTypes, setProductTypes] = useState<{ id: number; name: string }[]>([]);
 
   const fetchItems = async () => {
     setIsLoading(true);
@@ -373,12 +374,14 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
       setItems(response.data);
       if (type === 'fabrics') {
         try {
-          const [inwardRes, marginsRes] = await Promise.all([
+          const [inwardRes, marginsRes, ptRes] = await Promise.all([
             api.get('/sam-management/fabric/inward-transportation'),
-            api.get('/sam-management/fabric/margins')
+            api.get('/sam-management/fabric/margins'),
+            api.get('/product-types')
           ]);
           if (Array.isArray(inwardRes.data)) setInwardRates(inwardRes.data);
           if (Array.isArray(marginsRes.data)) setFabricMargins(marginsRes.data);
+          if (Array.isArray(ptRes.data)) setProductTypes(ptRes.data);
         } catch (samErr) {
           console.error('Failed to load SAM configuration for fabric calculations', samErr);
         }
@@ -479,13 +482,25 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
   const [searchTerm, setSearchTerm] = useState<string>('');
 
   const uniqueGarmentCategories = useMemo(() => {
-    const set = new Set<string>();
-    ['BOTTOM', 'SHIRTING', 'SUITING'].forEach(c => set.add(c));
-    items.forEach(i => {
-      if (i.garment_category) set.add(i.garment_category);
+    const ordered: string[] = [];
+    const seen = new Set<string>();
+    productTypes.forEach(pt => {
+      const name = String(pt.name || '').trim();
+      if (name && !seen.has(name.toLowerCase())) {
+        seen.add(name.toLowerCase());
+        ordered.push(name);
+      }
     });
-    return Array.from(set).sort();
-  }, [items]);
+    const extra: string[] = [];
+    items.forEach(i => {
+      const val = String(i.garment_category || '').trim();
+      if (val && !seen.has(val.toLowerCase())) {
+        seen.add(val.toLowerCase());
+        extra.push(val);
+      }
+    });
+    return [...ordered, ...extra.sort()];
+  }, [items, productTypes]);
 
   const uniqueBrandTypes = useMemo(() => {
     const set = new Set<string>();
@@ -673,15 +688,6 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
         );
       },
       sortValue: (item) => calculateFabricAvgRate(item)
-    },
-    {
-      header: 'Quantity',
-      accessor: (item: Item) => (
-        <span className="px-2.5 py-1 bg-green-50 border border-green-100 rounded-xl text-xs font-black text-green-700 font-mono">
-          {item.quantity !== null && item.quantity !== undefined ? Number(item.quantity).toFixed(2) : '0.00'} m
-        </span>
-      ),
-      sortValue: (item) => item.quantity || 0
     }
   ] : [
     { 
@@ -710,14 +716,6 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
         )) as any
       },
       {
-        header: 'Quantity',
-        accessor: ((item: Item) => (
-          <span className="px-2.5 py-1 bg-green-50 border border-green-100 rounded-xl text-[11px] font-black text-green-700 font-mono">
-            {item.quantity !== null && item.quantity !== undefined ? Number(item.quantity).toFixed(0) : '0'} spools
-          </span>
-        )) as any
-      },
-      {
         header: 'Unit Price (₹)',
         accessor: ((item: Item) => (
           item.unit_price !== null && item.unit_price !== undefined
@@ -727,14 +725,6 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
       }
     ] : []),
     ...(type === 'buttons' ? [
-      {
-        header: 'Quantity',
-        accessor: ((item: Item) => (
-          <span className="px-2.5 py-1 bg-green-50 border border-green-100 rounded-xl text-[11px] font-black text-green-700 font-mono">
-            {item.quantity !== null && item.quantity !== undefined ? Number(item.quantity).toFixed(0) : '0'} pieces
-          </span>
-        )) as any
-      },
       {
         header: 'Unit Price (₹)',
         accessor: ((item: Item) => (
@@ -945,9 +935,10 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
                   type: 'select' as const, 
                   options: [
                     { label: 'Select Category', value: '' },
-                    { label: 'BOTTOM', value: 'BOTTOM' },
-                    { label: 'SHIRTING', value: 'SHIRTING' },
-                    { label: 'SUITING', value: 'SUITING' }
+                    ...productTypes.map(pt => ({
+                      label: pt.name,
+                      value: pt.name
+                    }))
                   ], 
                   defaultValue: editingItem?.garment_category || '' 
                 },
