@@ -86,7 +86,7 @@ function MeasurementEntryContent() {
         const [orgsRes, configRes, productsRes, sizeChartsRes] = await Promise.all([
           api.get('/organizations'),
           api.get('/measurements/config').catch(() => ({ data: [] })),
-          api.get('/products'),
+          api.get('/products?lite=1'),
           api.get('/size-charts'),
         ]);
         setOrganizations(orgsRes.data.map((o: any) => ({ label: o.name, value: o.id.toString() })));

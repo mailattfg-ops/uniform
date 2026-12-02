@@ -455,7 +455,7 @@ export default function QuotationsPage() {
 
   const fetchFabrics = async () => {
     try {
-      const res = await api.get('/inventory/fabrics');
+      const res = await api.get('/inventory/fabrics?lite=1');
       setFabricsList(res.data || []);
     } catch (err) {
       console.error('Failed to load fabrics list', err);
@@ -464,7 +464,7 @@ export default function QuotationsPage() {
 
   const fetchProducts = async () => {
     try {
-      const res = await api.get('/products');
+      const res = await api.get('/products?lite=1');
       setAllProducts(res.data || []);
     } catch (err) {
       console.error('Failed to load products list', err);
@@ -474,7 +474,7 @@ export default function QuotationsPage() {
   const fetchTrimsData = async () => {
     try {
       const [resTrims, resCats] = await Promise.all([
-        api.get('/inventory/trims'),
+        api.get('/inventory/trims?lite=1'),
         api.get('/inventory/trim-categories')
       ]);
       const trims = resTrims.data || [];

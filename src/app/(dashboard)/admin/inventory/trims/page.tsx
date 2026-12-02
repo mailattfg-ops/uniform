@@ -723,15 +723,6 @@ export default function TrimsCatalogPage() {
       sortValue: (item) => item.description || ''
     },
     {
-      header: 'Quantity',
-      accessor: ((item: TrimItem) => (
-        <span className="font-black text-xs text-zinc-900 font-mono">
-          {formatQuantity(item.quantity)}
-        </span>
-      )) as any,
-      sortValue: (item) => item.quantity || 0
-    },
-    {
       header: 'UOM',
       accessor: 'uom',
       className: 'font-bold text-xs text-zinc-700 text-center',
@@ -745,38 +736,7 @@ export default function TrimsCatalogPage() {
         </span>
       )) as any,
       sortValue: (item) => item.unit_price || 0
-    },
-    ...(canEdit ? [{
-      header: 'Action',
-      accessor: ((item: TrimItem) => (
-        <div className="flex items-center gap-1.5">
-          <Button
-            onClick={(e) => {
-              e.stopPropagation();
-              setEditingItem(item);
-              setView('edit');
-            }}
-            variant="secondary"
-            className="!p-0 h-8 w-8 flex items-center justify-center rounded-lg bg-[#9E1B1D]/10 text-zinc-900 hover:bg-[#9E1B1D] hover:text-white transition-all shadow-xs p-0 border-none cursor-pointer"
-            title="Edit Trim"
-          >
-            <Edit2 size={14} />
-          </Button>
-          <Button
-            onClick={(e) => {
-              e.stopPropagation();
-              setDeleteConfirm({ isOpen: true, id: item.id });
-            }}
-            variant="secondary"
-            className="!p-0 h-8 w-8 flex items-center justify-center rounded-lg bg-error/10 text-error hover:bg-error hover:text-white transition-all shadow-xs p-0 border-none cursor-pointer"
-            title="Delete Trim"
-          >
-            <Trash2 size={14} />
-          </Button>
-        </div>
-      )) as any,
-      className: 'w-24'
-    }] : [])
+    }
   ];
   // View: Add or Edit Form matching Fabric CatalogManager
   if (view !== 'list') {
@@ -1177,19 +1137,34 @@ export default function TrimsCatalogPage() {
 
                 <div className="flex items-center gap-2">
                   {canEdit && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const item = selectedTrimForDetails;
-                        setSelectedTrimForDetails(null);
-                        setEditingItem(item);
-                        setView('edit');
-                      }}
-                      className="px-4 py-2 rounded-xl bg-[#C82A2B] hover:bg-[#9E1B1D] text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm transition cursor-pointer"
-                    >
-                      <Edit2 size={13} />
-                      Edit Trim
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const item = selectedTrimForDetails;
+                          setSelectedTrimForDetails(null);
+                          setEditingItem(item);
+                          setView('edit');
+                        }}
+                        className="px-4 py-2 rounded-xl bg-[#C82A2B] hover:bg-[#9E1B1D] text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+                      >
+                        <Edit2 size={13} />
+                        Edit Trim
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const id = selectedTrimForDetails.id;
+                          setSelectedTrimForDetails(null);
+                          setDeleteConfirm({ isOpen: true, id });
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-500 text-red-600 hover:text-white border border-red-200 text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition cursor-pointer"
+                        title="Delete Trim"
+                      >
+                        <Trash2 size={13} />
+                        Delete
+                      </button>
+                    </>
                   )}
                   <button
                     type="button"

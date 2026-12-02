@@ -102,6 +102,9 @@ export function formatStatusLabel(status: string | null | undefined): string {
     .trim();
 }
 
+export const AMOUNT_CELL_CLASS =
+  'text-sm md:text-base font-mono font-medium tracking-tight tabular-nums';
+
 export interface FormattedMetricItem {
   label: string;
   value: string; // e.g. "S (76–81 cm)" or "32 In"

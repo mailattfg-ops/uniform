@@ -54,7 +54,7 @@ export function getGarmentDimensions(itemOrCategory?: string | null): GarmentDim
       isDual: true,
       category: 'bottom_wear',
       dim1: { key: 'waist', label: 'Waist', unit: 'in', defaultOptions: DEFAULT_PANTS_WAISTS },
-      dim2: { key: 'length', label: 'Length', unit: 'in', defaultOptions: DEFAULT_PANTS_LENGTHS },
+      dim2: { key: 'length', label: 'Pant Length', unit: 'in', defaultOptions: DEFAULT_PANTS_LENGTHS },
       formatTemplate: '{dim1} × {dim2}',
       fallback: '32 × 40',
     };
@@ -66,7 +66,7 @@ export function getGarmentDimensions(itemOrCategory?: string | null): GarmentDim
       isDual: true,
       category: 'skirt',
       dim1: { key: 'waist', label: 'Waist', unit: 'in', defaultOptions: DEFAULT_SKIRT_WAISTS },
-      dim2: { key: 'length', label: 'Length', unit: 'in', defaultOptions: DEFAULT_SKIRT_LENGTHS },
+      dim2: { key: 'length', label: 'Skirt Length', unit: 'in', defaultOptions: DEFAULT_SKIRT_LENGTHS },
       formatTemplate: '{dim1} × {dim2}',
       fallback: '28 × 22',
     };
@@ -87,7 +87,7 @@ export function getGarmentDimensions(itemOrCategory?: string | null): GarmentDim
       isDual: true,
       category: 'top_wear',
       dim1: { key: 'chest', label: 'Chest', unit: 'in', defaultOptions: DEFAULT_TOP_CHESTS },
-      dim2: { key: 'length', label: 'Length', unit: 'in', defaultOptions: DEFAULT_TOP_LENGTHS },
+      dim2: { key: 'length', label: 'Shirt / Top Length', unit: 'in', defaultOptions: DEFAULT_TOP_LENGTHS },
       formatTemplate: '{dim1} × {dim2}',
       fallback: '38 × 28',
     };

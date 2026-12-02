@@ -452,7 +452,7 @@ export default function QuotationList({
       sortValue: (q) => Number(q.final_quote_value || 0),
       accessor: (q) => (
         <div className="text-right">
-          <p className="text-xs md:text-sm font-black text-[#C82A2B] font-mono">
+          <p className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-[#C82A2B]">
             ₹{Number(q.final_quote_value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </p>
         </div>

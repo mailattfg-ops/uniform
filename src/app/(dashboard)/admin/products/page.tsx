@@ -442,6 +442,278 @@ const MultiLineDescriptionEditor: React.FC<{
   );
 };
 
+const DualSizeCombinationEditor: React.FC<{
+  value: string;
+  onChange: (val: string) => void;
+  dim1Label: string;
+  dim2Label: string;
+  unit?: string;
+  dim1Presets?: string[];
+  dim2Presets?: string[];
+}> = ({
+  value,
+  onChange,
+  dim1Label,
+  dim2Label,
+  unit = 'in',
+  dim1Presets = [],
+  dim2Presets = [],
+}) => {
+  const [dim1Input, setDim1Input] = useState('');
+  const [dim2Input, setDim2Input] = useState('');
+
+  const parsedCombinations = useMemo(
+    () => (value ? value.split(',').map((s) => s.trim()).filter(Boolean) : []),
+    [value]
+  );
+
+  const [dim1List, setDim1List] = useState<string[]>([]);
+  const [dim2List, setDim2List] = useState<string[]>([]);
+
+  useEffect(() => {
+    const d1Set: string[] = [];
+    const d2Set: string[] = [];
+    parsedCombinations.forEach((combo) => {
+      const parts = combo.split(/[×x]/i).map((p) => p.trim()).filter(Boolean);
+      if (parts[0] && !d1Set.includes(parts[0])) d1Set.push(parts[0]);
+      if (parts[1] && !d2Set.includes(parts[1])) d2Set.push(parts[1]);
+    });
+    if (d1Set.length > 0) setDim1List(d1Set);
+    if (d2Set.length > 0) setDim2List(d2Set);
+  }, [value]);
+
+  const emitCombinations = (nextD1: string[], nextD2: string[]) => {
+    if (nextD1.length === 0 || nextD2.length === 0) {
+      onChange('');
+      return;
+    }
+    const combos: string[] = [];
+    nextD1.forEach((a) => {
+      nextD2.forEach((b) => {
+        combos.push(`${a} × ${b}`);
+      });
+    });
+    onChange(combos.join(', '));
+  };
+
+  const addDim1 = () => {
+    const raw = dim1Input.trim();
+    if (!raw) return;
+    const parts = raw.split(',').map((s) => s.trim()).filter(Boolean);
+    const nextD1 = [...dim1List];
+    parts.forEach((p) => {
+      if (!nextD1.includes(p)) nextD1.push(p);
+    });
+    setDim1List(nextD1);
+    setDim1Input('');
+    emitCombinations(nextD1, dim2List);
+  };
+
+  const addDim2 = () => {
+    const raw = dim2Input.trim();
+    if (!raw) return;
+    const parts = raw.split(',').map((s) => s.trim()).filter(Boolean);
+    const nextD2 = [...dim2List];
+    parts.forEach((p) => {
+      if (!nextD2.includes(p)) nextD2.push(p);
+    });
+    setDim2List(nextD2);
+    setDim2Input('');
+    emitCombinations(dim1List, nextD2);
+  };
+
+  const removeDim1 = (val: string) => {
+    const nextD1 = dim1List.filter((v) => v !== val);
+    setDim1List(nextD1);
+    emitCombinations(nextD1, dim2List);
+  };
+
+  const removeDim2 = (val: string) => {
+    const nextD2 = dim2List.filter((v) => v !== val);
+    setDim2List(nextD2);
+    emitCombinations(dim1List, nextD2);
+  };
+
+  const handleLoadStandard = () => {
+    const d1 = dim1Presets.length > 0 ? dim1Presets : ['28', '30', '32', '34', '36'];
+    const d2 = dim2Presets.length > 0 ? dim2Presets : ['38', '40', '42'];
+    setDim1List(d1);
+    setDim2List(d2);
+    emitCombinations(d1, d2);
+    toast.success(`Generated ${d1.length * d2.length} size combinations`);
+  };
+
+  const removeSingleCombo = (combo: string) => {
+    const updated = parsedCombinations.filter((c) => c !== combo);
+    onChange(updated.join(', '));
+  };
+
+  return (
+    <div className="space-y-4 bg-zinc-50/70 p-4 rounded-2xl border border-zinc-200">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <span className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider">
+          Format: {dim1Label} × {dim2Label} ({unit}) — All combinations auto-generated
+        </span>
+        <button
+          type="button"
+          onClick={handleLoadStandard}
+          className="text-[11px] font-bold text-[#C82A2B] hover:text-[#9E1B1D] flex items-center gap-1.5 transition-colors cursor-pointer py-1 px-2.5 bg-red-50 hover:bg-red-100/70 rounded-lg border border-red-200/60"
+        >
+          <Sparkles size={12} /> Load Standard {dim1Label} &amp; {dim2Label}
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Dimension 1 Input */}
+        <div className="bg-white p-3.5 rounded-xl border border-zinc-200 space-y-2.5">
+          <label className="text-[10px] font-black uppercase tracking-wider text-zinc-800 block">
+            1. {dim1Label} ({unit})
+          </label>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={dim1Input}
+              onChange={(e) => setDim1Input(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addDim1();
+                }
+              }}
+              placeholder={`e.g. 28, 30, 32`}
+              className="flex-1 min-w-0 px-3 py-2 text-xs font-bold bg-zinc-50 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#C82A2B]"
+            />
+            <button
+              type="button"
+              onClick={addDim1}
+              className="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-[#C82A2B] text-white text-[10px] font-black uppercase cursor-pointer"
+            >
+              Add
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-1.5 min-h-[24px]">
+            {dim1List.length === 0 ? (
+              <span className="text-[10px] text-zinc-400 italic">No {dim1Label.toLowerCase()} values added</span>
+            ) : (
+              dim1List.map((v) => (
+                <span
+                  key={v}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-zinc-100 border border-zinc-200 text-xs font-bold text-zinc-800"
+                >
+                  {v}
+                  <button
+                    type="button"
+                    onClick={() => removeDim1(v)}
+                    className="text-zinc-400 hover:text-red-500 cursor-pointer"
+                  >
+                    <X size={11} />
+                  </button>
+                </span>
+              ))
+            )}
+          </div>
+        </div>
+
+        {/* Dimension 2 Input */}
+        <div className="bg-white p-3.5 rounded-xl border border-zinc-200 space-y-2.5">
+          <label className="text-[10px] font-black uppercase tracking-wider text-zinc-800 block">
+            2. {dim2Label} ({unit})
+          </label>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={dim2Input}
+              onChange={(e) => setDim2Input(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addDim2();
+                }
+              }}
+              placeholder={`e.g. 38, 40, 42`}
+              className="flex-1 min-w-0 px-3 py-2 text-xs font-bold bg-zinc-50 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#C82A2B]"
+            />
+            <button
+              type="button"
+              onClick={addDim2}
+              className="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-[#C82A2B] text-white text-[10px] font-black uppercase cursor-pointer"
+            >
+              Add
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-1.5 min-h-[24px]">
+            {dim2List.length === 0 ? (
+              <span className="text-[10px] text-zinc-400 italic">No {dim2Label.toLowerCase()} values added</span>
+            ) : (
+              dim2List.map((v) => (
+                <span
+                  key={v}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-zinc-100 border border-zinc-200 text-xs font-bold text-zinc-800"
+                >
+                  {v}
+                  <button
+                    type="button"
+                    onClick={() => removeDim2(v)}
+                    className="text-zinc-400 hover:text-red-500 cursor-pointer"
+                  >
+                    <X size={11} />
+                  </button>
+                </span>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Generated Combinations Preview */}
+      <div className="bg-white p-3.5 rounded-xl border border-zinc-200 space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] font-black uppercase tracking-wider text-zinc-700">
+            Generated Combinations ({parsedCombinations.length})
+          </span>
+          {parsedCombinations.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setDim1List([]);
+                setDim2List([]);
+                onChange('');
+              }}
+              className="text-[10px] font-bold text-red-500 hover:underline cursor-pointer"
+            >
+              Clear All
+            </button>
+          )}
+        </div>
+        {parsedCombinations.length === 0 ? (
+          <p className="text-[11px] text-zinc-400 italic">
+            Add values in both {dim1Label} and {dim2Label} above to generate all size combinations.
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto custom-scrollbar">
+            {parsedCombinations.map((combo) => (
+              <span
+                key={combo}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FFF1F1] border border-[#C82A2B]/20 text-[#9E1B1D] font-mono text-xs font-bold"
+              >
+                {combo}
+                <button
+                  type="button"
+                  onClick={() => removeSingleCombo(combo)}
+                  className="text-[#C82A2B]/60 hover:text-[#9E1B1D] cursor-pointer"
+                  title="Remove combination"
+                >
+                  <X size={11} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
 const MultiEntryInput: React.FC<{
   value: string;
   onChange: (val: string) => void;
@@ -1637,11 +1909,53 @@ export default function ProductManagement() {
       label: currentGarmentDim.isDual
         ? `Base Size (${currentGarmentDim.dim1.label} × ${currentGarmentDim.dim2?.label})`
         : 'Base Size',
-      type: 'text',
+      type: currentGarmentDim.isDual ? 'custom' : 'text',
       placeholder: currentGarmentDim.isDual ? `e.g. ${currentGarmentDim.fallback}` : 'e.g. Free Size',
       required: false,
       value: baseSize,
-      onChange: (val) => setBaseSize(val)
+      onChange: (val) => setBaseSize(val),
+      render: currentGarmentDim.isDual
+        ? () => {
+            const parts = String(baseSize || '').split(/[×x]/i).map((s) => s.trim());
+            const d1 = parts[0] || '';
+            const d2 = parts[1] || '';
+            return (
+              <div className="flex items-center gap-2">
+                <div className="flex-1">
+                  <span className="text-[9px] font-black uppercase tracking-wider text-zinc-500 block mb-1">
+                    {currentGarmentDim.dim1.label} ({currentGarmentDim.dim1.unit || 'in'})
+                  </span>
+                  <input
+                    type="text"
+                    value={d1}
+                    onChange={(e) => {
+                      const next1 = e.target.value;
+                      setBaseSize(next1 || d2 ? `${next1}${d2 ? ` × ${d2}` : ''}` : '');
+                    }}
+                    placeholder={`e.g. ${currentGarmentDim.fallback.split('×')[0].trim()}`}
+                    className="w-full px-3 py-2.5 bg-white border-2 border-zinc-200 rounded-xl text-xs font-bold text-zinc-900 focus:outline-none focus:border-[#C82A2B]"
+                  />
+                </div>
+                <span className="pt-5 text-sm font-black text-zinc-400">×</span>
+                <div className="flex-1">
+                  <span className="text-[9px] font-black uppercase tracking-wider text-zinc-500 block mb-1">
+                    {currentGarmentDim.dim2?.label} ({currentGarmentDim.dim2?.unit || 'in'})
+                  </span>
+                  <input
+                    type="text"
+                    value={d2}
+                    onChange={(e) => {
+                      const next2 = e.target.value;
+                      setBaseSize(d1 || next2 ? `${d1} × ${next2}` : '');
+                    }}
+                    placeholder={`e.g. ${currentGarmentDim.fallback.split('×')[1]?.trim() || '40'}`}
+                    className="w-full px-3 py-2.5 bg-white border-2 border-zinc-200 rounded-xl text-xs font-bold text-zinc-900 focus:outline-none focus:border-[#C82A2B]"
+                  />
+                </div>
+              </div>
+            );
+          }
+        : undefined
     },
     {
       name: 'sam_value',
@@ -1671,27 +1985,25 @@ export default function ProductManagement() {
         : 'Other Sizes',
       type: 'custom',
       className: 'md:col-span-2',
-      render: (val, onChange) => (
-        <MultiEntryInput
-          value={otherSizes}
-          onChange={(newVal) => setOtherSizes(newVal)}
-          placeholder={currentGarmentDim.isDual ? `Type size (e.g. ${currentGarmentDim.fallback}) and press Enter` : "Type a size (e.g. S, L, XL) and press Enter"}
-          buttonText="Add Size"
-          canonicalize={currentGarmentDim.isDual ? normalizeSize : undefined}
-          presetAction={currentGarmentDim.isDual ? {
-            label: `Load Standard ${currentGarmentDim.dim1.label} × ${currentGarmentDim.dim2?.label} Sizes`,
-            getPresets: () => {
-              if (currentGarmentDim.category === 'bottom_wear') {
-                return ['28 × 38', '30 × 38', '32 × 40', '34 × 40', '36 × 42', '38 × 42', '40 × 44'];
-              }
-              if (currentGarmentDim.category === 'skirt') {
-                return ['24 × 20', '26 × 22', '28 × 22', '30 × 24', '32 × 24', '34 × 26'];
-              }
-              return ['34 × 26', '36 × 26', '38 × 28', '40 × 28', '40 × 30', '42 × 30', '44 × 32', '46 × 32'];
-            }
-          } : undefined}
-        />
-      ),
+      render: () =>
+        currentGarmentDim.isDual && currentGarmentDim.dim2 ? (
+          <DualSizeCombinationEditor
+            value={otherSizes}
+            onChange={(newVal) => setOtherSizes(newVal)}
+            dim1Label={currentGarmentDim.dim1.label}
+            dim2Label={currentGarmentDim.dim2.label}
+            unit={currentGarmentDim.dim1.unit || 'in'}
+            dim1Presets={currentGarmentDim.dim1.defaultOptions}
+            dim2Presets={currentGarmentDim.dim2.defaultOptions}
+          />
+        ) : (
+          <MultiEntryInput
+            value={otherSizes}
+            onChange={(newVal) => setOtherSizes(newVal)}
+            placeholder="Type a size (e.g. S, L, XL) and press Enter"
+            buttonText="Add Size"
+          />
+        ),
       defaultValue: otherSizes,
       required: false
     },
@@ -2615,13 +2927,13 @@ export default function ProductManagement() {
     },
     {
       header: 'Item Name',
-      className: 'text-center align-middle',
+      className: 'text-left align-middle',
       accessor: (p) => {
         const fullName = getProductDisplayName(p, dresses, genders);
         const itemImgs = parseImageGallery(p.images);
         const hasImg = itemImgs.length > 0;
         return (
-          <div className="flex items-center justify-center gap-3">
+          <div className="flex items-center justify-start gap-3">
             <div
               className={`w-12 h-12 rounded-xl bg-zinc-50 border border-zinc-200 overflow-hidden shrink-0 flex items-center justify-center transition-all ${
                 hasImg ? 'cursor-zoom-in hover:border-[#9E1B1D]/40 hover:shadow-sm' : ''
@@ -2661,11 +2973,11 @@ export default function ProductManagement() {
     },
     {
       header: 'Description',
-      className: 'text-center align-middle',
+      className: 'text-left align-middle',
       accessor: (p) => {
         const descText = formatSpecificationDisplay(p.description, '—');
         return (
-          <div className="max-w-xs mx-auto text-center">
+          <div className="max-w-xs text-left">
             <p className="text-xs font-medium text-zinc-600 line-clamp-2" title={descText}>
               {descText}
             </p>

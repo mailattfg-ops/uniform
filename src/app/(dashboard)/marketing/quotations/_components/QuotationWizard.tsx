@@ -6,6 +6,7 @@ import api from '@/lib/api';
 import { Card } from '@/components/ui/Card';
 import { AlertTriangle, Check } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { PreviousOrdersModal, OrderMember } from './wizard/PreviousOrdersModal';
 import { Organization, ProductType, SeparateFabricItem, ManualItem, TemplateLineItem } from '../page';
 import { formatFabricDisplayName } from '@/lib/fabricFormatter';
 import { getItemKind, getLineError, parseQty, toSeparateFabrics, fabricLineFromSeparate, formatProductDisplayName, getLineTaxPercent, lineTaxAmount, normalizeBrandTier } from '../_lib/itemLines';
@@ -523,6 +524,93 @@ export default function QuotationWizard({
   const previousOrders = allQuotations.filter(
     (q: any) => String(q.organization_id) === String(selectedOrgId) && q.id !== editingQuotationId
   );
+
+  const [isPrevOrdersModalOpen, setIsPrevOrdersModalOpen] = useState(false);
+  const [selectedOrderMembers, setSelectedOrderMembers] = useState<OrderMember[]>([]);
+
+  const handleFetchSelectedMembers = ({
+    quotation,
+    order,
+    selectedMembers,
+    selectedItemIndices,
+  }: {
+    quotation: any;
+    order: any;
+    selectedMembers: OrderMember[];
+    selectedItemIndices: number[];
+  }) => {
+    const rawItems: any[] = Array.isArray(quotation?.items) ? quotation.items : [];
+    const chosenRawItems = rawItems.filter((_: any, idx: number) =>
+      selectedItemIndices.includes(idx)
+    );
+    const filteredQuote = { ...quotation, items: chosenRawItems };
+
+    const sizeCounts: Record<string, number> = {};
+    selectedMembers.forEach((m) => {
+      const sz = m.suggested_size ? String(m.suggested_size).trim() : '';
+      if (sz) {
+        sizeCounts[sz] = (sizeCounts[sz] || 0) + 1;
+      }
+    });
+
+    const mapped = savedQuoteToLines(filteredQuote)
+      .filter((l) => getItemKind(l) === 'FABRIC' || l.size_breakdown?.is_manual)
+      .map((l, i) => ({
+        ...l,
+        id: Date.now() + i + Math.random(),
+        quantity: String(selectedMembers.length),
+        size_breakdown: {
+          ...(l.size_breakdown || {}),
+          is_manual: true,
+          ...(Object.keys(sizeCounts).length > 0 ? { sizes: sizeCounts } : {}),
+        },
+      }));
+
+    if (mapped.length === 0) {
+      toast.error('Selected sales order has no item lines to copy.');
+      return;
+    }
+
+    setManualItems(mapped);
+    setSelectedOrderMembers(selectedMembers);
+    setQuoteTitle(
+      `${quotation?.title || order?.order_no || 'Repeat Order'} (Repeat · ${selectedMembers.length} Staff)`
+    );
+
+    if (quotation?.metrics_summary?.sales_type) {
+      setSalesType(
+        quotation.metrics_summary.sales_type === 'B2B'
+          ? 'WHOLESALE'
+          : quotation.metrics_summary.sales_type
+      );
+    }
+    if (quotation?.metrics_summary?.customer_type) {
+      setCustomerType(quotation.metrics_summary.customer_type);
+    }
+    if (quotation?.metrics_summary?.brand_tier) {
+      setBrandTier(quotation.metrics_summary.brand_tier);
+    }
+
+    // Auto-select & count matching departments from ticked members
+    const deptCounts: Record<string, number> = {};
+    selectedMembers.forEach((m) => {
+      const dName = (m.department_name || '').toLowerCase().trim();
+      if (dName) deptCounts[dName] = (deptCounts[dName] || 0) + 1;
+    });
+    setOrgDepartments((prev) =>
+      prev.map((d) => {
+        const cnt = deptCounts[(d.name || '').toLowerCase().trim()] || 0;
+        if (cnt > 0) {
+          return { ...d, selected: true, persons: String(cnt) };
+        }
+        return d;
+      })
+    );
+
+    toast.success(
+      `Fetched ${selectedMembers.length} staff member(s) & old measurements from ${order?.order_no || quotation?.quotation_no || 'Sales Order'}`
+    );
+  };
 
   const handleSelectPreviousOrder = async (quote: any) => {
     const loadingToast = toast.loading('Loading previous order details...');
@@ -1253,6 +1341,7 @@ export default function QuotationWizard({
           extra_charges: extraCharges,
           separate_fabrics: separateFabrics,
           project_start_date: projectStartDate,
+          ...(selectedOrderMembers.length > 0 ? { selected_members: selectedOrderMembers } : {}),
           departments: lineDepartments,
           classes: []
         },
@@ -1447,6 +1536,12 @@ Forma Apparels Co.`;
             generateAutoCoverLetter={generateAutoCoverLetter}
             previousOrders={previousOrders}
             onSelectPreviousOrder={handleSelectPreviousOrder}
+            onOpenPreviousOrdersModal={() => setIsPrevOrdersModalOpen(true)}
+            fetchedMembersCount={selectedOrderMembers.length}
+            projectStartDate={projectStartDate}
+            setProjectStartDate={setProjectStartDate}
+            deliveryDate={deliveryDate}
+            setDeliveryDate={setDeliveryDate}
             groupDesignCombinations={groupDesignCombinations}
             selectedGroupDesignId={selectedGroupDesignId}
             onSelectGroupDesign={handleSelectGroupDesign}
@@ -1489,6 +1584,8 @@ Forma Apparels Co.`;
                 organizations={organizations}
                 selectedOrgId={selectedOrgId}
                 hsnList={hsnList}
+                isTaxInclusive={isTaxInclusive}
+                setIsTaxInclusive={setIsTaxInclusive}
               />
 
               {/* PRICE BREAKDOWN BELOW ITEM LINES */}
@@ -1632,6 +1729,20 @@ Forma Apparels Co.`;
           </button>
         </div>
       </div>
+
+      <PreviousOrdersModal
+        isOpen={isPrevOrdersModalOpen}
+        onClose={() => setIsPrevOrdersModalOpen(false)}
+        orgId={selectedOrgId}
+        orgName={organizations.find((o) => String(o.id) === String(selectedOrgId))?.name}
+        industryName={organizations.find((o) => String(o.id) === String(selectedOrgId))?.industries?.name}
+        industryId={organizations.find((o) => String(o.id) === String(selectedOrgId))?.industry_id}
+        onCopyFullOrder={async (quotationId) => {
+          setSelectedOrderMembers([]);
+          await handleSelectPreviousOrder({ id: quotationId });
+        }}
+        onFetchSelectedMembers={handleFetchSelectedMembers}
+      />
     </div>
   );
 }

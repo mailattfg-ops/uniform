@@ -66,7 +66,7 @@ export default function SAMCalculator() {
     setIsLoading(true);
     try {
       const [prodRes, configRes] = await Promise.all([
-        api.get('/products'),
+        api.get('/products?lite=1'),
         api.get('/sam-management/configurations')
       ]);
 

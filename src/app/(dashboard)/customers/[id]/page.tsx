@@ -107,6 +107,7 @@ interface Organization {
   state?: string | null;
   pincode?: string | null;
   country?: string | null;
+  google_maps_link?: string | null;
   industry_id: number;
   industries?: { name: string };
   relationship_manager_id: number | null;
@@ -3041,7 +3042,7 @@ function OrganizationDetailsPageContent() {
               <div className="p-5 bg-zinc-50 rounded-2xl border border-zinc-100 flex flex-col justify-between">
                 <div>
                   <span className="flex items-center gap-2 text-[9px] font-black text-zinc-400 uppercase tracking-widest mb-1.5">
-                    <User size={12} /> Contact Person & Details
+                    <User size={12} /> Contact Person &amp; Details
                   </span>
                   <div className="space-y-1">
                     <p className="text-sm font-bold text-zinc-900">
@@ -3072,72 +3073,148 @@ function OrganizationDetailsPageContent() {
                         </a>
                       )}
                     </div>
-                    {(org.alt_contact_person || org.alt_contact_number || org.alt_phone) && (
-                      <div className="mt-3 pt-2.5 border-t border-zinc-200/60">
-                        <span className="flex items-center gap-1.5 text-[9px] font-black text-zinc-400 uppercase tracking-widest mb-1">
-                          <User size={11} /> Alternative Contact Person
-                        </span>
-                        <p className="text-xs font-bold text-zinc-900">
-                          {formatContactPerson(org.alt_contact_person, org.alt_contact_title)}
-                          {org.alt_contact_designation && (
-                            <span className="text-[11px] font-semibold text-zinc-500 ml-1.5">
-                              ({org.alt_contact_designation})
-                            </span>
-                          )}
-                        </p>
-                        {(org.alt_contact_number || org.alt_phone) && (
-                          <div className="pt-1">
-                            <a
-                              href={`tel:${org.alt_contact_number || org.alt_phone}`}
-                              className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-zinc-800 hover:text-[#C82A2B] transition-colors"
-                            >
-                              <Phone size={11} className="text-[#C82A2B]" />
-                              <span>{formatPhoneNumber(org.alt_contact_number || org.alt_phone, org.country || 'India')}</span>
-                            </a>
-                          </div>
-                        )}
-                      </div>
-                    )}
                   </div>
                 </div>
               </div>
 
-              {/* 2. Address Location */}
+              {/* 2. Additional Contact Person (Name, Designation, Contact Number only) */}
               <div className="p-5 bg-zinc-50 rounded-2xl border border-zinc-100 flex flex-col justify-between">
                 <div>
                   <span className="flex items-center gap-2 text-[9px] font-black text-zinc-400 uppercase tracking-widest mb-1.5">
-                    <MapPin size={12} /> Address Location
+                    <User size={12} /> Additional Contact Person
                   </span>
-                  <div className="space-y-1.5">
-                    <p className="text-sm font-bold text-zinc-900">
-                      {org.address || (org.city || org.state || org.pincode || org.country ? '' : 'Not registered')}
+                  {(org.alt_contact_person || org.alt_contact_designation || org.alt_contact_number || org.alt_phone) ? (
+                    <div className="space-y-1.5">
+                      <p className="text-sm font-bold text-zinc-900">
+                        {org.alt_contact_person
+                          ? formatContactPerson(org.alt_contact_person, org.alt_contact_title)
+                          : '—'}
+                      </p>
+                      {org.alt_contact_designation && (
+                        <p className="text-xs font-semibold text-zinc-500">
+                          {org.alt_contact_designation}
+                        </p>
+                      )}
+                      {(org.alt_contact_number || org.alt_phone) && (
+                        <div className="pt-0.5">
+                          <a
+                            href={`tel:${org.alt_contact_number || org.alt_phone}`}
+                            className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-zinc-800 hover:text-[#C82A2B] transition-colors"
+                          >
+                            <Phone size={12} className="text-[#C82A2B]" />
+                            <span>{formatPhoneNumber(org.alt_contact_number || org.alt_phone, org.country || 'India')}</span>
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-xs font-semibold text-zinc-400 italic">
+                      No additional contact person added
                     </p>
-                    {(org.city || org.state || org.pincode || org.country) && (
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-zinc-600 pt-0.5">
-                        {org.city && (
-                          <span className="bg-white px-2.5 py-0.5 rounded-lg border border-zinc-200 shadow-2xs">
-                            {org.city}
-                          </span>
+                  )}
+                </div>
+              </div>
+
+              {/* 3. Location (Ordered Address + Clickable Square Map Preview) */}
+              <div className="p-5 bg-zinc-50 rounded-2xl border border-zinc-100 flex items-start justify-between gap-4">
+                <div className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2 text-[9px] font-black text-zinc-400 uppercase tracking-widest mb-1.5">
+                    <MapPin size={12} /> Location
+                  </span>
+                  {(() => {
+                    const cityStatePin = [
+                      [org.city, org.state].filter(Boolean).join(', '),
+                      org.pincode ? String(org.pincode).trim() : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' - ');
+                    const hasAnyAddress = Boolean(org.address || cityStatePin || org.country);
+
+                    if (!hasAnyAddress) {
+                      return (
+                        <p className="text-sm font-bold text-zinc-400 italic">
+                          Not registered
+                        </p>
+                      );
+                    }
+
+                    return (
+                      <div className="space-y-1">
+                        {org.address && (
+                          <p className="text-sm font-bold text-zinc-900 leading-snug">
+                            {org.address}
+                          </p>
                         )}
-                        {org.state && (
-                          <span className="bg-white px-2.5 py-0.5 rounded-lg border border-zinc-200 shadow-2xs">
-                            {org.state}
-                          </span>
+                        {cityStatePin && (
+                          <p className="text-xs font-semibold text-zinc-700">
+                            {cityStatePin}
+                          </p>
                         )}
-                        {org.pincode && (
-                          <span className="bg-white px-2.5 py-0.5 rounded-lg border border-zinc-200 shadow-2xs text-[#C82A2B]">
-                            PIN: {org.pincode}
-                          </span>
-                        )}
-                        {org.country && (
-                          <span className="bg-white px-2.5 py-0.5 rounded-lg border border-zinc-200 shadow-2xs text-zinc-500">
-                            {org.country}
-                          </span>
+                        {(org.country || org.zones?.name) && (
+                          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                            {org.country && (
+                              <span className="text-xs font-semibold text-zinc-500">
+                                {org.country}
+                              </span>
+                            )}
+                            {org.zones?.name && (
+                              <span className="px-2 py-0.5 rounded-md bg-[#FFF1F1] text-[#9E1B1D] border border-[#C82A2B]/20 text-[10px] font-black uppercase">
+                                Zone: {org.zones.name}
+                              </span>
+                            )}
+                          </div>
                         )}
                       </div>
-                    )}
-                  </div>
+                    );
+                  })()}
                 </div>
+
+                {/* Clickable Square Map Preview */}
+                {(() => {
+                  const fullAddressQuery = [org.address, org.city, org.state, org.pincode, org.country]
+                    .filter(Boolean)
+                    .join(', ');
+                  const rawLink = org.google_maps_link ? String(org.google_maps_link).trim() : '';
+                  const mapOpenUrl = rawLink
+                    ? (rawLink.startsWith('http') ? rawLink : `https://${rawLink}`)
+                    : fullAddressQuery
+                      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddressQuery)}`
+                      : null;
+                  const embedQuery = fullAddressQuery || org.name || '';
+                  const mapEmbedUrl = embedQuery
+                    ? `https://maps.google.com/maps?q=${encodeURIComponent(embedQuery)}&t=&z=14&ie=UTF8&iwloc=&output=embed`
+                    : null;
+
+                  if (!mapOpenUrl) return null;
+
+                  return (
+                    <a
+                      href={mapOpenUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Click to open location in Google Maps"
+                      className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden border border-zinc-200 bg-zinc-100 shrink-0 relative group shadow-xs block hover:border-[#C82A2B]/60 hover:shadow-md transition-all"
+                    >
+                      {mapEmbedUrl ? (
+                        <iframe
+                          src={mapEmbedUrl}
+                          title="Customer Location Map"
+                          loading="lazy"
+                          tabIndex={-1}
+                          className="w-full h-full border-0 pointer-events-none scale-110"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-zinc-400">
+                          <MapPin size={24} />
+                        </div>
+                      )}
+                      <div className="absolute inset-x-0 bottom-0 bg-zinc-900/75 group-hover:bg-[#C82A2B] text-white py-1 px-1.5 flex items-center justify-center gap-1 text-[9px] font-black uppercase tracking-wider transition-colors backdrop-blur-[2px]">
+                        <span>Open Map</span>
+                        <ExternalLink size={9} />
+                      </div>
+                    </a>
+                  );
+                })()}
               </div>
 
               {/* 3. Sales Person */}
@@ -3355,134 +3432,6 @@ function OrganizationDetailsPageContent() {
                 <p className="text-xs text-zinc-500 font-medium mt-1">
                   Invoices are marked as <span className="font-bold text-amber-600">Due</span> on the last day, and <span className="font-bold text-rose-600">Overdue</span> next day onwards.
                 </p>
-              </div>
-
-              {/* 8. Quotation Proposals & Revision History Log Card */}
-              <div className="p-5 bg-white rounded-2xl border border-zinc-200/90 md:col-span-2 space-y-4">
-                <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-zinc-100">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-7 h-7 rounded-lg bg-orange-50 border border-orange-200 text-orange-600 flex items-center justify-center">
-                      <FileText size={15} />
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-black uppercase tracking-wider text-zinc-900 flex items-center gap-2">
-                        <span>Quotation Proposals &amp; Revision History</span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-zinc-100 text-zinc-700 font-mono">
-                          {customerQuotes.length}
-                        </span>
-                      </h4>
-                      <p className="text-[10px] text-zinc-500 font-medium">
-                        View initial proposals, client revision requests, and revised quotations
-                      </p>
-                    </div>
-                  </div>
-
-                  {!isClientUser && (
-                    <button
-                      type="button"
-                      onClick={() => router.push(`/marketing/quotations?orgId=${orgId}&action=create`)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#801416] hover:bg-[#681012] text-white shadow-xs transition-colors cursor-pointer"
-                    >
-                      <Plus size={13} />
-                      <span>New Quotation</span>
-                    </button>
-                  )}
-                </div>
-
-                {customerQuotes.length > 0 ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                    {(() => {
-                      const sorted = [...customerQuotes].sort((a: any, b: any) => {
-                        const tA = new Date(a.quotation_date || a.created_at || 0).getTime();
-                        const tB = new Date(b.quotation_date || b.created_at || 0).getTime();
-                        return tA - tB;
-                      });
-
-                      return sorted.map((q: any, idx: number) => {
-                        const isFirst = idx === 0;
-                        const verLabel = isFirst ? 'Initial Quote' : `Revised (R${idx})`;
-                        const qVal = Number(q.final_quote_value || q.total_amount || 0);
-
-                        return (
-                          <div
-                            key={q.id}
-                            onClick={() => setSelectedQuoteForModal(q)}
-                            className="p-4 rounded-2xl border border-zinc-200/90 bg-zinc-50/50 hover:bg-white hover:border-[#C82A2B]/60 hover:shadow-md transition-all cursor-pointer group flex flex-col justify-between space-y-3"
-                          >
-                            <div className="space-y-2">
-                              <div className="flex items-start justify-between gap-2">
-                                <div>
-                                  <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border inline-block ${
-                                    isFirst
-                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                      : 'bg-amber-50 text-amber-700 border-amber-200'
-                                  }`}>
-                                    {verLabel}
-                                  </span>
-                                  <p className="font-mono font-bold text-sm text-zinc-900 mt-1 flex items-center gap-1.5">
-                                    <span>#{q.quotation_no || `QT-${q.id}`}</span>
-                                  </p>
-                                </div>
-
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setSelectedQuoteForModal(q);
-                                  }}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider bg-[#801416] hover:bg-[#681012] text-white shadow-xs transition-all shrink-0 cursor-pointer"
-                                >
-                                  <span>View Quote</span>
-                                  <ExternalLink size={10} className="shrink-0" />
-                                </button>
-                              </div>
-
-                              <div className="flex items-center justify-between text-xs pt-1 border-t border-zinc-200/70">
-                                <span className="text-zinc-500 font-medium">
-                                  {formatDate(q.quotation_date || q.created_at)}
-                                </span>
-                                <span className="font-mono font-black text-[#C82A2B]">
-                                  ₹{qVal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                                </span>
-                              </div>
-
-                              {q.metrics_summary?.customer_revision_reason && (
-                                <div className="p-2.5 rounded-xl bg-purple-50 border border-purple-200 text-[11px] text-purple-900 font-medium leading-relaxed">
-                                  <strong className="text-purple-950 block text-[10px] font-black uppercase tracking-wider">
-                                    Customer Revision Request:
-                                  </strong>
-                                  {q.metrics_summary.customer_revision_reason}
-                                </div>
-                              )}
-
-                              {q.metrics_summary?.bm_rejection_reason && (
-                                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] text-rose-900 font-medium leading-relaxed">
-                                  <strong className="text-rose-950 block text-[10px] font-black uppercase tracking-wider">
-                                    BM Revision Instructions:
-                                  </strong>
-                                  {q.metrics_summary.bm_rejection_reason}
-                                </div>
-                              )}
-                            </div>
-
-                            <div className="flex items-center justify-between text-[10px] font-bold text-zinc-400 pt-1 border-t border-zinc-100">
-                              <span className="uppercase">Status: <strong className="text-zinc-700">{q.status || 'Draft'}</strong></span>
-                              <span className="text-[#C82A2B] group-hover:underline flex items-center gap-0.5">
-                                Inspect Proposal <ChevronRight size={11} />
-                              </span>
-                            </div>
-                          </div>
-                        );
-                      });
-                    })()}
-                  </div>
-                ) : (
-                  <div className="py-8 text-center bg-zinc-50 rounded-2xl border border-dashed border-zinc-200 p-6 flex flex-col items-center justify-center">
-                    <FileText size={24} className="text-zinc-400 mb-2" />
-                    <p className="text-xs text-zinc-600 font-bold">No quotation proposals on file for this customer</p>
-                    <p className="text-[11px] text-zinc-400 mt-0.5">Quotations generated from the CRM leads pipeline or marketing wizard will appear here.</p>
-                  </div>
-                )}
               </div>
             </div>
           </div>
@@ -4317,7 +4266,7 @@ function OrganizationDetailsPageContent() {
                   {
                     header: 'Amount',
                     accessor: (q) => (
-                      <span className="font-mono font-black text-zinc-900 text-xs md:text-sm whitespace-nowrap">
+                      <span className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-zinc-900 whitespace-nowrap">
                         ₹{parseFloat(q.final_quote_value || '0').toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </span>
                     )
@@ -4483,7 +4432,7 @@ function OrganizationDetailsPageContent() {
                     header: 'Amount Paid',
                     className: 'w-[130px] whitespace-nowrap text-right',
                     accessor: (p: any) => (
-                      <span className="font-mono font-black text-emerald-600 text-xs md:text-sm whitespace-nowrap">
+                      <span className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-emerald-600 whitespace-nowrap">
                         ₹{parseFloat(String(p.amount || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </span>
                     )
@@ -5284,7 +5233,7 @@ function OrganizationDetailsPageContent() {
                     sortValue: (pi: any) => parseFloat(String(pi.amount || 0)),
                     accessor: (pi: any) => (
                       <div className="text-right">
-                        <span className="font-mono font-black text-zinc-900 text-xs md:text-sm whitespace-nowrap">
+                        <span className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-zinc-900 whitespace-nowrap">
                           ₹{parseFloat(String(pi.amount || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                         </span>
                       </div>
@@ -5401,7 +5350,7 @@ function OrganizationDetailsPageContent() {
                     sortable: true,
                     sortValue: (inv: any) => parseFloat(String(inv.total_amount || 0)),
                     accessor: (inv: any) => (
-                      <span className="font-mono font-black text-zinc-900 text-xs md:text-sm whitespace-nowrap">
+                      <span className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-zinc-900 whitespace-nowrap">
                         ₹{parseFloat(String(inv.total_amount || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </span>
                     )
@@ -5414,7 +5363,7 @@ function OrganizationDetailsPageContent() {
                     accessor: (inv: any) => {
                       const bal = parseFloat(String(inv.due_amount !== undefined ? inv.due_amount : (parseFloat(String(inv.total_amount || 0)) - parseFloat(String(inv.paid_amount || 0)))));
                       return (
-                        <span className={`font-mono font-black text-xs md:text-sm whitespace-nowrap ${bal > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
+                        <span className={`text-sm md:text-base font-mono font-medium tracking-tight tabular-nums whitespace-nowrap ${bal > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
                           ₹{Math.max(0, bal).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                         </span>
                       );
@@ -5569,7 +5518,7 @@ function OrganizationDetailsPageContent() {
                     header: 'Amount',
                     className: 'w-[130px] whitespace-nowrap text-right',
                     accessor: (exp: any) => (
-                      <span className="font-mono font-black text-zinc-900 text-xs md:text-sm whitespace-nowrap">
+                      <span className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-zinc-900 whitespace-nowrap">
                         ₹{parseFloat(String(exp.amount || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </span>
                     )
@@ -5810,7 +5759,7 @@ function OrganizationDetailsPageContent() {
                       className: 'w-[130px] whitespace-nowrap text-right',
                       sortValue: (j: any) => (j.amount || j.debit || j.credit || 0),
                       accessor: (j: any) => (
-                        <span className="font-mono font-black text-xs md:text-sm text-zinc-900 whitespace-nowrap">
+                        <span className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-zinc-900 whitespace-nowrap">
                           ₹{parseFloat(String(j.amount || j.debit || j.credit || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                         </span>
                       )
