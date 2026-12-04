@@ -10,6 +10,7 @@ import toast from '@/components/ui/toast';
 import { formatDate, formatContactPerson, formatPhoneNumber } from '@/lib/formatters';
 import { Barcode } from '@/components/ui/Barcode';
 import { CustomerRiskFavBadge } from '@/components/ui/CustomerRiskFavBadge';
+import CartonPackingModal from '@/components/orders/CartonPackingModal';
 import {
   Package,
   Plus,
@@ -140,8 +141,9 @@ export default function OrderPlacementPage() {
   const [isLoadingFeasibility, setIsLoadingFeasibility] = useState(false);
   const [autoGeneratePO, setAutoGeneratePO] = useState(true);
 
-  // Print Label State
+  // Print Label & Carton Packing State
   const [isPrintLabelOpen, setIsPrintLabelOpen] = useState(false);
+  const [packingOrderId, setPackingOrderId] = useState<number | null>(null);
   const [printOrder, setPrintOrder] = useState<PrintOrderDetails | null>(null);
   const [isLoadingPrintDetails, setIsLoadingPrintDetails] = useState(false);
 
@@ -813,6 +815,18 @@ export default function OrderPlacementPage() {
             >
               <Printer size={11} />
               Label
+            </Button>
+
+            {/* Carton & Per-Person Packet Packing */}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setPackingOrderId(item.id)}
+              className="rounded-lg flex items-center gap-1 border-violet-200 bg-violet-50/70 hover:bg-violet-100 text-violet-800 text-[10px] font-black tracking-wider h-7 px-2"
+              title="Configure Carton Boxes & Per-Person Packets"
+            >
+              <Package size={11} />
+              Packing
             </Button>
 
             {/* PRD M5.7 Customer Notification Button */}
@@ -1707,6 +1721,13 @@ export default function OrderPlacementPage() {
           </Card>
         </div>
       )}
+
+      <CartonPackingModal
+        orderId={packingOrderId}
+        isOpen={packingOrderId !== null}
+        onClose={() => setPackingOrderId(null)}
+        onSaved={() => fetchData()}
+      />
     </div>
   );
 }

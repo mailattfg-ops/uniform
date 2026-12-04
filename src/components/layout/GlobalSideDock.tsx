@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
 import {
-  Bell,
   CheckSquare,
   Check,
   CheckCheck,
@@ -21,6 +20,10 @@ import {
   ChevronLeft,
   ChevronRight,
   ListTodo,
+  MessageSquare,
+  Send,
+  Reply,
+  UserCheck,
 } from 'lucide-react';
 
 interface UserTask {
@@ -35,6 +38,8 @@ interface UserTask {
   link?: string | null;
   is_completed: boolean;
   completed_at?: string | null;
+  assigned_by_id?: string | null;
+  assigned_by_name?: string | null;
   created_at?: string;
 }
 
@@ -44,13 +49,45 @@ interface NotificationItem {
   title: string;
   message?: string | null;
   link?: string | null;
+  actor_id?: string | null;
   actor_name?: string | null;
   read_at?: string | null;
   created_at: string;
 }
 
+interface StaffMemberOption {
+  id: string;
+  name: string;
+  designation: string;
+  department?: string | null;
+  branch_id?: number | string | null;
+  branch_name?: string | null;
+  is_other_branch?: boolean;
+  tier?: number;
+}
+
 type DockTab = 'notifications' | 'tasks' | 'todo';
 type SubView = 'active' | 'history';
+type MsgFilter = 'all' | 'unread' | 'read';
+
+function isOlderThanOneWeek(iso?: string | null): boolean {
+  if (!iso) return false;
+  const createdMs = new Date(iso).getTime();
+  if (isNaN(createdMs)) return false;
+  return Date.now() - createdMs >= 7 * 86400000;
+}
+
+function formatAddedDate(iso?: string | null): string {
+  if (!iso) return 'Today';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function formatStaffOptionLabel(member: StaffMemberOption): string {
+  const base = `${member.name} — ${member.designation}`;
+  return member.is_other_branch && member.branch_name ? `${base} (${member.branch_name})` : base;
+}
 
 const POLL_MS = 60_000;
 
@@ -112,15 +149,22 @@ export function GlobalSideDock() {
   const [showAddForm, setShowAddForm] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newDescription, setNewDescription] = useState('');
-  const [newDueDate, setNewDueDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [newPriority, setNewPriority] = useState<'normal' | 'high' | 'urgent'>('normal');
+  const [newAssigneeId, setNewAssigneeId] = useState('');
   const [isSavingTodo, setIsSavingTodo] = useState(false);
+  const [assignableStaff, setAssignableStaff] = useState<StaffMemberOption[]>([]);
 
-  // Notifications tab state
-  const [notifView, setNotifView] = useState<'unread' | 'history'>('unread');
+  // Messages (formerly Notifications) tab state
+  const [notifView, setNotifView] = useState<MsgFilter>('all');
   const [unread, setUnread] = useState(0);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loadingNotifs, setLoadingNotifs] = useState(false);
+  const [showComposeMsg, setShowComposeMsg] = useState(false);
+  const [staffRecipients, setStaffRecipients] = useState<StaffMemberOption[]>([]);
+  const [msgRecipientId, setMsgRecipientId] = useState('');
+  const [msgTitle, setMsgTitle] = useState('');
+  const [msgBody, setMsgBody] = useState('');
+  const [isSendingMsg, setIsSendingMsg] = useState(false);
 
   const unreadNotifications = useMemo(
     () => notifications.filter((n) => !n.read_at),
@@ -186,9 +230,27 @@ export function GlobalSideDock() {
     }
   }, []);
 
+  const loadStaffDirectories = useCallback(async () => {
+    try {
+      const [recRes, subRes] = await Promise.allSettled([
+        api.get('/notifications/recipients'),
+        api.get('/tasks/assignable-staff'),
+      ]);
+      if (recRes.status === 'fulfilled') {
+        setStaffRecipients(recRes.value.data?.recipients || []);
+      }
+      if (subRes.status === 'fulfilled') {
+        setAssignableStaff(subRes.value.data?.staff || []);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   useEffect(() => {
     refreshUnreadCount();
     loadTasks();
+    loadStaffDirectories();
 
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
@@ -211,7 +273,7 @@ export function GlobalSideDock() {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
     };
-  }, [refreshUnreadCount, loadTasks]);
+  }, [refreshUnreadCount, loadTasks, loadStaffDirectories]);
 
   useEffect(() => {
     const onOpenDock = (e: Event) => {
@@ -219,6 +281,7 @@ export function GlobalSideDock() {
       const targetTab: DockTab = detail?.tab || 'tasks';
       setActiveTab(targetTab);
       setIsOpen(true);
+      loadStaffDirectories();
       if (targetTab === 'notifications') {
         loadNotifications();
       } else {
@@ -227,7 +290,7 @@ export function GlobalSideDock() {
     };
     window.addEventListener('open-global-side-dock', onOpenDock);
     return () => window.removeEventListener('open-global-side-dock', onOpenDock);
-  }, [loadNotifications, loadTasks]);
+  }, [loadNotifications, loadTasks, loadStaffDirectories]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -245,6 +308,7 @@ export function GlobalSideDock() {
     }
     setActiveTab(tab);
     setIsOpen(true);
+    loadStaffDirectories();
     if (tab === 'notifications') {
       loadNotifications();
     } else {
@@ -336,20 +400,53 @@ export function GlobalSideDock() {
       await api.post('/tasks', {
         title: newTitle.trim(),
         description: newDescription.trim() || null,
-        due_date: newDueDate || null,
         priority: newPriority,
-        category: 'personal',
+        category: newAssigneeId ? 'assigned' : 'personal',
+        ...(newAssigneeId ? { assignee_id: newAssigneeId } : {}),
       });
+      const assignedStaff = newAssigneeId
+        ? assignableStaff.find((s) => s.id === newAssigneeId)
+        : null;
       setNewTitle('');
       setNewDescription('');
       setNewPriority('normal');
+      setNewAssigneeId('');
       setShowAddForm(false);
-      toast.success('Added to your To-Do list');
+      toast.success(
+        assignedStaff
+          ? `Task assigned to ${assignedStaff.name}`
+          : 'Added to your To-Do list'
+      );
       await loadTasks();
-    } catch {
-      toast.error('Failed to add To-Do');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || 'Failed to add To-Do');
     } finally {
       setIsSavingTodo(false);
+    }
+  };
+
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!msgRecipientId || !msgBody.trim()) {
+      toast.error('Select a recipient and enter a message');
+      return;
+    }
+    setIsSendingMsg(true);
+    try {
+      await api.post('/notifications/send', {
+        recipient_id: msgRecipientId,
+        title: msgTitle.trim() || undefined,
+        message: msgBody.trim(),
+      });
+      toast.success('Message sent');
+      setMsgBody('');
+      setMsgTitle('');
+      setMsgRecipientId('');
+      setShowComposeMsg(false);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || 'Failed to send message');
+    } finally {
+      setIsSendingMsg(false);
     }
   };
 
@@ -395,79 +492,79 @@ export function GlobalSideDock() {
 
       <div
         className={`fixed right-0 top-20 bottom-6 z-50 flex items-start transition-transform duration-300 ease-in-out ${
-          isOpen ? 'translate-x-0' : 'translate-x-[calc(100%-44px)]'
+          isOpen ? 'translate-x-0' : 'translate-x-[calc(100%-48px)]'
         }`}
       >
         {/* Unified Brand-Colored 3-Tab Pull-Out Edge Rail */}
-        <div className="w-11 shrink-0 mt-6 bg-[#C82A2B] text-white border-l border-y border-[#9E1B1D] rounded-l-2xl shadow-[-6px_6px_22px_rgba(200,42,43,0.28)] overflow-hidden divide-y divide-white/15 flex flex-col">
-          {/* 1. Notifications */}
+        <div className="w-12 shrink-0 mt-6 bg-[#C82A2B] text-white border-l border-y border-[#9E1B1D] rounded-l-2xl shadow-[-6px_6px_22px_rgba(200,42,43,0.28)] overflow-hidden divide-y divide-white/15 flex flex-col">
+          {/* 1. Messages */}
           <button
             type="button"
             onClick={() => openDockTo('notifications')}
-            title="Notifications"
-            className={`w-full py-3.5 px-1 flex flex-col items-center gap-1.5 transition-colors cursor-pointer ${
+            title="Messages"
+            className={`w-full py-5 px-1 flex flex-col items-center gap-2 transition-colors cursor-pointer ${
               isOpen && activeTab === 'notifications'
                 ? 'bg-[#9E1B1D] text-white'
                 : 'text-white/90 hover:bg-[#A81D1E] hover:text-white'
             }`}
           >
             <div className="relative">
-              <Bell size={15} strokeWidth={2.25} />
+              <MessageSquare size={16} strokeWidth={2.25} />
               {unread > 0 && (
-                <span className="absolute -top-1.5 -right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-white text-[#C82A2B] font-black text-[8px] flex items-center justify-center shadow-xs">
+                <span className="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-white text-[#C82A2B] font-black text-[8.5px] flex items-center justify-center shadow-xs">
                   {unread > 99 ? '99+' : unread}
                 </span>
               )}
             </div>
-            <span className="[writing-mode:vertical-rl] text-[8.5px] font-black uppercase tracking-[0.18em] rotate-180">
-              Alerts
+            <span className="[writing-mode:vertical-rl] text-[10.5px] font-black uppercase tracking-[0.16em] rotate-180">
+              Messages
             </span>
           </button>
 
-          {/* 2. Tasks & Calendar */}
+          {/* 2. Calendar */}
           <button
             type="button"
             onClick={() => openDockTo('tasks')}
-            title="Scheduled Tasks & Calendar"
-            className={`w-full py-3.5 px-1 flex flex-col items-center gap-1.5 transition-colors cursor-pointer ${
+            title="Calendar"
+            className={`w-full py-5 px-1 flex flex-col items-center gap-2 transition-colors cursor-pointer ${
               isOpen && activeTab === 'tasks'
                 ? 'bg-[#9E1B1D] text-white'
                 : 'text-white/90 hover:bg-[#A81D1E] hover:text-white'
             }`}
           >
             <div className="relative">
-              <Calendar size={15} strokeWidth={2.25} />
+              <Calendar size={16} strokeWidth={2.25} />
               {calendarTasksActive.length > 0 && (
-                <span className="absolute -top-1.5 -right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-white text-[#C82A2B] font-black text-[8px] flex items-center justify-center shadow-xs">
+                <span className="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-white text-[#C82A2B] font-black text-[8.5px] flex items-center justify-center shadow-xs">
                   {calendarTasksActive.length > 99 ? '99+' : calendarTasksActive.length}
                 </span>
               )}
             </div>
-            <span className="[writing-mode:vertical-rl] text-[8.5px] font-black uppercase tracking-[0.18em] rotate-180">
-              Tasks
+            <span className="[writing-mode:vertical-rl] text-[10.5px] font-black uppercase tracking-[0.16em] rotate-180">
+              Calendar
             </span>
           </button>
 
-          {/* 3. Personal To-Do List */}
+          {/* 3. To-Do */}
           <button
             type="button"
             onClick={() => openDockTo('todo')}
-            title="Personal To-Do List"
-            className={`w-full py-3.5 px-1 flex flex-col items-center gap-1.5 transition-colors cursor-pointer ${
+            title="To-Do List"
+            className={`w-full py-5 px-1 flex flex-col items-center gap-2 transition-colors cursor-pointer ${
               isOpen && activeTab === 'todo'
                 ? 'bg-[#9E1B1D] text-white'
                 : 'text-white/90 hover:bg-[#A81D1E] hover:text-white'
             }`}
           >
             <div className="relative">
-              <ListTodo size={15} strokeWidth={2.25} />
+              <ListTodo size={16} strokeWidth={2.25} />
               {manualTodoActive.length > 0 && (
-                <span className="absolute -top-1.5 -right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-white text-[#C82A2B] font-black text-[8px] flex items-center justify-center shadow-xs">
+                <span className="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-white text-[#C82A2B] font-black text-[8.5px] flex items-center justify-center shadow-xs">
                   {manualTodoActive.length > 99 ? '99+' : manualTodoActive.length}
                 </span>
               )}
             </div>
-            <span className="[writing-mode:vertical-rl] text-[8.5px] font-black uppercase tracking-[0.18em] rotate-180">
+            <span className="[writing-mode:vertical-rl] text-[10.5px] font-black uppercase tracking-[0.16em] rotate-180">
               To-Do
             </span>
           </button>
@@ -476,11 +573,11 @@ export function GlobalSideDock() {
         {/* Slide-Out Drawer Panel */}
         <div className="w-[360px] sm:w-[430px] h-full bg-white/95 backdrop-blur-md border-l border-y border-zinc-200 rounded-l-3xl shadow-2xl flex flex-col overflow-hidden text-zinc-900">
           {/* Header */}
-          <div className="p-4 px-5 border-b border-zinc-100 bg-[#fdfbf7] flex items-center justify-between">
+          <div className="p-3.5 px-5 border-b border-zinc-100 bg-[#fdfbf7] flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-[#C82A2B]/15 text-[#C82A2B] flex items-center justify-center">
                 {activeTab === 'notifications' ? (
-                  <Bell size={18} />
+                  <MessageSquare size={18} />
                 ) : activeTab === 'tasks' ? (
                   <Calendar size={18} />
                 ) : (
@@ -490,17 +587,17 @@ export function GlobalSideDock() {
               <div>
                 <h3 className="text-sm font-black italic tracking-tight text-zinc-900">
                   {activeTab === 'notifications'
-                    ? 'Notifications'
+                    ? 'Messages'
                     : activeTab === 'tasks'
-                      ? 'Scheduled Tasks & Calendar'
+                      ? 'Calendar'
                       : 'My To-Do List'}
                 </h3>
                 <p className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider">
                   {activeTab === 'notifications'
-                    ? `${unread} unread alerts`
+                    ? `${unread} unread · ${notifications.length} total`
                     : activeTab === 'tasks'
-                      ? `${calendarTasksActive.length} scheduled · ${calendarTasksHistory.length} done`
-                      : `${manualTodoActive.length} pending · ${manualTodoHistory.length} done`}
+                      ? `${calendarTasksActive.length} upcoming · ${calendarTasksHistory.length} completed`
+                      : `${manualTodoActive.length} to-do · ${manualTodoHistory.length} completed`}
                 </p>
               </div>
             </div>
@@ -515,101 +612,138 @@ export function GlobalSideDock() {
             </button>
           </div>
 
-          {/* 3 Main Tabs Bar */}
-          <div className="px-4 py-2.5 bg-white border-b border-zinc-100 flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('notifications');
-                loadNotifications();
-              }}
-              className={`flex-1 py-1.5 px-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
-                activeTab === 'notifications'
-                  ? 'bg-[#C82A2B] text-white shadow-xs'
-                  : 'bg-zinc-100 text-zinc-500 hover:bg-zinc-200'
-              }`}
-            >
-              Notifications {unread > 0 ? `(${unread})` : ''}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('tasks');
-                loadTasks();
-              }}
-              className={`flex-1 py-1.5 px-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
-                activeTab === 'tasks'
-                  ? 'bg-[#C82A2B] text-white shadow-xs'
-                  : 'bg-zinc-100 text-zinc-500 hover:bg-zinc-200'
-              }`}
-            >
-              Tasks ({calendarTasksActive.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('todo');
-                loadTasks();
-              }}
-              className={`flex-1 py-1.5 px-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
-                activeTab === 'todo'
-                  ? 'bg-[#C82A2B] text-white shadow-xs'
-                  : 'bg-zinc-100 text-zinc-500 hover:bg-zinc-200'
-              }`}
-            >
-              To-Do ({manualTodoActive.length})
-            </button>
-          </div>
-
           {/* =============================================================== */}
-          {/* TAB 1: NOTIFICATIONS                                            */}
+          {/* TAB 1: MESSAGES (NOTIFICATIONS + STAFF MESSAGING)               */}
           {/* =============================================================== */}
           {activeTab === 'notifications' && (
             <>
-              <div className="px-4 py-2.5 bg-zinc-50/70 border-b border-zinc-100 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1">
+              <div className="px-4 py-2.5 bg-zinc-50/70 border-b border-zinc-100 space-y-2">
+                <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                  <div className="flex items-center gap-1 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => setNotifView('all')}
+                      className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase cursor-pointer ${
+                        notifView === 'all'
+                          ? 'bg-zinc-900 text-white'
+                          : 'bg-white border border-zinc-200 text-zinc-500'
+                      }`}
+                    >
+                      All Messages ({notifications.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNotifView('unread')}
+                      className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase cursor-pointer ${
+                        notifView === 'unread'
+                          ? 'bg-zinc-900 text-white'
+                          : 'bg-white border border-zinc-200 text-zinc-500'
+                      }`}
+                    >
+                      Unread ({unreadNotifications.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNotifView('read')}
+                      className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase cursor-pointer ${
+                        notifView === 'read'
+                          ? 'bg-zinc-900 text-white'
+                          : 'bg-white border border-zinc-200 text-zinc-500'
+                      }`}
+                    >
+                      Read ({historyNotifications.length})
+                    </button>
+                  </div>
+
                   <button
                     type="button"
-                    onClick={() => setNotifView('unread')}
-                    className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase cursor-pointer ${
-                      notifView === 'unread'
-                        ? 'bg-zinc-900 text-white'
-                        : 'bg-white border border-zinc-200 text-zinc-500'
-                    }`}
+                    onClick={() => setShowComposeMsg((prev) => !prev)}
+                    className="px-2.5 py-1 rounded-lg bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-[9px] font-black uppercase tracking-wider flex items-center gap-1 shadow-xs cursor-pointer"
                   >
-                    Unread ({unreadNotifications.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setNotifView('history')}
-                    className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase cursor-pointer ${
-                      notifView === 'history'
-                        ? 'bg-zinc-900 text-white'
-                        : 'bg-white border border-zinc-200 text-zinc-500'
-                    }`}
-                  >
-                    History ({historyNotifications.length})
+                    <Send size={10} />
+                    {showComposeMsg ? 'Close' : 'New Message'}
                   </button>
                 </div>
-                {notifView === 'unread' && unread > 0 && (
-                  <button
-                    type="button"
-                    onClick={markAllNotificationsRead}
-                    className="inline-flex items-center gap-1 text-[10px] font-black uppercase text-[#9E1B1D] hover:underline cursor-pointer"
+
+                {unread > 0 && notifView !== 'read' && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={markAllNotificationsRead}
+                      className="inline-flex items-center gap-1 text-[10px] font-black uppercase text-[#9E1B1D] hover:underline cursor-pointer"
+                    >
+                      <CheckCheck size={12} />
+                      Mark all read
+                    </button>
+                  </div>
+                )}
+
+                {showComposeMsg && (
+                  <form
+                    onSubmit={handleSendMessage}
+                    className="p-3 bg-white rounded-2xl border border-[#C82A2B]/20 shadow-xs space-y-2"
                   >
-                    <CheckCheck size={12} />
-                    Mark all read
-                  </button>
+                    <select
+                      value={msgRecipientId}
+                      onChange={(e) => setMsgRecipientId(e.target.value)}
+                      required
+                      className="w-full px-2.5 py-1.5 text-[11px] font-bold bg-zinc-50 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#C82A2B]"
+                    >
+                      <option value="">Select staff recipient...</option>
+                      {staffRecipients.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {formatStaffOptionLabel(r)}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      value={msgTitle}
+                      onChange={(e) => setMsgTitle(e.target.value)}
+                      placeholder="Subject (optional)..."
+                      className="w-full px-2.5 py-1.5 text-[11px] font-bold bg-zinc-50 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#C82A2B]"
+                    />
+                    <textarea
+                      rows={2}
+                      value={msgBody}
+                      onChange={(e) => setMsgBody(e.target.value)}
+                      placeholder="Write your message..."
+                      required
+                      className="w-full px-2.5 py-1.5 text-[11px] font-medium bg-zinc-50 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#C82A2B] resize-none"
+                    />
+                    <div className="flex justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setShowComposeMsg(false)}
+                        className="px-2.5 py-1 text-[10px] font-bold text-zinc-500 hover:text-zinc-800 cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isSendingMsg}
+                        className="px-3 py-1 bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-[10px] font-black uppercase rounded-lg cursor-pointer disabled:opacity-50 inline-flex items-center gap-1"
+                      >
+                        <Send size={10} />
+                        {isSendingMsg ? 'Sending...' : 'Send'}
+                      </button>
+                    </div>
+                  </form>
                 )}
               </div>
 
               <div className="flex-1 overflow-y-auto divide-y divide-zinc-100 custom-scrollbar">
                 {(() => {
-                  const list = notifView === 'unread' ? unreadNotifications : historyNotifications;
+                  const list =
+                    notifView === 'all'
+                      ? notifications
+                      : notifView === 'unread'
+                        ? unreadNotifications
+                        : historyNotifications;
                   if (loadingNotifs && notifications.length === 0) {
                     return (
                       <div className="py-12 text-center text-xs text-zinc-400 font-bold">
-                        Loading notifications...
+                        Loading messages...
                       </div>
                     );
                   }
@@ -618,22 +752,25 @@ export function GlobalSideDock() {
                       <div className="py-12 text-center text-zinc-400">
                         <AlertCircle size={28} className="mx-auto mb-2 opacity-40" />
                         <p className="text-xs font-bold text-zinc-700">
-                          {notifView === 'unread' ? 'All caught up!' : 'No notification history yet'}
+                          {notifView === 'unread'
+                            ? 'All caught up!'
+                            : notifView === 'read'
+                              ? 'No read messages yet'
+                              : 'No messages yet'}
                         </p>
                         <p className="text-[10px] text-zinc-400 mt-0.5">
                           {notifView === 'unread'
-                            ? 'No unread notifications right now.'
-                            : 'Read notifications appear here.'}
+                            ? 'No unread messages right now.'
+                            : 'System alerts and staff messages appear here.'}
                         </p>
                       </div>
                     );
                   }
                   return list.map((n) => (
-                    <button
+                    <div
                       key={n.id}
-                      type="button"
                       onClick={() => openNotification(n)}
-                      className={`w-full text-left px-4 py-3 hover:bg-zinc-50 transition flex items-start gap-2.5 cursor-pointer ${
+                      className={`w-full text-left px-4 py-2.5 hover:bg-zinc-50 transition flex items-start gap-2.5 cursor-pointer ${
                         !n.read_at ? 'bg-[#FFF1F1]/45' : ''
                       }`}
                     >
@@ -643,17 +780,42 @@ export function GlobalSideDock() {
                         }`}
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs font-bold text-zinc-900 leading-snug">{n.title}</p>
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs font-bold text-zinc-900 leading-snug truncate">{n.title}</p>
+                          {n.type === 'direct_message' && (
+                            <span className="text-[8px] font-black uppercase px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 shrink-0">
+                              Direct
+                            </span>
+                          )}
+                        </div>
                         {n.message && (
                           <p className="text-[11px] text-zinc-600 mt-0.5 line-clamp-2">
                             {n.message}
                           </p>
                         )}
-                        <p className="text-[10px] text-zinc-400 mt-1">
-                          {formatRelativeTime(n.created_at)}
-                        </p>
+                        <div className="flex items-center justify-between gap-2 mt-1">
+                          <p className="text-[10px] text-zinc-400 truncate">
+                            {n.actor_name ? `${n.actor_name} · ` : ''}
+                            {formatRelativeTime(n.created_at)}
+                          </p>
+                          {n.type === 'direct_message' && n.actor_id && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setMsgRecipientId(String(n.actor_id));
+                                setMsgTitle(n.title.startsWith('Re:') ? n.title : `Re: ${n.title}`);
+                                setShowComposeMsg(true);
+                              }}
+                              className="inline-flex items-center gap-1 text-[9px] font-black uppercase text-[#C82A2B] hover:underline cursor-pointer shrink-0"
+                            >
+                              <Reply size={10} />
+                              Reply
+                            </button>
+                          )}
+                        </div>
                       </div>
-                    </button>
+                    </div>
                   ));
                 })()}
               </div>
@@ -748,7 +910,7 @@ export function GlobalSideDock() {
                           : 'bg-white border border-zinc-200 text-zinc-500'
                       }`}
                     >
-                      Upcoming ({calendarTasksActive.length})
+                      Upcoming Task ({calendarTasksActive.length})
                     </button>
                     <button
                       type="button"
@@ -759,7 +921,7 @@ export function GlobalSideDock() {
                           : 'bg-white border border-zinc-200 text-zinc-500'
                       }`}
                     >
-                      History ({calendarTasksHistory.length})
+                      Completed Task ({calendarTasksHistory.length})
                     </button>
                   </div>
                   {selectedCalendarDate && tasksView === 'active' && (
@@ -774,8 +936,8 @@ export function GlobalSideDock() {
                 </div>
               </div>
 
-              {/* Tasks List */}
-              <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5 custom-scrollbar">
+              {/* Tasks List (Compact Cards) */}
+              <div className="flex-1 overflow-y-auto p-3 space-y-1.5 custom-scrollbar">
                 {loadingTasks && activeAll.length === 0 ? (
                   <div className="py-10 text-center text-xs text-zinc-400 font-bold">
                     Loading calendar tasks...
@@ -784,7 +946,7 @@ export function GlobalSideDock() {
                   <div className="py-10 text-center text-zinc-400">
                     <Calendar size={28} className="mx-auto mb-2 opacity-50 text-emerald-500" />
                     <p className="text-xs font-bold text-zinc-800">
-                      {tasksView === 'history' ? 'No completed tasks yet' : 'No scheduled tasks'}
+                      {tasksView === 'history' ? 'No completed tasks yet' : 'No upcoming tasks'}
                     </p>
                     <p className="text-[10px] text-zinc-400 mt-0.5">
                       {selectedCalendarDate
@@ -796,18 +958,18 @@ export function GlobalSideDock() {
                   visibleCalendarTasks.map((task) => (
                     <div
                       key={task.id}
-                      className="p-3 rounded-2xl border border-zinc-200/80 bg-zinc-50/70 flex items-start gap-2.5"
+                      className="px-2.5 py-2 rounded-xl border border-zinc-200/80 bg-zinc-50/70 flex items-center gap-2"
                     >
-                      <div className="mt-0.5 w-4 h-4 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0">
-                        <Check size={11} strokeWidth={3} />
+                      <div className="w-4 h-4 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                        <Check size={10} strokeWidth={3} />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <h4 className="text-xs font-bold text-zinc-500 line-through leading-snug">
+                        <h4 className="text-[11px] font-bold text-zinc-500 line-through truncate">
                           {task.title}
                         </h4>
-                        <div className="mt-1.5 flex items-center justify-between text-[9px] text-zinc-400">
+                        <div className="mt-0.5 flex items-center justify-between text-[9px] text-zinc-400">
                           <span className="inline-flex items-center gap-1">
-                            <Clock size={10} />
+                            <Clock size={9} />
                             Done {task.completed_at ? formatRelativeTime(task.completed_at) : ''}
                           </span>
                           <button
@@ -815,7 +977,7 @@ export function GlobalSideDock() {
                             onClick={() => handleToggleTask(task)}
                             className="inline-flex items-center gap-1 font-black uppercase text-[#C82A2B] hover:text-zinc-900 cursor-pointer"
                           >
-                            <RotateCcw size={10} />
+                            <RotateCcw size={9} />
                             Reopen
                           </button>
                         </div>
@@ -828,13 +990,13 @@ export function GlobalSideDock() {
                     return (
                       <div
                         key={task.id}
-                        className={`p-3 rounded-2xl border transition-all bg-white shadow-2xs ${
+                        className={`px-2.5 py-2 rounded-xl border transition-all bg-white shadow-2xs ${
                           idx === 0
                             ? 'border-[#C82A2B]/40 ring-1 ring-[#C82A2B]/10'
                             : 'border-zinc-200/80 hover:border-[#C82A2B]/40'
                         }`}
                       >
-                        <div className="flex items-start gap-2.5">
+                        <div className="flex items-start gap-2">
                           <button
                             type="button"
                             onClick={() => handleToggleTask(task)}
@@ -848,47 +1010,47 @@ export function GlobalSideDock() {
                             />
                           </button>
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between gap-1.5 mb-1">
-                              <span className="text-[8px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600">
-                                {task.category}
-                              </span>
-                              {dueBadge && (
-                                <span
-                                  className={`text-[9px] font-bold px-1.5 py-0.5 rounded inline-flex items-center gap-1 ${
-                                    dueBadge.tone === 'overdue'
-                                      ? 'bg-rose-50 text-rose-600 border border-rose-200'
-                                      : dueBadge.tone === 'today'
-                                        ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                                        : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                  }`}
-                                >
-                                  <Calendar size={9} />
-                                  {dueBadge.label}
+                            <div className="flex items-center justify-between gap-1.5">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="text-[8px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600 shrink-0">
+                                  {task.category}
                                 </span>
-                              )}
-                            </div>
-                            <h4 className="text-xs font-bold text-zinc-900 leading-snug">
-                              {task.title}
-                            </h4>
-                            {task.description && (
-                              <p className="text-[10px] text-zinc-500 mt-0.5 line-clamp-2">
-                                {task.description}
-                              </p>
-                            )}
-                            {task.link && (
-                              <div className="mt-2 pt-1.5 border-t border-zinc-100 flex justify-end">
+                                {dueBadge && (
+                                  <span
+                                    className={`text-[8.5px] font-bold px-1.5 py-0.5 rounded inline-flex items-center gap-1 shrink-0 ${
+                                      dueBadge.tone === 'overdue'
+                                        ? 'bg-rose-50 text-rose-600 border border-rose-200'
+                                        : dueBadge.tone === 'today'
+                                          ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                          : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                    }`}
+                                  >
+                                    <Calendar size={8.5} />
+                                    {dueBadge.label}
+                                  </span>
+                                )}
+                              </div>
+                              {task.link && (
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setIsOpen(false);
                                     router.push(task.link!);
                                   }}
-                                  className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-[#C82A2B] hover:text-zinc-900 cursor-pointer"
+                                  className="inline-flex items-center gap-0.5 text-[9px] font-black uppercase text-[#C82A2B] hover:text-zinc-900 cursor-pointer shrink-0"
                                 >
                                   <span>Open</span>
                                   <ArrowUpRight size={10} />
                                 </button>
-                              </div>
+                              )}
+                            </div>
+                            <h4 className="text-[11px] font-bold text-zinc-900 leading-snug mt-0.5 truncate" title={task.title}>
+                              {task.title}
+                            </h4>
+                            {task.description && (
+                              <p className="text-[10px] text-zinc-500 line-clamp-1">
+                                {task.description}
+                              </p>
                             )}
                           </div>
                         </div>
@@ -901,11 +1063,11 @@ export function GlobalSideDock() {
           )}
 
           {/* =============================================================== */}
-          {/* TAB 3: MANUAL TO-DO LIST (+ HISTORY)                            */}
+          {/* TAB 3: TO-DO LIST (AUTO DATE, 1-WEEK RED HIGHLIGHT, ASSIGNABLE) */}
           {/* =============================================================== */}
           {activeTab === 'todo' && (
             <>
-              <div className="p-3.5 bg-zinc-50/70 border-b border-zinc-100 space-y-2.5">
+              <div className="p-3 bg-zinc-50/70 border-b border-zinc-100 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1">
                     <button
@@ -928,7 +1090,7 @@ export function GlobalSideDock() {
                           : 'bg-white border border-zinc-200 text-zinc-500'
                       }`}
                     >
-                      History ({manualTodoHistory.length})
+                      Completed ({manualTodoHistory.length})
                     </button>
                   </div>
 
@@ -947,79 +1109,92 @@ export function GlobalSideDock() {
                 {todoView === 'active' && showAddForm && (
                   <form
                     onSubmit={handleCreateTodo}
-                    className="p-3 bg-white rounded-2xl border border-[#C82A2B]/20 shadow-xs space-y-2.5"
+                    className="p-2.5 bg-white rounded-2xl border border-[#C82A2B]/20 shadow-xs space-y-2"
                   >
                     <input
                       type="text"
                       value={newTitle}
                       onChange={(e) => setNewTitle(e.target.value)}
-                      placeholder="Enter your personal to-do..."
+                      placeholder="Enter task title..."
                       required
-                      className="w-full px-3 py-2 text-xs font-bold bg-zinc-50 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#C82A2B]"
+                      className="w-full px-2.5 py-1.5 text-xs font-bold bg-zinc-50 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#C82A2B]"
                     />
                     <input
                       type="text"
                       value={newDescription}
                       onChange={(e) => setNewDescription(e.target.value)}
                       placeholder="Optional note..."
-                      className="w-full px-3 py-1.5 text-[11px] font-medium bg-zinc-50 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#C82A2B]"
+                      className="w-full px-2.5 py-1.5 text-[11px] font-medium bg-zinc-50 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#C82A2B]"
                     />
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="date"
-                        value={newDueDate}
-                        onChange={(e) => setNewDueDate(e.target.value)}
-                        className="flex-1 px-2.5 py-1.5 text-[11px] font-bold bg-zinc-50 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#C82A2B]"
-                      />
+                    {assignableStaff.length > 0 && (
                       <select
-                        value={newPriority}
-                        onChange={(e) =>
-                          setNewPriority(e.target.value as 'normal' | 'high' | 'urgent')
-                        }
-                        className="px-2.5 py-1.5 text-[11px] font-bold bg-zinc-50 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#C82A2B]"
+                        value={newAssigneeId}
+                        onChange={(e) => setNewAssigneeId(e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-[11px] font-bold bg-zinc-50 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#C82A2B]"
                       >
-                        <option value="normal">Normal</option>
-                        <option value="high">High</option>
-                        <option value="urgent">Urgent</option>
+                        <option value="">Assign To: Myself (Personal To-Do)</option>
+                        {assignableStaff.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {formatStaffOptionLabel(s)}
+                          </option>
+                        ))}
                       </select>
-                      <button
-                        type="submit"
-                        disabled={isSavingTodo}
-                        className="px-3 py-1.5 bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-[10px] font-black uppercase rounded-xl cursor-pointer disabled:opacity-50"
-                      >
-                        {isSavingTodo ? '...' : 'Save'}
-                      </button>
+                    )}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-semibold text-zinc-400">
+                        Added: {formatAddedDate(new Date().toISOString())}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <select
+                          value={newPriority}
+                          onChange={(e) =>
+                            setNewPriority(e.target.value as 'normal' | 'high' | 'urgent')
+                          }
+                          className="px-2.5 py-1 text-[11px] font-bold bg-zinc-50 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#C82A2B]"
+                        >
+                          <option value="normal">Normal</option>
+                          <option value="high">High</option>
+                          <option value="urgent">Urgent</option>
+                        </select>
+                        <button
+                          type="submit"
+                          disabled={isSavingTodo}
+                          className="px-3 py-1 bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-[10px] font-black uppercase rounded-xl cursor-pointer disabled:opacity-50"
+                        >
+                          {isSavingTodo ? '...' : 'Save'}
+                        </button>
+                      </div>
                     </div>
                   </form>
                 )}
               </div>
 
-              <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5 custom-scrollbar">
+              <div className="flex-1 overflow-y-auto p-3 space-y-1.5 custom-scrollbar">
                 {todoView === 'history' ? (
                   manualTodoHistory.length === 0 ? (
                     <div className="py-12 text-center text-zinc-400">
                       <History size={28} className="mx-auto mb-2 opacity-50" />
                       <p className="text-xs font-bold text-zinc-700">No completed to-dos yet</p>
                       <p className="text-[10px] text-zinc-400 mt-0.5">
-                        Tick off an item and it will appear here (most recent on top).
+                        Tick off an item and it will appear here.
                       </p>
                     </div>
                   ) : (
                     manualTodoHistory.map((task) => (
                       <div
                         key={task.id}
-                        className="p-3 rounded-2xl border border-zinc-200/80 bg-zinc-50/70 flex items-start gap-2.5"
+                        className="px-2.5 py-2 rounded-xl border border-zinc-200/80 bg-zinc-50/70 flex items-center gap-2"
                       >
-                        <div className="mt-0.5 w-4 h-4 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0">
-                          <Check size={11} strokeWidth={3} />
+                        <div className="w-4 h-4 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                          <Check size={10} strokeWidth={3} />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <h4 className="text-xs font-bold text-zinc-500 line-through leading-snug">
+                          <h4 className="text-[11px] font-bold text-zinc-500 line-through truncate">
                             {task.title}
                           </h4>
-                          <div className="mt-1.5 flex items-center justify-between text-[9px] text-zinc-400">
+                          <div className="mt-0.5 flex items-center justify-between text-[9px] text-zinc-400">
                             <span className="inline-flex items-center gap-1">
-                              <Clock size={10} />
+                              <Clock size={9} />
                               Done {task.completed_at ? formatRelativeTime(task.completed_at) : ''}
                             </span>
                             <div className="flex items-center gap-2">
@@ -1028,7 +1203,7 @@ export function GlobalSideDock() {
                                 onClick={() => handleToggleTask(task)}
                                 className="inline-flex items-center gap-1 font-black uppercase text-[#C82A2B] hover:text-zinc-900 cursor-pointer"
                               >
-                                <RotateCcw size={10} />
+                                <RotateCcw size={9} />
                                 Reopen
                               </button>
                               <button
@@ -1037,7 +1212,7 @@ export function GlobalSideDock() {
                                 className="text-zinc-300 hover:text-red-500 cursor-pointer"
                                 title="Delete"
                               >
-                                <Trash2 size={11} />
+                                <Trash2 size={10} />
                               </button>
                             </div>
                           </div>
@@ -1050,27 +1225,31 @@ export function GlobalSideDock() {
                     <CheckSquare size={28} className="mx-auto text-emerald-500 mb-2 opacity-70" />
                     <p className="text-xs font-bold text-zinc-900">Your To-Do List is Empty</p>
                     <p className="text-[10px] text-zinc-400 mt-0.5">
-                      Click &quot;+ Add To-Do&quot; above to add a personal item.
+                      Click &quot;+ Add To-Do&quot; above to add an item.
                     </p>
                   </div>
                 ) : (
-                  manualTodoActive.map((task, idx) => {
-                    const dueBadge = formatDueBadge(task.due_date, todayStr);
+                  manualTodoActive.map((task) => {
+                    const isOneWeekOld = isOlderThanOneWeek(task.created_at);
                     return (
                       <div
                         key={task.id}
-                        className={`p-3 rounded-2xl border transition-all bg-white shadow-2xs ${
-                          idx === 0
-                            ? 'border-[#C82A2B]/40 ring-1 ring-[#C82A2B]/10'
-                            : 'border-zinc-200/80 hover:border-[#C82A2B]/40'
+                        className={`px-2.5 py-2 rounded-xl border transition-all shadow-2xs ${
+                          isOneWeekOld
+                            ? 'bg-rose-50/90 border-rose-400 ring-1 ring-rose-200'
+                            : 'bg-white border-zinc-200/80 hover:border-[#C82A2B]/40'
                         }`}
                       >
-                        <div className="flex items-start gap-2.5">
+                        <div className="flex items-start gap-2">
                           <button
                             type="button"
                             onClick={() => handleToggleTask(task)}
                             title="Mark as done"
-                            className="mt-0.5 shrink-0 w-4 h-4 rounded-md border-2 border-zinc-300 hover:border-emerald-600 bg-white flex items-center justify-center transition-colors cursor-pointer group"
+                            className={`mt-0.5 shrink-0 w-4 h-4 rounded-md border-2 bg-white flex items-center justify-center transition-colors cursor-pointer group ${
+                              isOneWeekOld
+                                ? 'border-rose-400 hover:border-emerald-600'
+                                : 'border-zinc-300 hover:border-emerald-600'
+                            }`}
                           >
                             <Check
                               size={10}
@@ -1080,11 +1259,11 @@ export function GlobalSideDock() {
                           </button>
 
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between gap-1.5 mb-1">
-                              <div className="flex items-center gap-1">
+                            <div className="flex items-center justify-between gap-1.5">
+                              <div className="flex items-center gap-1 flex-wrap min-w-0">
                                 {task.priority !== 'normal' && (
                                   <span
-                                    className={`text-[8px] font-black uppercase px-1.5 py-0.5 rounded ${
+                                    className={`text-[8px] font-black uppercase px-1.5 py-0.2 rounded ${
                                       task.priority === 'urgent'
                                         ? 'bg-rose-100 text-rose-700'
                                         : 'bg-amber-100 text-amber-700'
@@ -1093,42 +1272,42 @@ export function GlobalSideDock() {
                                     {task.priority}
                                   </span>
                                 )}
+                                {task.assigned_by_name && (
+                                  <span className="inline-flex items-center gap-0.5 text-[8px] font-bold px-1.5 py-0.2 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 truncate max-w-[160px]">
+                                    <UserCheck size={8} />
+                                    {task.assigned_by_name}
+                                  </span>
+                                )}
+                                {isOneWeekOld && (
+                                  <span className="text-[8px] font-black uppercase px-1.5 py-0.2 rounded bg-rose-600 text-white">
+                                    1w+ Pending
+                                  </span>
+                                )}
                               </div>
-                              {dueBadge && (
-                                <span
-                                  className={`text-[9px] font-bold px-1.5 py-0.5 rounded inline-flex items-center gap-1 ${
-                                    dueBadge.tone === 'overdue'
-                                      ? 'bg-rose-50 text-rose-600 border border-rose-200'
-                                      : dueBadge.tone === 'today'
-                                        ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                                        : 'bg-zinc-50 text-zinc-500 border border-zinc-200'
-                                  }`}
-                                >
-                                  <Calendar size={9} />
-                                  {dueBadge.label}
+
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span className={`text-[8.5px] font-semibold ${isOneWeekOld ? 'text-rose-700 font-bold' : 'text-zinc-400'}`}>
+                                  {formatAddedDate(task.created_at)}
                                 </span>
-                              )}
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteTask(task.id)}
+                                  className="text-zinc-300 hover:text-red-600 transition-colors cursor-pointer"
+                                  title="Delete to-do"
+                                >
+                                  <Trash2 size={11} />
+                                </button>
+                              </div>
                             </div>
 
-                            <h4 className="text-xs font-bold text-zinc-900 leading-snug">
+                            <h4 className={`text-[11px] font-bold leading-snug mt-0.5 truncate ${isOneWeekOld ? 'text-rose-950' : 'text-zinc-900'}`} title={task.title}>
                               {task.title}
                             </h4>
                             {task.description && (
-                              <p className="text-[10px] text-zinc-500 mt-0.5 line-clamp-2">
+                              <p className={`text-[10px] line-clamp-1 ${isOneWeekOld ? 'text-rose-700' : 'text-zinc-500'}`}>
                                 {task.description}
                               </p>
                             )}
-
-                            <div className="mt-2 pt-1.5 border-t border-zinc-100 flex justify-end">
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteTask(task.id)}
-                                className="text-zinc-300 hover:text-red-500 transition-colors cursor-pointer"
-                                title="Delete to-do"
-                              >
-                                <Trash2 size={12} />
-                              </button>
-                            </div>
                           </div>
                         </div>
                       </div>

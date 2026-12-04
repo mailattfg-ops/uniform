@@ -13,6 +13,7 @@ import { generateDefaultSizeMatrix, normalizeSize, getGarmentDimensions } from '
 import { getItemKind, createBlankLine, getLineError, parseQty, ITEM_KIND_LABELS, newLocalId, formatProductDisplayName, formatSpecificationDisplayName, getLineDisplayView, normalizeBrandTier, BRAND_TIER_LABELS } from '../../_lib/itemLines';
 import ItemLinesTable, { ItemLineView } from './ItemLinesTable';
 import ItemLineModal from './ItemLineModal';
+import SetFabricForm from './SetFabricForm';
 
 const parseMaterialsField = (rawText: string | undefined | null) => {
   if (!rawText) return { type: '', materials: '' };
@@ -3648,6 +3649,7 @@ export default function WizardStep2({
       CUSTOM: 'Custom line · direct item, quantity & rate entry',
       READYMADE: 'In-house garment · fabric, trims & SAM costing',
       FABRIC: 'Fabric sold by the meter',
+      SET_FABRIC: 'Single or multi-garment fabric kits by Art No',
       ACCESSORY: 'Accessories & trade readymades',
     };
 
@@ -3696,6 +3698,18 @@ export default function WizardStep2({
       >
         {kind === 'FABRIC'
           ? renderFabricLineForm(modalItem, modalIndex)
+          : kind === 'SET_FABRIC'
+          ? (
+            <SetFabricForm
+              item={modalItem}
+              index={modalIndex}
+              allProducts={allProducts}
+              fabricsList={fabricsList}
+              masterItems={masterItems}
+              orgDepartments={orgDepartments}
+              onPatch={patchLine}
+            />
+          )
           : kind === 'CUSTOM'
           ? renderCustomLineForm(modalItem, modalIndex)
           : renderManualItemCard(modalItem, modalIndex)}
