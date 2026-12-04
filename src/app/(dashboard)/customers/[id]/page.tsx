@@ -3038,50 +3038,54 @@ function OrganizationDetailsPageContent() {
             <h3 className="text-lg font-black text-zinc-900 tracking-tight">Organization Profile</h3>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* 1. Contact Person & Contact Info */}
+              {/* 1. Primary Contact Details */}
               <div className="p-5 bg-zinc-50 rounded-2xl border border-zinc-100 flex flex-col justify-between">
                 <div>
                   <span className="flex items-center gap-2 text-[9px] font-black text-zinc-400 uppercase tracking-widest mb-1.5">
-                    <User size={12} /> Contact Person &amp; Details
+                    <User size={12} /> Primary Contact Details
                   </span>
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <p className="text-sm font-bold text-zinc-900">
                       {formatContactPerson(org.contact_person, org.contact_title)}
                       {org.contact_designation && (
-                        <span className="text-xs font-semibold text-zinc-500 ml-2">
+                        <span className="text-xs font-semibold text-zinc-500 ml-1.5">
                           ({org.contact_designation})
                         </span>
                       )}
                     </p>
-                    <div className="flex flex-wrap items-center gap-3 pt-1 text-xs font-semibold text-zinc-600">
-                      {(org.contact_number || org.phone) && (
+                    <div className="flex flex-col gap-1.5 pt-1 text-xs font-semibold text-zinc-600">
+                      {(org.contact_number || org.phone) ? (
                         <a
                           href={`tel:${org.contact_number || org.phone}`}
-                          className="inline-flex items-center gap-1.5 font-mono text-zinc-800 hover:text-[#C82A2B] transition-colors"
+                          className="inline-flex items-center gap-1.5 font-mono text-zinc-800 hover:text-[#C82A2B] transition-colors w-fit"
                         >
-                          <Phone size={12} className="text-[#C82A2B]" />
+                          <Phone size={12} className="text-[#C82A2B] shrink-0" />
                           <span>{formatPhoneNumber(org.contact_number || org.phone, org.country || 'India')}</span>
                         </a>
+                      ) : (
+                        <span className="text-xs font-medium text-zinc-400 italic">No phone number</span>
                       )}
-                      {(org.email || org.contact_email) && (
+                      {(org.email || org.contact_email) ? (
                         <a
                           href={`mailto:${org.email || org.contact_email}`}
-                          className="inline-flex items-center gap-1.5 text-zinc-600 hover:text-[#C82A2B] transition-colors"
+                          className="inline-flex items-center gap-1.5 text-zinc-600 hover:text-[#C82A2B] transition-colors w-fit"
                         >
-                          <Mail size={12} className="text-[#C82A2B]" />
-                          <span className="truncate max-w-[200px]">{org.email || org.contact_email}</span>
+                          <Mail size={12} className="text-[#C82A2B] shrink-0" />
+                          <span className="truncate max-w-[240px]">{org.email || org.contact_email}</span>
                         </a>
+                      ) : (
+                        <span className="text-xs font-medium text-zinc-400 italic">—</span>
                       )}
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* 2. Additional Contact Person (Name, Designation, Contact Number only) */}
+              {/* 2. Secondary Contact Details */}
               <div className="p-5 bg-zinc-50 rounded-2xl border border-zinc-100 flex flex-col justify-between">
                 <div>
                   <span className="flex items-center gap-2 text-[9px] font-black text-zinc-400 uppercase tracking-widest mb-1.5">
-                    <User size={12} /> Additional Contact Person
+                    <User size={12} /> Secondary Contact Details
                   </span>
                   {(org.alt_contact_person || org.alt_contact_designation || org.alt_contact_number || org.alt_phone) ? (
                     <div className="space-y-1.5">
@@ -3089,27 +3093,29 @@ function OrganizationDetailsPageContent() {
                         {org.alt_contact_person
                           ? formatContactPerson(org.alt_contact_person, org.alt_contact_title)
                           : '—'}
+                        {org.alt_contact_designation && (
+                          <span className="text-xs font-semibold text-zinc-500 ml-1.5">
+                            ({org.alt_contact_designation})
+                          </span>
+                        )}
                       </p>
-                      {org.alt_contact_designation && (
-                        <p className="text-xs font-semibold text-zinc-500">
-                          {org.alt_contact_designation}
-                        </p>
-                      )}
-                      {(org.alt_contact_number || org.alt_phone) && (
-                        <div className="pt-0.5">
+                      <div className="flex flex-col gap-1.5 pt-1 text-xs font-semibold text-zinc-600">
+                        {(org.alt_contact_number || org.alt_phone) ? (
                           <a
                             href={`tel:${org.alt_contact_number || org.alt_phone}`}
-                            className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-zinc-800 hover:text-[#C82A2B] transition-colors"
+                            className="inline-flex items-center gap-1.5 font-mono text-zinc-800 hover:text-[#C82A2B] transition-colors w-fit"
                           >
-                            <Phone size={12} className="text-[#C82A2B]" />
+                            <Phone size={12} className="text-[#C82A2B] shrink-0" />
                             <span>{formatPhoneNumber(org.alt_contact_number || org.alt_phone, org.country || 'India')}</span>
                           </a>
-                        </div>
-                      )}
+                        ) : (
+                          <span className="text-xs font-medium text-zinc-400 italic">No phone number</span>
+                        )}
+                      </div>
                     </div>
                   ) : (
                     <p className="text-xs font-semibold text-zinc-400 italic">
-                      No additional contact person added
+                      No secondary contact added
                     </p>
                   )}
                 </div>
@@ -3201,7 +3207,7 @@ function OrganizationDetailsPageContent() {
                           title="Customer Location Map"
                           loading="lazy"
                           tabIndex={-1}
-                          className="w-full h-full border-0 pointer-events-none scale-110"
+                          className="absolute w-[220px] h-[220px] left-1/2 -translate-x-1/2 -top-[68px] border-0 pointer-events-none"
                         />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center text-zinc-400">

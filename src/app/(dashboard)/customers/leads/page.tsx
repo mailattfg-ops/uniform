@@ -3209,6 +3209,18 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
     canManageHotLeads: true,
   };
 
+  const isAdminUser = useMemo(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      const u = JSON.parse(localStorage.getItem('user') || '{}');
+      const role = String(u?.role || '').trim().toLowerCase();
+      const userPerms = Array.isArray(u?.permissions) ? u.permissions : [];
+      return ['admin', 'super admin', 'superadmin', 'administrator'].includes(role) || userPerms.includes('all');
+    } catch {
+      return false;
+    }
+  }, []);
+
   const [selectedStageTab, setSelectedStageTab] = useState<string>('ALL');
   const [stageActivities, setStageActivities] = useState<LeadActivity[]>([]);
   const [isLoadingLogs, setIsLoadingLogs] = useState(false);
@@ -4226,10 +4238,10 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left Column: Vertically Aligned Prospect Detail Cards */}
             <div className="lg:col-span-4 flex flex-col gap-3">
-              {/* 1. Contact Person & Details */}
+              {/* 1. Primary Contact Details */}
               <div className="p-4 bg-zinc-50 rounded-2xl border border-zinc-200/80 shadow-2xs space-y-2">
                 <span className="flex items-center gap-2 text-[9px] font-black text-zinc-400 uppercase tracking-widest">
-                  <User size={12} /> Contact Person &amp; Details
+                  <User size={12} /> Primary Contact Details
                 </span>
                 <div className="space-y-1.5">
                   <p className="text-sm font-bold text-zinc-900">
@@ -4244,8 +4256,7 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
                   </p>
                   <div className="flex flex-col gap-1.5 pt-1 text-xs font-semibold text-zinc-600">
                     {(lead.contact_number || lead.phone) ? (
-                      <div className="inline-flex items-center gap-1.5 font-mono text-zinc-800">
-                        <Phone size={12} className="text-[#C82A2B] shrink-0" />
+                      <div className="font-mono text-zinc-800">
                         <ContactPhoneLink phone={lead.contact_number || lead.phone} name={lead.contact_person || lead.name} />
                       </div>
                     ) : (
@@ -4267,38 +4278,39 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
                 </div>
               </div>
 
-              {/* 2. Additional Contact Person */}
+              {/* 2. Secondary Contact Details */}
               <div className="p-4 bg-zinc-50 rounded-2xl border border-zinc-200/80 shadow-2xs space-y-2">
                 <span className="flex items-center gap-2 text-[9px] font-black text-zinc-400 uppercase tracking-widest">
-                  <User size={12} /> Additional Contact Person
+                  <User size={12} /> Secondary Contact Details
                 </span>
                 {(lead.alt_contact_person || lead.alt_contact_designation || lead.alt_contact_number || lead.alt_phone) ? (
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <p className="text-sm font-bold text-zinc-900">
                       {lead.alt_contact_person
                         ? formatContactPerson(lead.alt_contact_person, lead.alt_contact_title)
                         : '—'}
+                      {lead.alt_contact_designation && (
+                        <span className="text-xs font-semibold text-zinc-500 ml-1.5">
+                          ({lead.alt_contact_designation})
+                        </span>
+                      )}
                     </p>
-                    {lead.alt_contact_designation && (
-                      <p className="text-xs font-semibold text-zinc-500">
-                        {lead.alt_contact_designation}
-                      </p>
-                    )}
-                    {(lead.alt_contact_number || lead.alt_phone) && (
-                      <div className="pt-0.5">
-                        <a
-                          href={`tel:${lead.alt_contact_number || lead.alt_phone}`}
-                          className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-zinc-800 hover:text-[#C82A2B] transition-colors"
-                        >
-                          <Phone size={12} className="text-[#C82A2B] shrink-0" />
-                          <span>{formatPhoneNumber(lead.alt_contact_number || lead.alt_phone, lead.country || 'India')}</span>
-                        </a>
-                      </div>
-                    )}
+                    <div className="flex flex-col gap-1.5 pt-1 text-xs font-semibold text-zinc-600">
+                      {(lead.alt_contact_number || lead.alt_phone) ? (
+                        <div className="font-mono text-zinc-800">
+                          <ContactPhoneLink
+                            phone={lead.alt_contact_number || lead.alt_phone}
+                            name={lead.alt_contact_person || lead.name}
+                          />
+                        </div>
+                      ) : (
+                        <span className="text-xs font-medium text-zinc-400 italic">No phone number</span>
+                      )}
+                    </div>
                   </div>
                 ) : (
                   <p className="text-xs font-semibold text-zinc-400 italic">
-                    No additional contact person added
+                    No secondary contact added
                   </p>
                 )}
               </div>
@@ -4388,7 +4400,7 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
                           title="Lead Location Map"
                           loading="lazy"
                           tabIndex={-1}
-                          className="w-full h-full border-0 pointer-events-none scale-110"
+                          className="absolute w-[220px] h-[220px] left-1/2 -translate-x-1/2 -top-[68px] border-0 pointer-events-none"
                         />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center text-zinc-400">
@@ -4695,7 +4707,7 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
                                   </button>
                                 )}
 
-                                {act.can_delete && (
+                                {act.can_delete && (isAdminUser || (act.created_at && Date.now() - new Date(act.created_at).getTime() <= 10 * 60 * 1000)) && (
                                   <button
                                     type="button"
                                     disabled={isDeletingActivity}
