@@ -264,8 +264,23 @@ export default function ProFormaInvoiceModal({
         }
       }
 
-      // Format: [Product type][Specification]-[Gender]
-      const formattedDescription = `[${pType}][${spec}]-[${gender}]`;
+      // Format: [Product type][Specification]-[Gender] (or Set Fabric breakdown)
+      const isSetFabric = Boolean(qi.size_breakdown?.is_set_fabric || qi.size_breakdown?.item_kind === 'SET_FABRIC');
+      const sfData = qi.size_breakdown?.set_fabric;
+      let formattedDescription = `[${pType}][${spec}]-[${gender}]`;
+      let resolvedArt = artNum || '—';
+
+      if (isSetFabric && sfData) {
+        const comps: any[] = Array.isArray(sfData.components) ? sfData.components : [];
+        const compText = comps
+          .map((c: any) => `${c.pieces_per_set || 1}× ${c.product_name || c.art_number || 'Item'} (${Number(c.meters_per_piece || 0).toFixed(2)}m/pc)`)
+          .join(' + ');
+        const perSetM = Number(sfData.meters_per_set || 0);
+        formattedDescription = `${rawName || 'Set Fabric'}${compText ? ` — ${compText}` : ''}${perSetM > 0 ? ` [${perSetM.toFixed(2)}m/set]` : ''}`;
+        const compArts = comps.map((c: any) => c.art_number).filter(Boolean);
+        if (compArts.length > 0) resolvedArt = compArts.join(', ');
+      }
+
       const qty = parseInt(qi.quantity || qi.total_qty || 1, 10);
       const price = parseFloat(qi.unit_price || qi.final_unit_price || 0);
       const total = (qi.total_price !== undefined && qi.total_price !== null) 
@@ -275,7 +290,7 @@ export default function ProFormaInvoiceModal({
       return {
         id: qi.id || idx + 1,
         item_description: formattedDescription,
-        art_number: artNum || '—',
+        art_number: resolvedArt,
         quantity: qty,
         unit_price: price,
         total_price: total

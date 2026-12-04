@@ -6,6 +6,7 @@ import api from '@/lib/api';
 import { Truck, Printer, Package, RefreshCw, AlertTriangle, X } from 'lucide-react';
 import toast from '@/components/ui/toast';
 import { CustomerRiskFavBadge } from '@/components/ui/CustomerRiskFavBadge';
+import CartonPackingModal from '@/components/orders/CartonPackingModal';
 
 interface DeliveryChallan {
   id: number;
@@ -45,6 +46,7 @@ export default function DeliveryChallansPage() {
   const [packages, setPackages] = useState('2');
   const [notes, setNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [packingModalOrderId, setPackingModalOrderId] = useState<number | null>(null);
 
   // Confirmation Modal State
   const [showConfirmModal, setShowConfirmModal] = useState(false);
@@ -216,7 +218,13 @@ export default function DeliveryChallansPage() {
               </label>
               <Select
                 value={orderId}
-                onChange={val => setOrderId(val)}
+                onChange={val => {
+                  setOrderId(val);
+                  const matched = orders.find(o => String(o.id) === String(val));
+                  if (matched?.packing_manifest?.total_cartons) {
+                    setPackages(String(matched.packing_manifest.total_cartons));
+                  }
+                }}
                 placeholder="-- Choose Sales Order --"
                 required
                 options={orders.map(o => ({
@@ -225,9 +233,19 @@ export default function DeliveryChallansPage() {
                 }))}
               />
               {selectedOrder && (
-                <div className="mt-2 p-2.5 bg-slate-50 border border-slate-100 rounded-xl text-xs text-slate-600 flex justify-between items-center">
+                <div className="mt-2 p-2.5 bg-slate-50 border border-slate-100 rounded-xl text-xs text-slate-600 flex justify-between items-center gap-2 flex-wrap">
                   <span>Client: <strong className="text-slate-900">{selectedOrder.quotations?.organizations?.name || 'N/A'}</strong></span>
-                  <span>Quote: <strong className="font-mono text-indigo-600">{selectedOrder.quotations?.quotation_no}</strong></span>
+                  <div className="flex items-center gap-2">
+                    <span>Quote: <strong className="font-mono text-indigo-600">{selectedOrder.quotations?.quotation_no}</strong></span>
+                    <button
+                      type="button"
+                      onClick={() => setPackingModalOrderId(selectedOrder.id)}
+                      className="px-2.5 py-1 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 text-[10px] font-black uppercase tracking-wider flex items-center gap-1 cursor-pointer"
+                    >
+                      <Package className="w-3 h-3" />
+                      Carton Packing
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -636,6 +654,16 @@ export default function DeliveryChallansPage() {
           </div>
         </div>
       )}
+
+      <CartonPackingModal
+        orderId={packingModalOrderId}
+        isOpen={packingModalOrderId !== null}
+        onClose={() => setPackingModalOrderId(null)}
+        onSaved={(manifest) => {
+          setPackages(String(manifest.total_cartons));
+          fetchOrders();
+        }}
+      />
     </div>
   );
 }

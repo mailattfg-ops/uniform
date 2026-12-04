@@ -3437,8 +3437,8 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
         });
       }
 
-      // Include all quotations (Initial quote, Revised quotes, revision requests, follow-ups) whenever quotations exist
-      const shouldIncludeQuotations = (selectedStageTab === 'Quotations' || selectedStageTab === 'ALL' || selectedStageTab === 'Leads' || selectedStageTab === 'Deals' || selectedStageTab === 'SO Converted Deals' || selectedStageTab === 'SO Converted') && leadQuotations.length > 0;
+      // Include all quotations (Initial quote, Revised quotes, revision requests, follow-ups) only in Quotations and ALL views
+      const shouldIncludeQuotations = (selectedStageTab === 'Quotations' || selectedStageTab === 'ALL') && leadQuotations.length > 0;
       if (shouldIncludeQuotations) {
         // Sort chronologically ascending
         const sortedQuotes = [...leadQuotations].sort((a, b) => {
@@ -3542,8 +3542,13 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
 
       mapped.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
-      // In the pipeline the bottom one should be the requirement of the feed or lead or customer
-      if (lead.requirements && lead.requirements.trim()) {
+      // In the pipeline the bottom one should be the requirement of the feed or lead or customer (excluded from Sales Order view)
+      if (
+        lead.requirements &&
+        lead.requirements.trim() &&
+        selectedStageTab !== 'SO Converted Deals' &&
+        selectedStageTab !== 'SO Converted'
+      ) {
         const filtered = mapped.filter(m => 
           m.id !== 'enquiry_requirements_log' && 
           m.activity_type !== 'Requirements' &&
@@ -3617,8 +3622,13 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
 
       derived.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
-      // In the pipeline the bottom one should be the requirement of the feed or lead or customer
-      if (lead.requirements && lead.requirements.trim()) {
+      // In the pipeline the bottom one should be the requirement of the feed or lead or customer (excluded from Sales Order view)
+      if (
+        lead.requirements &&
+        lead.requirements.trim() &&
+        selectedStageTab !== 'SO Converted Deals' &&
+        selectedStageTab !== 'SO Converted'
+      ) {
         const filtered = derived.filter(m => 
           m.id !== 'enquiry_requirements_log' && 
           m.activity_type !== 'Requirements' &&
@@ -3934,8 +3944,13 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
         <div className="p-8 space-y-6 flex-1 overflow-y-auto">
           {/* 5-Stage Commercial Sales Pipeline Interactive Roadmap Stepper */}
           {(() => {
-            const isAtFeedStage = lead.status === 'Feeds' || lead.status === 'Open Feeds' || lead.status === 'Contacted Leads';
-            const isLeadStage = [
+            const hasApprovedQuote = leadQuotations.some((q: any) => q.status === 'Approved');
+            const hasOrder = Boolean(fulfillmentData?.orders?.length);
+
+            const isSOStage = lead.status === 'SO Converted Deals' || lead.status === 'SO Converted' || hasOrder;
+            const isDealStage = !isSOStage && (lead.status === 'Deals' || hasApprovedQuote);
+            const isQuotationStage = !isSOStage && !isDealStage && lead.status === 'Quotations';
+            const isLeadStage = !isSOStage && !isDealStage && !isQuotationStage && [
               'Open Leads',
               'New Leads',
               'Sales Leads',
@@ -3943,9 +3958,9 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
               'Meetings',
               'Hot Leads'
             ].includes(lead.status);
-            const isQuotationStage = lead.status === 'Quotations';
-            const isDealStage = lead.status === 'Deals';
-            const isSOStage = lead.status === 'SO Converted Deals' || lead.status === 'SO Converted';
+            const isAtFeedStage = !isSOStage && !isDealStage && !isQuotationStage && !isLeadStage && (
+              lead.status === 'Feeds' || lead.status === 'Open Feeds' || lead.status === 'Contacted Leads'
+            );
 
             const isPastFeed = !isAtFeedStage;
             const isPastLead = isQuotationStage || isDealStage || isSOStage;

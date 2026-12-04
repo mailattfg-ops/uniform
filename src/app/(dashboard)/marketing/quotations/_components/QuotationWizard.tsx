@@ -941,6 +941,12 @@ export default function QuotationWizard({
         // Marked-up fabric cost for the meters sold
         totalFabricExpense += calculateFabricCost(item.fabric_id, item.quantity, '6.777', '', item.brand_tier);
         return;
+      } else if (kind === 'SET_FABRIC') {
+        const fabricTotals: any[] = item.size_breakdown?.set_fabric?.fabric_totals || [];
+        fabricTotals.forEach((ft: any) => {
+          totalFabricExpense += calculateFabricCost(ft.fabric_id, String(ft.total_meters || 0), '6.777', '', item.brand_tier);
+        });
+        return;
       } else if (kind === 'ACCESSORY') {
         // Accessories / trade readymades are bought in: their rate is the expense
         totalAccExpense += (parseFloat(item.price) || 0) * qty;
@@ -1108,6 +1114,48 @@ export default function QuotationWizard({
             ...dept
           },
           fabric_cost_per_item: calculateFabricCost(item.fabric_id, '1', '6.777', '', resolvedFabricTier),
+          accessories_cost_per_item: 0,
+          labor_cost_per_item: 0
+        });
+        return;
+      }
+
+      if (kind === 'SET_FABRIC') {
+        const sf = item.size_breakdown?.set_fabric || {};
+        const setName = (item.name || item.product_name || 'Set Fabric').trim();
+        const lineTaxPct = getLineTaxPercent(item, allProducts, fabricsList, hsnList);
+        const lineTaxVal = Math.round(qty * rate * (lineTaxPct / 100) * 100) / 100;
+        const firstCompFab = fabricsList.find((f: any) => String(f.id) === String(sf.components?.[0]?.fabric_id || item.fabric_id));
+        const resolvedHsn = item.hsn_code || firstCompFab?.hsn_code || undefined;
+        const perSetFabCost = (sf.fabric_totals || []).reduce(
+          (sum: number, ft: any) => sum + calculateFabricCost(ft.fabric_id, String(ft.meters_per_set || 0), '6.777', '', item.brand_tier),
+          0
+        );
+
+        payloadItems.push({
+          product_type_id: null,
+          product_type_name: setName,
+          quantity: qty,
+          unit_price: rate,
+          total_price: qty * rate,
+          is_manual: true,
+          hsn_code: resolvedHsn,
+          tax_percent: lineTaxPct,
+          tax_amount: lineTaxVal,
+          size_breakdown: {
+            is_manual: true,
+            is_set_fabric: true,
+            item_kind: 'SET_FABRIC',
+            product_name: setName,
+            name: setName,
+            set_fabric: sf,
+            hsn_code: resolvedHsn,
+            tax_percent: lineTaxPct,
+            tax_amount: lineTaxVal,
+            computed_unit_cost: rate,
+            ...dept
+          },
+          fabric_cost_per_item: Math.round(perSetFabCost * 100) / 100,
           accessories_cost_per_item: 0,
           labor_cost_per_item: 0
         });

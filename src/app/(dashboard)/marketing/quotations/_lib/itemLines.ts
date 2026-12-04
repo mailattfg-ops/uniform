@@ -5,7 +5,7 @@ import { formatFabricDisplayName } from '@/lib/fabricFormatter';
 // from the saved size_breakdown flags or the legacy quotation type.
 type KindSource = {
   item_kind?: ItemKind;
-  size_breakdown?: { is_separate_fabric?: boolean; is_accessory?: boolean; item_kind?: ItemKind; is_custom?: boolean } | null;
+  size_breakdown?: { is_separate_fabric?: boolean; is_set_fabric?: boolean; is_accessory?: boolean; item_kind?: ItemKind; is_custom?: boolean } | null;
 } | null | undefined;
 
 // Unique-enough local id for new rows (kept out of components so it is not called during render)
@@ -15,6 +15,7 @@ export const getItemKind = (item: KindSource, legacyQuotationType?: string): Ite
   if (item?.item_kind) return item.item_kind;
   const sb = item?.size_breakdown || {};
   if (sb.item_kind) return sb.item_kind;
+  if ((sb as any).is_set_fabric) return 'SET_FABRIC';
   if ((sb as any).is_custom || (item as any)?.is_custom) return 'CUSTOM';
   if (sb.is_separate_fabric) return 'FABRIC';
   if (sb.is_accessory) return 'ACCESSORY';
@@ -29,6 +30,7 @@ export const getItemKind = (item: KindSource, legacyQuotationType?: string): Ite
 export const ITEM_KIND_LABELS: Record<ItemKind, string> = {
   READYMADE: 'Readymade',
   FABRIC: 'Fabric',
+  SET_FABRIC: 'Set Fabric',
   ACCESSORY: 'Accessory',
   CUSTOM: 'Custom',
 };
@@ -53,6 +55,7 @@ export const KIND_BADGE: Record<ItemKind, string> = {
   CUSTOM: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   READYMADE: 'bg-[#FFF1F1] text-[#C82A2B] border-[#C82A2B]/20',
   FABRIC: 'bg-sky-50 text-sky-700 border-sky-200',
+  SET_FABRIC: 'bg-violet-50 text-violet-700 border-violet-200',
   ACCESSORY: 'bg-amber-50 text-amber-700 border-amber-200',
 };
 
@@ -80,6 +83,23 @@ export const getLineDisplayView = (
     bits.push('Rate per meter');
     if (item.department_name) bits.push(item.department_name);
     return { title: formatFabricDisplayName(fabric) || 'Fabric', subtitle: bits.join(' · '), kind };
+  }
+  if (kind === 'SET_FABRIC') {
+    const sf = item.size_breakdown?.set_fabric || {};
+    const comps: any[] = Array.isArray(sf.components) ? sf.components : [];
+    const title = item.name || item.product_name || 'Set Fabric';
+    if (comps.length > 0) {
+      const compSummary = comps
+        .map((c) => `${c.pieces_per_set || 1}× ${c.product_name || c.art_number || 'Item'}`)
+        .join(' + ');
+      bits.push(compSummary);
+    }
+    const perSetM = Number(sf.meters_per_set || 0);
+    const totalM = Number(sf.total_meters || 0);
+    if (perSetM > 0) bits.push(`${perSetM.toFixed(2)}m/set`);
+    if (totalM > 0) bits.push(`${totalM.toFixed(2)}m total`);
+    if (item.department_name) bits.push(item.department_name);
+    return { title, subtitle: bits.length > 0 ? bits.join(' · ') : 'Unstitched fabric set', kind };
   }
   const prod = (allProducts || []).find((p: any) => String(p.id) === String(item.product_id));
   const lineProduct = prod ? { ...prod, ...item, gender: item.gender || prod.gender } : item;
@@ -124,6 +144,10 @@ export const getLineTaxPercent = (
       if (prod?.hsn_code) hsn = prod.hsn_code;
     } else if (kind === 'FABRIC') {
       const fab = fabricsList.find((f: any) => String(f.id) === String(item.fabric_id));
+      if (fab?.hsn_code) hsn = fab.hsn_code;
+    } else if (kind === 'SET_FABRIC') {
+      const firstCompFabId = item.size_breakdown?.set_fabric?.components?.[0]?.fabric_id || item.fabric_id;
+      const fab = fabricsList.find((f: any) => String(f.id) === String(firstCompFabId));
       if (fab?.hsn_code) hsn = fab.hsn_code;
     }
   }
@@ -196,6 +220,12 @@ export const getLineError = (item: ManualItem): string | null => {
   } else if (kind === 'FABRIC') {
     if (!item.fabric_id) return 'Select a fabric';
     if (!(qty > 0)) return 'Enter meters';
+  } else if (kind === 'SET_FABRIC') {
+    const comps: any[] = item.size_breakdown?.set_fabric?.components || [];
+    if (comps.length === 0) return 'Add at least one Readymade / Art No component';
+    const invalidComp = comps.find((c) => !c.product_id || !c.fabric_id || !(parseFloat(String(c.meters_per_piece || 0)) > 0));
+    if (invalidComp) return 'Select Art No, fabric & meters for every component';
+    if (!(qty > 0)) return 'Enter number of sets / persons';
   } else if (kind === 'ACCESSORY') {
     if (!item.product_id) return 'Select an accessory';
     if (!(qty > 0)) return 'Enter quantity';

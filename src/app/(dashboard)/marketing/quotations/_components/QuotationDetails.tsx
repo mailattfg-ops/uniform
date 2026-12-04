@@ -1371,6 +1371,11 @@ export default function QuotationDetails({
                             const firstCellJSX = (
                               <div>
                                 <span className="font-black text-zinc-900">{classPrefix}{pTypeName}{sizeLabel}</span>
+                                {item.size_breakdown?.set_fabric?.components?.length > 0 && (
+                                  <div className="text-[10px] font-semibold text-violet-700 mt-0.5">
+                                    Set Fabric: {item.size_breakdown.set_fabric.components.map((c: any) => `${c.pieces_per_set || 1}× ${c.product_name || c.art_number} (${Number(c.meters_per_piece || 0).toFixed(2)}m)`).join(' + ')} · {Number(item.size_breakdown.set_fabric.total_meters || 0).toFixed(2)}m total
+                                  </div>
+                                )}
                                 {specLine && <div className="text-zinc-500 text-[10px] font-medium italic mt-0.5">{specLine}</div>}
                               </div>
                             );

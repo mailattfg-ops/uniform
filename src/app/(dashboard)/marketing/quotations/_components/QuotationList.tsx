@@ -886,9 +886,9 @@ export default function QuotationList({
               value={activeFilter === 'all' ? 'ALL' : activeFilter}
               onChange={(val) => setActiveFilter(val === 'ALL' ? 'all' : val as any)}
               options={[
-                { label: 'Drafts Only', value: 'drafts', badge: counts.drafts },
-                { label: "Waiting for BM's Approval", value: 'pending_bm', badge: counts.pending_bm },
-                { label: 'BM Approved (send to Ops)', value: 'bm_approved', badge: counts.bm_approved },
+                { label: 'Draft', value: 'drafts', badge: counts.drafts },
+                { label: 'Pending BM Approval', value: 'pending_bm', badge: counts.pending_bm },
+                { label: 'BM Approved Quotes', value: 'bm_approved', badge: counts.bm_approved },
                 { label: 'Waiting for Ops', value: 'pending_ops', badge: counts.pending_ops },
                 { label: 'Ops Approved (send to customer)', value: 'ops_approved', badge: counts.ops_approved },
                 { label: 'Pending Customer Approval', value: 'with_customer', badge: counts.with_customer },

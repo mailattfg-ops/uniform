@@ -377,7 +377,7 @@ export default function DealsRegistryPage() {
       let badgeColor = '#0d9488';
 
       if (fin.dealStage === 'SO_DRAFT') {
-        stageLabel = 'SO Draft';
+        stageLabel = 'Draft';
         badgeBg = '#fef3c7';
         badgeColor = '#92400e';
       } else if (fin.dealStage === 'PENDING_BM_APPROVAL') {
@@ -678,7 +678,7 @@ export default function DealsRegistryPage() {
             {dealStage === 'SO_DRAFT' && (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border bg-amber-50 text-amber-800 border-amber-300 shadow-2xs transition-transform group-hover:scale-105">
                 <FileText size={12} className="text-amber-600 shrink-0" />
-                <span>SO Draft</span>
+                <span>Draft</span>
               </span>
             )}
 
@@ -776,7 +776,7 @@ export default function DealsRegistryPage() {
                 type="button"
                 onClick={() => handleSendToBm(l, quote)}
                 className="px-3 py-1.5 bg-[#C82A2B] hover:bg-[#A81D1E] text-white rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center gap-1 transition-all shadow-2xs active:scale-95 cursor-pointer"
-                title="Send SO Draft to Branch Manager for approval"
+                title="Send Draft to Branch Manager for approval"
               >
                 <Send size={11} />
                 <span>Send for Approval</span>
@@ -898,7 +898,7 @@ export default function DealsRegistryPage() {
               onChange={(val) => setStageFilter(val as any)}
               options={[
                 { label: 'New Deals', value: 'NEW_DEALS', badge: stageCounts.newDeals },
-                { label: 'SO Draft', value: 'SO_DRAFT', badge: stageCounts.soDraft },
+                { label: 'Draft', value: 'SO_DRAFT', badge: stageCounts.soDraft },
                 { label: 'Pending BM Approval', value: 'PENDING_BM_APPROVAL', badge: stageCounts.pendingBm },
                 { label: 'BM Approved Deals', value: 'SO_APPROVED', badge: stageCounts.soApproved },
                 { label: 'Pending HQ Approval', value: 'PENDING_CORP_APPROVAL', badge: stageCounts.pendingCorp }
@@ -1127,7 +1127,7 @@ function DealItemRemarksModal({
       await api.put(`/quotations/${quotation.id}/deal-item-remarks`, {
         item_remarks: remarks || {}
       });
-      toast.success('Remarks saved! Deal is now in SO Draft status.', { id: loadingToast });
+      toast.success('Remarks saved! Deal is now in Draft status.', { id: loadingToast });
       onSuccess();
       onClose();
     } catch (err: any) {

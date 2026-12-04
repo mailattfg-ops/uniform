@@ -222,7 +222,7 @@ export interface ManualItem {
   rate_manual?: boolean;
 }
 
-export type ItemKind = 'READYMADE' | 'FABRIC' | 'ACCESSORY' | 'CUSTOM';
+export type ItemKind = 'READYMADE' | 'FABRIC' | 'SET_FABRIC' | 'ACCESSORY' | 'CUSTOM';
 
 export interface TemplateLineItem {
   product_id: number;

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Plus, Pencil, Trash2, Shirt, Layers, Package, ChevronDown } from 'lucide-react';
+import { Plus, Pencil, Trash2, Shirt, Layers, Package, ChevronDown, Scissors } from 'lucide-react';
 import type { ItemKind, ManualItem } from '../../page';
 import { ITEM_KIND_LABELS, getItemKind, lineAmount, getLineTaxPercent, lineTaxAmount } from '../../_lib/itemLines';
 
@@ -32,6 +32,7 @@ interface ItemLinesTableProps {
 const KIND_OPTIONS: { kind: ItemKind; label: string; hint: string; icon: React.ReactNode }[] = [
   { kind: 'READYMADE', label: 'Readymades', hint: 'In-house garments: fabric, trims & SAM', icon: <Shirt size={14} /> },
   { kind: 'FABRIC', label: 'Fabrics', hint: 'Fabric by the meter', icon: <Layers size={14} /> },
+  { kind: 'SET_FABRIC', label: 'Set Fabric', hint: 'Single or multi-garment fabric kits by Art No', icon: <Scissors size={14} /> },
   { kind: 'ACCESSORY', label: 'Accessories', hint: 'Accessories & trade readymades', icon: <Package size={14} /> },
 ];
 
@@ -39,6 +40,7 @@ const KIND_BADGE: Record<ItemKind, string> = {
   CUSTOM: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   READYMADE: 'bg-[#FFF1F1] text-[#C82A2B] border-[#C82A2B]/20',
   FABRIC: 'bg-sky-50 text-sky-700 border-sky-200',
+  SET_FABRIC: 'bg-violet-50 text-violet-700 border-violet-200',
   ACCESSORY: 'bg-amber-50 text-amber-700 border-amber-200',
 };
 
