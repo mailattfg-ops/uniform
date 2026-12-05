@@ -137,12 +137,21 @@ export function GlobalSideDock() {
   const [loadingTasks, setLoadingTasks] = useState(false);
 
   // Calendar Tasks tab state
+  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
   const [tasksView, setTasksView] = useState<SubView>('active');
   const [calendarMonth, setCalendarMonth] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
-  const [selectedCalendarDate, setSelectedCalendarDate] = useState<string | null>(null);
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState<string>(todayStr);
+  const [showAllDates, setShowAllDates] = useState(false);
+  const [showCalAddForm, setShowCalAddForm] = useState(false);
+  const [calTitle, setCalTitle] = useState('');
+  const [calDescription, setCalDescription] = useState('');
+  const [calDueDate, setCalDueDate] = useState(todayStr);
+  const [calPriority, setCalPriority] = useState<'normal' | 'high' | 'urgent'>('normal');
+  const [calAssigneeId, setCalAssigneeId] = useState('');
+  const [isSavingCalTask, setIsSavingCalTask] = useState(false);
 
   // Manual To-Do List tab state
   const [todoView, setTodoView] = useState<SubView>('active');
@@ -155,7 +164,7 @@ export function GlobalSideDock() {
   const [assignableStaff, setAssignableStaff] = useState<StaffMemberOption[]>([]);
 
   // Messages (formerly Notifications) tab state
-  const [notifView, setNotifView] = useState<MsgFilter>('all');
+  const [notifView, setNotifView] = useState<MsgFilter>('unread');
   const [unread, setUnread] = useState(0);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loadingNotifs, setLoadingNotifs] = useState(false);
@@ -175,23 +184,21 @@ export function GlobalSideDock() {
     [notifications]
   );
 
-  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
-
   const calendarTasksActive = useMemo(
-    () => activeAll.filter((t) => t.source_type !== 'manual'),
+    () => activeAll.filter((t) => t.source_type !== 'manual' || Boolean(t.due_date)),
     [activeAll]
   );
   const calendarTasksHistory = useMemo(
-    () => historyAll.filter((t) => t.source_type !== 'manual'),
+    () => historyAll.filter((t) => t.source_type !== 'manual' || Boolean(t.due_date)),
     [historyAll]
   );
 
   const manualTodoActive = useMemo(
-    () => activeAll.filter((t) => t.source_type === 'manual'),
+    () => activeAll.filter((t) => t.source_type === 'manual' && !t.due_date),
     [activeAll]
   );
   const manualTodoHistory = useMemo(
-    () => historyAll.filter((t) => t.source_type === 'manual'),
+    () => historyAll.filter((t) => t.source_type === 'manual' && !t.due_date),
     [historyAll]
   );
 
@@ -352,11 +359,12 @@ export function GlobalSideDock() {
     if (tasksView === 'history') {
       return calendarTasksHistory;
     }
-    if (!selectedCalendarDate) return calendarTasksActive;
+    if (showAllDates) return calendarTasksActive;
+    const targetDate = selectedCalendarDate || todayStr;
     return calendarTasksActive.filter(
-      (t) => t.due_date && String(t.due_date).slice(0, 10) === selectedCalendarDate
+      (t) => t.due_date && String(t.due_date).slice(0, 10) === targetDate
     );
-  }, [tasksView, calendarTasksActive, calendarTasksHistory, selectedCalendarDate]);
+  }, [tasksView, calendarTasksActive, calendarTasksHistory, selectedCalendarDate, showAllDates, todayStr]);
 
   const handleToggleTask = async (task: UserTask) => {
     const nowIso = new Date().toISOString();
@@ -422,6 +430,44 @@ export function GlobalSideDock() {
       toast.error(err?.response?.data?.error || 'Failed to add To-Do');
     } finally {
       setIsSavingTodo(false);
+    }
+  };
+
+  const handleCreateCalendarTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!calTitle.trim()) return;
+    setIsSavingCalTask(true);
+    const dueDateToSave = calDueDate || selectedCalendarDate || todayStr;
+    try {
+      await api.post('/tasks', {
+        title: calTitle.trim(),
+        description: calDescription.trim() || null,
+        priority: calPriority,
+        due_date: dueDateToSave,
+        source_type: 'calendar',
+        category: calAssigneeId ? 'assigned' : 'calendar',
+        ...(calAssigneeId ? { assignee_id: calAssigneeId } : {}),
+      });
+      const assignedStaff = calAssigneeId
+        ? assignableStaff.find((s) => s.id === calAssigneeId)
+        : null;
+      setCalTitle('');
+      setCalDescription('');
+      setCalPriority('normal');
+      setCalAssigneeId('');
+      setShowCalAddForm(false);
+      setSelectedCalendarDate(dueDateToSave);
+      setShowAllDates(false);
+      toast.success(
+        assignedStaff
+          ? `Calendar task assigned to ${assignedStaff.name}`
+          : 'Calendar task added'
+      );
+      await loadTasks();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || 'Failed to add calendar task');
+    } finally {
+      setIsSavingCalTask(false);
     }
   };
 
@@ -491,18 +537,18 @@ export function GlobalSideDock() {
       )}
 
       <div
-        className={`fixed right-0 top-20 bottom-6 z-50 flex items-start transition-transform duration-300 ease-in-out ${
+        className={`fixed right-0 inset-y-0 z-50 flex items-start transition-transform duration-300 ease-in-out ${
           isOpen ? 'translate-x-0' : 'translate-x-[calc(100%-48px)]'
         }`}
       >
         {/* Unified Brand-Colored 3-Tab Pull-Out Edge Rail */}
-        <div className="w-12 shrink-0 mt-6 bg-[#C82A2B] text-white border-l border-y border-[#9E1B1D] rounded-l-2xl shadow-[-6px_6px_22px_rgba(200,42,43,0.28)] overflow-hidden divide-y divide-white/15 flex flex-col">
+        <div className="w-12 shrink-0 mt-24 bg-[#C82A2B] text-white border-l border-y border-[#9E1B1D] rounded-l-2xl shadow-[-6px_6px_22px_rgba(200,42,43,0.28)] overflow-hidden divide-y divide-white/15 flex flex-col">
           {/* 1. Messages */}
           <button
             type="button"
             onClick={() => openDockTo('notifications')}
             title="Messages"
-            className={`w-full py-5 px-1 flex flex-col items-center gap-2 transition-colors cursor-pointer ${
+            className={`w-full h-28 px-1 flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer ${
               isOpen && activeTab === 'notifications'
                 ? 'bg-[#9E1B1D] text-white'
                 : 'text-white/90 hover:bg-[#A81D1E] hover:text-white'
@@ -526,7 +572,7 @@ export function GlobalSideDock() {
             type="button"
             onClick={() => openDockTo('tasks')}
             title="Calendar"
-            className={`w-full py-5 px-1 flex flex-col items-center gap-2 transition-colors cursor-pointer ${
+            className={`w-full h-28 px-1 flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer ${
               isOpen && activeTab === 'tasks'
                 ? 'bg-[#9E1B1D] text-white'
                 : 'text-white/90 hover:bg-[#A81D1E] hover:text-white'
@@ -550,7 +596,7 @@ export function GlobalSideDock() {
             type="button"
             onClick={() => openDockTo('todo')}
             title="To-Do List"
-            className={`w-full py-5 px-1 flex flex-col items-center gap-2 transition-colors cursor-pointer ${
+            className={`w-full h-28 px-1 flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer ${
               isOpen && activeTab === 'todo'
                 ? 'bg-[#9E1B1D] text-white'
                 : 'text-white/90 hover:bg-[#A81D1E] hover:text-white'
@@ -868,15 +914,18 @@ export function GlobalSideDock() {
                     if (!cell.dateStr || !cell.dayNum) {
                       return <div key={`empty-${i}`} className="h-8" />;
                     }
-                    const isToday = cell.dateStr === todayStr;
-                    const isSelected = selectedCalendarDate === cell.dateStr;
+                    const cellDate = cell.dateStr;
+                    const isToday = cellDate === todayStr;
+                    const isSelected = !showAllDates && selectedCalendarDate === cellDate;
                     return (
                       <button
-                        key={cell.dateStr}
+                        key={cellDate}
                         type="button"
-                        onClick={() =>
-                          setSelectedCalendarDate(isSelected ? null : cell.dateStr)
-                        }
+                        onClick={() => {
+                          setSelectedCalendarDate(cellDate);
+                          setCalDueDate(cellDate);
+                          setShowAllDates(false);
+                        }}
                         className={`h-8 rounded-lg text-[11px] font-bold flex flex-col items-center justify-center relative transition-all cursor-pointer border ${
                           isSelected
                             ? 'bg-[#C82A2B] text-white border-[#C82A2B]'
@@ -898,42 +947,146 @@ export function GlobalSideDock() {
                   })}
                 </div>
 
-                {/* Active / History toggle + Clear Date Filter */}
-                <div className="flex items-center justify-between gap-2 pt-1">
+                {/* Active / History toggle + Today / All Dates + Add Task */}
+                <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1">
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => setTasksView('active')}
-                      className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase cursor-pointer ${
+                      className={`px-2 py-1 rounded-lg text-[9px] font-black uppercase cursor-pointer ${
                         tasksView === 'active'
                           ? 'bg-zinc-900 text-white'
                           : 'bg-white border border-zinc-200 text-zinc-500'
                       }`}
                     >
-                      Upcoming Task ({calendarTasksActive.length})
+                      Upcoming ({calendarTasksActive.length})
                     </button>
                     <button
                       type="button"
                       onClick={() => setTasksView('history')}
-                      className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase cursor-pointer ${
+                      className={`px-2 py-1 rounded-lg text-[9px] font-black uppercase cursor-pointer ${
                         tasksView === 'history'
                           ? 'bg-zinc-900 text-white'
                           : 'bg-white border border-zinc-200 text-zinc-500'
                       }`}
                     >
-                      Completed Task ({calendarTasksHistory.length})
+                      Done ({calendarTasksHistory.length})
                     </button>
                   </div>
-                  {selectedCalendarDate && tasksView === 'active' && (
-                    <button
-                      type="button"
-                      onClick={() => setSelectedCalendarDate(null)}
-                      className="text-[9px] font-black uppercase text-[#C82A2B] hover:underline cursor-pointer"
-                    >
-                      Show All Dates
-                    </button>
+
+                  {tasksView === 'active' && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedCalendarDate(todayStr);
+                          setCalDueDate(todayStr);
+                          setShowAllDates(false);
+                        }}
+                        className={`px-2 py-1 rounded-lg text-[9px] font-black uppercase cursor-pointer ${
+                          !showAllDates && selectedCalendarDate === todayStr
+                            ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                            : 'bg-white border border-zinc-200 text-zinc-600 hover:border-zinc-300'
+                        }`}
+                      >
+                        Today
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowAllDates((prev) => !prev)}
+                        className={`px-2 py-1 rounded-lg text-[9px] font-black uppercase cursor-pointer ${
+                          showAllDates
+                            ? 'bg-[#C82A2B] text-white'
+                            : 'bg-white border border-zinc-200 text-[#C82A2B] hover:border-[#C82A2B]/40'
+                        }`}
+                      >
+                        All Dates
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCalDueDate(selectedCalendarDate || todayStr);
+                          setShowCalAddForm((prev) => !prev);
+                        }}
+                        className="px-2 py-1 rounded-lg bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-[9px] font-black uppercase flex items-center gap-0.5 cursor-pointer"
+                      >
+                        <Plus size={11} strokeWidth={3} />
+                        Add
+                      </button>
+                    </div>
                   )}
                 </div>
+
+                {tasksView === 'active' && showCalAddForm && (
+                  <form
+                    onSubmit={handleCreateCalendarTask}
+                    className="p-2.5 bg-white rounded-2xl border border-[#C82A2B]/20 shadow-xs space-y-2"
+                  >
+                    <input
+                      type="text"
+                      value={calTitle}
+                      onChange={(e) => setCalTitle(e.target.value)}
+                      placeholder="Enter calendar task title..."
+                      required
+                      className="w-full px-2.5 py-1.5 text-xs font-bold bg-zinc-50 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#C82A2B]"
+                    />
+                    <input
+                      type="text"
+                      value={calDescription}
+                      onChange={(e) => setCalDescription(e.target.value)}
+                      placeholder="Optional note..."
+                      className="w-full px-2.5 py-1.5 text-[11px] font-medium bg-zinc-50 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#C82A2B]"
+                    />
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <input
+                        type="date"
+                        value={calDueDate}
+                        onChange={(e) => setCalDueDate(e.target.value)}
+                        required
+                        className="w-full px-2 py-1.5 text-[11px] font-bold bg-zinc-50 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#C82A2B]"
+                      />
+                      <select
+                        value={calPriority}
+                        onChange={(e) =>
+                          setCalPriority(e.target.value as 'normal' | 'high' | 'urgent')
+                        }
+                        className="w-full px-2 py-1.5 text-[11px] font-bold bg-zinc-50 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#C82A2B]"
+                      >
+                        <option value="normal">Normal</option>
+                        <option value="high">High</option>
+                        <option value="urgent">Urgent</option>
+                      </select>
+                    </div>
+                    <select
+                      value={calAssigneeId}
+                      onChange={(e) => setCalAssigneeId(e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-[11px] font-bold bg-zinc-50 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#C82A2B]"
+                    >
+                      <option value="">Assign To: Myself</option>
+                      {assignableStaff.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {formatStaffOptionLabel(s)}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setShowCalAddForm(false)}
+                        className="px-2.5 py-1 text-[10px] font-bold text-zinc-500 hover:text-zinc-800 cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isSavingCalTask}
+                        className="px-3 py-1 bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-[10px] font-black uppercase rounded-xl cursor-pointer disabled:opacity-50"
+                      >
+                        {isSavingCalTask ? '...' : 'Save Task'}
+                      </button>
+                    </div>
+                  </form>
+                )}
               </div>
 
               {/* Tasks List (Compact Cards) */}
@@ -946,12 +1099,12 @@ export function GlobalSideDock() {
                   <div className="py-10 text-center text-zinc-400">
                     <Calendar size={28} className="mx-auto mb-2 opacity-50 text-emerald-500" />
                     <p className="text-xs font-bold text-zinc-800">
-                      {tasksView === 'history' ? 'No completed tasks yet' : 'No upcoming tasks'}
+                      {tasksView === 'history' ? 'No completed tasks yet' : 'No tasks scheduled'}
                     </p>
                     <p className="text-[10px] text-zinc-400 mt-0.5">
-                      {selectedCalendarDate
-                        ? `No deliveries scheduled for ${selectedCalendarDate}.`
-                        : 'Upcoming delivery dates and milestones appear here.'}
+                      {showAllDates
+                        ? 'Upcoming delivery dates and calendar tasks appear here.'
+                        : `No tasks scheduled for ${selectedCalendarDate === todayStr ? 'Today' : selectedCalendarDate}.`}
                     </p>
                   </div>
                 ) : tasksView === 'history' ? (

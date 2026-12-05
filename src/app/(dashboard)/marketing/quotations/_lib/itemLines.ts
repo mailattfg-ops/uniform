@@ -1,5 +1,6 @@
 import type { ItemKind, ManualItem, SeparateFabricItem } from '../page';
 import { formatFabricDisplayName } from '@/lib/fabricFormatter';
+import { normalizeSize } from '@/lib/sizing';
 
 // Resolve a line's kind. Older quotations have no item_kind, so infer it
 // from the saved size_breakdown flags or the legacy quotation type.
@@ -113,7 +114,7 @@ export const getLineDisplayView = (
     const mainFabric = fabricsList.find((f: any) => String(f.id) === String(item.fabric_id));
     if (mainFabric) bits.push(formatFabricDisplayName(mainFabric));
   }
-  if (item.size_breakdown?.selected_size) bits.push(`Size ${item.size_breakdown.selected_size}`);
+  if (item.size_breakdown?.selected_size) bits.push(`Size ${normalizeSize(item.size_breakdown.selected_size)}`);
   if (item.gender && !title.toLowerCase().includes(item.gender.toLowerCase())) {
     bits.push(item.gender);
   }

@@ -8,7 +8,7 @@ import { DataTable, Column } from '@/components/ui/DataTable';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
 // Shared with the Readymades Items table (/admin/products) so names and type resolution match exactly
 import { getProductDisplayName, parseMaterialsField as parseProductMaterials } from '@/app/(dashboard)/admin/products/page';
-import { getGarmentDimensions } from '@/lib/sizing';
+import { getGarmentDimensions, normalizeSize } from '@/lib/sizing';
 import ProductSizeMatrixModal from './ProductSizeMatrixModal';
 
 type StockStatus = 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
@@ -238,7 +238,7 @@ export default function ProductStockPage() {
         : 'IN_STOCK';
     return {
       record: prod.stocks?.[0],
-      size: prod.stocks?.[0]?.size || '38 × 28',
+      size: normalizeSize(prod.stocks?.[0]?.size || '38 L28'),
       physical: totalPhysical,
       reserved: totalReserved,
       threshold,
@@ -392,7 +392,7 @@ export default function ProductStockPage() {
         return (
           <div className="flex flex-col items-center gap-0.5">
             <span className="px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-zinc-100 text-zinc-800 border border-zinc-200">
-              {dimConfig.isDual ? `${dimConfig.dim1.label} × ${dimConfig.dim2?.label}` : 'Single Size'}
+              {dimConfig.isDual ? `${dimConfig.dim1.label} L ${dimConfig.dim2?.label}` : 'Single Size'}
             </span>
             <span className="text-[9px] font-mono text-zinc-400">
               {i.variantsCount > 0 ? `${i.variantsCount} sizes in stock` : '0 sizes in stock'}
