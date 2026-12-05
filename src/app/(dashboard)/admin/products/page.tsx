@@ -1907,7 +1907,7 @@ export default function ProductManagement() {
     {
       name: 'base_size',
       label: currentGarmentDim.isDual
-        ? `Base Size (${currentGarmentDim.dim1.label} × ${currentGarmentDim.dim2?.label})`
+        ? `Base Size (${currentGarmentDim.dim1.label} L ${currentGarmentDim.dim2?.label})`
         : 'Base Size',
       type: currentGarmentDim.isDual ? 'custom' : 'text',
       placeholder: currentGarmentDim.isDual ? `e.g. ${currentGarmentDim.fallback}` : 'e.g. Free Size',
@@ -1916,9 +1916,10 @@ export default function ProductManagement() {
       onChange: (val) => setBaseSize(val),
       render: currentGarmentDim.isDual
         ? () => {
-            const parts = String(baseSize || '').split(/[×x]/i).map((s) => s.trim());
+            const parts = String(baseSize || '').split(/\s*(?:[×x]|L)\s*/i).map((s) => s.trim());
             const d1 = parts[0] || '';
             const d2 = parts[1] || '';
+            const fbParts = currentGarmentDim.fallback.split(/\s*(?:[×x]|L)\s*/i);
             return (
               <div className="flex items-center gap-2">
                 <div className="flex-1">
@@ -1930,13 +1931,13 @@ export default function ProductManagement() {
                     value={d1}
                     onChange={(e) => {
                       const next1 = e.target.value;
-                      setBaseSize(next1 || d2 ? `${next1}${d2 ? ` × ${d2}` : ''}` : '');
+                      setBaseSize(next1 || d2 ? `${next1}${d2 ? ` L${d2}` : ''}` : '');
                     }}
-                    placeholder={`e.g. ${currentGarmentDim.fallback.split('×')[0].trim()}`}
+                    placeholder={`e.g. ${fbParts[0]?.trim() || '38'}`}
                     className="w-full px-3 py-2.5 bg-white border-2 border-zinc-200 rounded-xl text-xs font-bold text-zinc-900 focus:outline-none focus:border-[#C82A2B]"
                   />
                 </div>
-                <span className="pt-5 text-sm font-black text-zinc-400">×</span>
+                <span className="pt-5 text-sm font-black text-zinc-400">L</span>
                 <div className="flex-1">
                   <span className="text-[9px] font-black uppercase tracking-wider text-zinc-500 block mb-1">
                     {currentGarmentDim.dim2?.label} ({currentGarmentDim.dim2?.unit || 'in'})
@@ -1946,9 +1947,9 @@ export default function ProductManagement() {
                     value={d2}
                     onChange={(e) => {
                       const next2 = e.target.value;
-                      setBaseSize(d1 || next2 ? `${d1} × ${next2}` : '');
+                      setBaseSize(d1 || next2 ? `${d1} L${next2}` : '');
                     }}
-                    placeholder={`e.g. ${currentGarmentDim.fallback.split('×')[1]?.trim() || '40'}`}
+                    placeholder={`e.g. ${fbParts[1]?.trim() || '40'}`}
                     className="w-full px-3 py-2.5 bg-white border-2 border-zinc-200 rounded-xl text-xs font-bold text-zinc-900 focus:outline-none focus:border-[#C82A2B]"
                   />
                 </div>
@@ -1981,7 +1982,7 @@ export default function ProductManagement() {
     {
       name: 'other_sizes',
       label: currentGarmentDim.isDual
-        ? `Available Sizes (${currentGarmentDim.dim1.label} × ${currentGarmentDim.dim2?.label})`
+        ? `Available Sizes (${currentGarmentDim.dim1.label} L ${currentGarmentDim.dim2?.label})`
         : 'Other Sizes',
       type: 'custom',
       className: 'md:col-span-2',
@@ -2861,7 +2862,7 @@ export default function ProductManagement() {
         <td style="border: 1px solid #ddd; padding: 8px; font-weight: 700;">${getProductDisplayName(p, dresses, genders) || '—'}</td>
         <td style="border: 1px solid #ddd; padding: 8px; font-family: monospace; font-weight: 800; color: #9E1B1D;">${p.art_number || '—'}</td>
         <td style="border: 1px solid #ddd; padding: 8px;">${p.description || '—'}</td>
-        <td style="border: 1px solid #ddd; padding: 8px; font-weight: 700; text-align: center;">${p.base_size || '—'}</td>
+        <td style="border: 1px solid #ddd; padding: 8px; font-weight: 700; text-align: center;">${p.base_size ? normalizeSize(p.base_size) : '—'}</td>
       </tr>
     `).join('');
 
@@ -2993,7 +2994,7 @@ export default function ProductManagement() {
         <div className="flex items-center justify-center">
           {p.base_size ? (
             <span className="px-3 py-1 bg-zinc-100 border border-zinc-200 rounded-xl text-xs font-black text-zinc-900">
-              {p.base_size}
+              {normalizeSize(p.base_size)}
             </span>
           ) : (
             <span className="text-xs text-zinc-350 italic">—</span>
@@ -3202,7 +3203,7 @@ export default function ProductManagement() {
 
                     {selectedProductForDetails.base_size && (
                       <span className="px-2.5 py-0.5 bg-blue-50 border border-blue-200 text-blue-700 rounded-lg text-[10px] font-black uppercase tracking-wider">
-                        Base Size: {selectedProductForDetails.base_size}
+                        Base Size: {normalizeSize(selectedProductForDetails.base_size)}
                       </span>
                     )}
 
@@ -3417,7 +3418,7 @@ export default function ProductManagement() {
 
                       <div className="p-3 bg-white rounded-xl border border-zinc-200 shadow-2xs">
                         <p className="text-[9px] font-black uppercase tracking-wider text-zinc-400">Base Size</p>
-                        <p className="text-xs font-black text-zinc-800 mt-0.5">{selectedProductForDetails.base_size || '—'}</p>
+                        <p className="text-xs font-black text-zinc-800 mt-0.5">{selectedProductForDetails.base_size ? normalizeSize(selectedProductForDetails.base_size) : '—'}</p>
                       </div>
 
                       <div className="p-3 bg-white rounded-xl border border-zinc-200 shadow-2xs">
@@ -3476,7 +3477,7 @@ export default function ProductManagement() {
                         </h4>
                         {selectedProductForDetails.base_size && (
                           <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-[#C82A2B]/10 text-[#9E1B1D]">
-                            Base Size: {selectedProductForDetails.base_size} {selectedProductForDetails.allowance !== null && selectedProductForDetails.allowance !== undefined && selectedProductForDetails.allowance !== '' ? `(Allowance +${selectedProductForDetails.allowance}")` : ''}
+                            Base Size: {normalizeSize(selectedProductForDetails.base_size)} {selectedProductForDetails.allowance !== null && selectedProductForDetails.allowance !== undefined && selectedProductForDetails.allowance !== '' ? `(Allowance +${selectedProductForDetails.allowance}")` : ''}
                           </span>
                         )}
                       </div>

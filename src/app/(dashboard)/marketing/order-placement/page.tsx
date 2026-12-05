@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/Card';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
 import { formatDate, formatContactPerson, formatPhoneNumber } from '@/lib/formatters';
+import { normalizeSize } from '@/lib/sizing';
 import { Barcode } from '@/components/ui/Barcode';
 import { CustomerRiskFavBadge } from '@/components/ui/CustomerRiskFavBadge';
 import CartonPackingModal from '@/components/orders/CartonPackingModal';
@@ -510,7 +511,7 @@ export default function OrderPlacementPage() {
     // Format size breakdown
     let sizeStr = '';
     if (item.size_breakdown?.selected_size) {
-      sizeStr = `Size: ${item.size_breakdown.selected_size}`;
+      sizeStr = `Size: ${normalizeSize(item.size_breakdown.selected_size)}`;
     } else if (item.size_breakdown && typeof item.size_breakdown === 'object') {
       const breakdown = item.size_breakdown.sizes || item.size_breakdown;
       if (typeof breakdown === 'object') {

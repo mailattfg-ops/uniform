@@ -2,9 +2,9 @@
  * Sizing Utility: Dual-Measurement Composite Sizing for Readymade Products (Frontend)
  *
  * In readymade apparel:
- *   - Shirts, T-Shirts, Blazers: Primary = Chest, Secondary = Length (e.g. '38 × 28')
- *   - Pants, Trousers:           Primary = Waist, Secondary = Length (e.g. '32 × 40')
- *   - Skirts:                    Primary = Waist, Secondary = Length (e.g. '28 × 22')
+ *   - Shirts, T-Shirts, Blazers: Primary = Chest, Secondary = Length (e.g. '38 L28')
+ *   - Pants, Trousers:           Primary = Waist, Secondary = Length (e.g. '32 L40')
+ *   - Skirts:                    Primary = Waist, Secondary = Length (e.g. '28 L22')
  *   - Accessories:               Single size or 'Free Size'
  */
 
@@ -55,8 +55,8 @@ export function getGarmentDimensions(itemOrCategory?: string | null): GarmentDim
       category: 'bottom_wear',
       dim1: { key: 'waist', label: 'Waist', unit: 'in', defaultOptions: DEFAULT_PANTS_WAISTS },
       dim2: { key: 'length', label: 'Pant Length', unit: 'in', defaultOptions: DEFAULT_PANTS_LENGTHS },
-      formatTemplate: '{dim1} × {dim2}',
-      fallback: '32 × 40',
+      formatTemplate: '{dim1} L{dim2}',
+      fallback: '32 L40',
     };
   }
 
@@ -67,8 +67,8 @@ export function getGarmentDimensions(itemOrCategory?: string | null): GarmentDim
       category: 'skirt',
       dim1: { key: 'waist', label: 'Waist', unit: 'in', defaultOptions: DEFAULT_SKIRT_WAISTS },
       dim2: { key: 'length', label: 'Skirt Length', unit: 'in', defaultOptions: DEFAULT_SKIRT_LENGTHS },
-      formatTemplate: '{dim1} × {dim2}',
-      fallback: '28 × 22',
+      formatTemplate: '{dim1} L{dim2}',
+      fallback: '28 L22',
     };
   }
 
@@ -88,8 +88,8 @@ export function getGarmentDimensions(itemOrCategory?: string | null): GarmentDim
       category: 'top_wear',
       dim1: { key: 'chest', label: 'Chest', unit: 'in', defaultOptions: DEFAULT_TOP_CHESTS },
       dim2: { key: 'length', label: 'Shirt / Top Length', unit: 'in', defaultOptions: DEFAULT_TOP_LENGTHS },
-      formatTemplate: '{dim1} × {dim2}',
-      fallback: '38 × 28',
+      formatTemplate: '{dim1} L{dim2}',
+      fallback: '38 L28',
     };
   }
 
