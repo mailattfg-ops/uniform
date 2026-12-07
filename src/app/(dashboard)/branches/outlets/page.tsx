@@ -7,11 +7,12 @@ import api from '@/lib/api';
 import { 
   Building2, Plus, Key, Users, RefreshCw, CheckCircle2, ShieldCheck, 
   Mail, Phone, MapPin, Copy, Check, ExternalLink, History,
-  X, Store, Edit2, Trash2, Tag, Compass, Search
+  X, Store, Edit2, Trash2, Tag, Compass, Search, MessageSquare
 } from 'lucide-react';
 import toast from '@/components/ui/toast';
 import { AddBranchModal } from '@/app/(dashboard)/employees/_components/AddBranchModal';
 import { EmployeeWorkHistoryModal } from '@/app/(dashboard)/employees/_components/EmployeeWorkHistoryModal';
+import { MessagingRulesModal } from '@/app/(dashboard)/employees/_components/MessagingRulesModal';
 import { formatDate } from '@/lib/formatters';
 
 export interface Zone {
@@ -44,6 +45,8 @@ interface BranchUser {
   password_plain: string;
   role: string;
   is_active: boolean;
+  reports_to_id?: string | null;
+  messaging_scope?: string;
   branches?: { name: string; code: string };
 }
 
@@ -67,6 +70,8 @@ export default function BranchOutletsPage() {
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branchUsers, setBranchUsers] = useState<BranchUser[]>([]);
   const [branchEmployees, setBranchEmployees] = useState<BranchEmployee[]>([]);
+  const [msgRulesUser, setMsgRulesUser] = useState<BranchUser | null>(null);
+  const [managerOptions, setManagerOptions] = useState<Array<{ id: string; name: string; designation: string; branch_name?: string | null }>>([]);
   const [zones, setZones] = useState<Zone[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentUser, setCurrentUser] = useState<any>(null);
@@ -114,16 +119,18 @@ export default function BranchOutletsPage() {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [resBranches, resUsers, resEmployees, resZones] = await Promise.all([
+      const [resBranches, resUsers, resEmployees, resZones, resStaff] = await Promise.all([
         api.get('/branches'),
         api.get('/branches/users/all').catch(() => ({ data: [] })),
         api.get('/branches/employees/all').catch(() => api.get('/employees')).catch(() => ({ data: [] })),
-        api.get('/zones').catch(() => ({ data: [] }))
+        api.get('/zones').catch(() => ({ data: [] })),
+        api.get('/notifications/recipients').catch(() => ({ data: { recipients: [] } }))
       ]);
       setBranches(resBranches.data || []);
       setBranchUsers(resUsers.data || []);
       setBranchEmployees(resEmployees.data || []);
       setZones(resZones.data || []);
+      setManagerOptions(resStaff.data?.recipients || []);
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Failed to load branch data');
     } finally {
@@ -233,6 +240,20 @@ export default function BranchOutletsPage() {
     setUserEmail('');
     setUserPassword('');
     setUserRole(selectedBranch?.tier === 'Factory' ? 'Factory PO Handler' : 'Branch Manager');
+  };
+
+  const handleUpdateBranchUserReporting = async (userId: number, reportsToId: string) => {
+    try {
+      await api.put(`/branches/users/${userId}/reporting`, {
+        reports_to_id: reportsToId || null
+      });
+      setBranchUsers((prev) =>
+        prev.map((u) => (u.id === userId ? { ...u, reports_to_id: reportsToId || null } : u))
+      );
+      toast.success('Reporting manager updated');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || 'Failed to update reporting manager');
+    }
   };
 
   const handleCopyCredentials = (u: BranchUser) => {
@@ -773,14 +794,47 @@ export default function BranchOutletsPage() {
                                 </span>
                               </div>
                               <p className="text-zinc-500 font-mono text-[11px] mt-0.5">{u.email}</p>
+                              {isAdmin && (
+                                <div className="mt-1.5 flex items-center gap-1.5">
+                                  <span className="text-[9px] font-black uppercase tracking-wider text-zinc-400">
+                                    Reports To:
+                                  </span>
+                                  <select
+                                    value={u.reports_to_id || ''}
+                                    onChange={(e) => handleUpdateBranchUserReporting(u.id, e.target.value)}
+                                    className="px-2 py-0.5 text-[10px] font-bold bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-[#C82A2B] max-w-[200px]"
+                                  >
+                                    <option value="">Default (Role-Tier)</option>
+                                    {managerOptions
+                                      .filter((m) => String(m.id) !== `branch_user_${u.id}`)
+                                      .map((m) => (
+                                        <option key={m.id} value={m.id}>
+                                          {m.name} ({m.designation})
+                                        </option>
+                                      ))}
+                                  </select>
+                                </div>
+                              )}
                             </div>
-                            <button
-                              onClick={() => handleCopyCredentials(u)}
-                              className="p-1.5 text-zinc-400 hover:text-[#9E1B1D] hover:bg-[#FFF1F1] rounded-lg transition"
-                              title="Copy Credentials"
-                            >
-                              {copiedId === u.id ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                            </button>
+                            <div className="flex items-center gap-1">
+                              {isAdmin && (
+                                <button
+                                  type="button"
+                                  onClick={() => setMsgRulesUser(u)}
+                                  className="p-1.5 text-zinc-400 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition cursor-pointer"
+                                  title="Configure Messaging Rules"
+                                >
+                                  <MessageSquare className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                              <button
+                                onClick={() => handleCopyCredentials(u)}
+                                className="p-1.5 text-zinc-400 hover:text-[#9E1B1D] hover:bg-[#FFF1F1] rounded-lg transition"
+                                title="Copy Credentials"
+                              >
+                                {copiedId === u.id ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                              </button>
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -1103,6 +1157,15 @@ export default function BranchOutletsPage() {
         onClose={() => setSelectedEmpForHistory(null)}
         onUpdated={fetchData}
         employee={selectedEmpForHistory}
+        branches={branches}
+      />
+
+      <MessagingRulesModal
+        isOpen={Boolean(msgRulesUser)}
+        onClose={() => setMsgRulesUser(null)}
+        onSuccess={fetchData}
+        targetType="branch_user"
+        target={msgRulesUser}
         branches={branches}
       />
     </div>

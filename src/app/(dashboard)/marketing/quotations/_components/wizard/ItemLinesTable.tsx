@@ -31,8 +31,7 @@ interface ItemLinesTableProps {
 
 const KIND_OPTIONS: { kind: ItemKind; label: string; hint: string; icon: React.ReactNode }[] = [
   { kind: 'READYMADE', label: 'Readymades', hint: 'In-house garments: fabric, trims & SAM', icon: <Shirt size={14} /> },
-  { kind: 'FABRIC', label: 'Fabrics', hint: 'Fabric by the meter', icon: <Layers size={14} /> },
-  { kind: 'SET_FABRIC', label: 'Set Fabric', hint: 'Single or multi-garment fabric kits by Art No', icon: <Scissors size={14} /> },
+  { kind: 'FABRIC', label: 'Fabrics', hint: 'Fabric by the meter (draft Set Fabric in Customer Departments)', icon: <Layers size={14} /> },
   { kind: 'ACCESSORY', label: 'Accessories', hint: 'Accessories & trade readymades', icon: <Package size={14} /> },
 ];
 

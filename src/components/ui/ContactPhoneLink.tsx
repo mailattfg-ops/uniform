@@ -4,7 +4,7 @@ import React from 'react';
 import { Phone } from 'lucide-react';
 import { formatPhoneNumber } from '@/lib/formatters';
 
-const WhatsAppIcon: React.FC<{ size?: number; className?: string }> = ({ size = 14, className = '' }) => (
+export const WhatsAppIcon: React.FC<{ size?: number; className?: string }> = ({ size = 14, className = '' }) => (
   <svg
     width={size}
     height={size}

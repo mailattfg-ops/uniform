@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Mail, MessageCircle, Paperclip, Send, Handshake } from 'lucide-react';
+import { Mail, Paperclip, Send, Handshake } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/ui/ContactPhoneLink';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import toast from '@/components/ui/toast';
@@ -218,7 +219,7 @@ export const MessageModal: React.FC<MessageModalProps> = ({
               {channel === 'email' ? (
                 <Mail size={22} className="animate-pulse" />
               ) : (
-                <MessageCircle size={22} className="animate-pulse" />
+                <WhatsAppIcon size={22} className="animate-pulse" />
               )}
             </div>
             <div>
@@ -264,7 +265,7 @@ export const MessageModal: React.FC<MessageModalProps> = ({
                 : 'text-zinc-400 hover:text-zinc-650 font-bold'
             }`}
           >
-            <MessageCircle size={14} />
+            <WhatsAppIcon size={15} />
             WhatsApp Chat
           </button>
         </div>
@@ -389,7 +390,7 @@ export const MessageModal: React.FC<MessageModalProps> = ({
               onClick={handleSendWhatsApp}
               className="bg-emerald-600 text-white hover:bg-emerald-700 rounded-xl font-black px-6 flex items-center gap-2 shadow transition-all cursor-pointer"
             >
-              <MessageCircle size={14} />
+              <WhatsAppIcon size={15} />
               Open WhatsApp Chat
             </Button>
           )}

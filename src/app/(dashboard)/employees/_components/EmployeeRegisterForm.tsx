@@ -51,9 +51,11 @@ export const EmployeeRegisterForm: React.FC<EmployeeRegisterFormProps> = ({ onCa
   // Form State
   const [branches, setBranches] = useState<any[]>([]);
   const [roles, setRoles] = useState<any[]>([]);
+  const [managerOptions, setManagerOptions] = useState<Array<{ id: string; name: string; designation: string; branch_name?: string | null }>>([]);
   const [selectedBranchId, setSelectedBranchId] = useState<string>(
     initialData?.branch_id ? String(initialData.branch_id) : (initialData?.branches?.id ? String(initialData.branches.id) : '')
   );
+  const [reportsToId, setReportsToId] = useState<string>(initialData?.reports_to_id ? String(initialData.reports_to_id) : '');
   const [employmentType, setEmploymentType] = useState<string>(initialData?.employment_type || 'Permanent');
   const [department, setDepartment] = useState<string>(initialData?.department || 'Production & Tailoring');
   const [designation, setDesignation] = useState<string>(initialData?.designation || '');
@@ -71,12 +73,14 @@ export const EmployeeRegisterForm: React.FC<EmployeeRegisterFormProps> = ({ onCa
   useEffect(() => {
     const fetchInitialData = async () => {
       try {
-        const [branchesRes, rolesRes] = await Promise.all([
+        const [branchesRes, rolesRes, staffRes] = await Promise.allSettled([
           api.get('/branches'),
-          api.get('/user/types')
+          api.get('/user/types'),
+          api.get('/notifications/recipients')
         ]);
-        setBranches(branchesRes.data || []);
-        setRoles(rolesRes.data || []);
+        if (branchesRes.status === 'fulfilled') setBranches(branchesRes.value.data || []);
+        if (rolesRes.status === 'fulfilled') setRoles(rolesRes.value.data || []);
+        if (staffRes.status === 'fulfilled') setManagerOptions(staffRes.value.data?.recipients || []);
       } catch (err) {
         console.error('Failed to load branches or user roles', err);
       }
@@ -89,6 +93,7 @@ export const EmployeeRegisterForm: React.FC<EmployeeRegisterFormProps> = ({ onCa
       setSelectedBranchId(
         initialData.branch_id ? String(initialData.branch_id) : (initialData.branches?.id ? String(initialData.branches.id) : '')
       );
+      setReportsToId(initialData.reports_to_id ? String(initialData.reports_to_id) : '');
       setEmploymentType(initialData.employment_type || 'Permanent');
       setDepartment(initialData.department || 'Production & Tailoring');
       setDesignation(initialData.designation || '');
@@ -245,6 +250,7 @@ export const EmployeeRegisterForm: React.FC<EmployeeRegisterFormProps> = ({ onCa
       designation: designation.trim(),
       department: department.trim(),
       branch_id: selectedBranchId ? Number(selectedBranchId) : null,
+      reports_to_id: reportsToId || null,
       employment_type: employmentType,
       has_login_access: hasLoginAccess,
       // Dynamic Role & Permission Payload
@@ -421,6 +427,26 @@ export const EmployeeRegisterForm: React.FC<EmployeeRegisterFormProps> = ({ onCa
                   <option value="Accounts & Finance">Accounts & Finance</option>
                   <option value="Human Resources">Human Resources</option>
                   <option value="Management & Admin">Management & Administration</option>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-[11px] font-black uppercase tracking-wider text-zinc-900 block">
+                  Reports To (Hierarchy Manager)
+                </label>
+                <Select
+                  value={reportsToId}
+                  onChange={(e) => setReportsToId(e.target.value)}
+                  className="w-full bg-white border border-zinc-200 rounded-2xl p-4 text-xs font-bold text-zinc-900 outline-none focus:border-[#C82A2B] focus:ring-4 focus:ring-[#C82A2B]/10 transition-all shadow-sm"
+                >
+                  <option value="">None (Use Role-Tier Hierarchy)</option>
+                  {managerOptions
+                    .filter((m) => !initialData?.user_id || String(m.id) !== String(initialData.user_id))
+                    .map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name} — {m.designation}{m.branch_name ? ` (${m.branch_name})` : ''}
+                      </option>
+                    ))}
                 </Select>
               </div>
 
