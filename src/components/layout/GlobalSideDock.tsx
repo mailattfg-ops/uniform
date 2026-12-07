@@ -531,13 +531,13 @@ export function GlobalSideDock() {
     <>
       {isOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/20 backdrop-blur-[1px]"
+          className="absolute inset-0 z-40 bg-black/20 backdrop-blur-[1px]"
           onClick={() => setIsOpen(false)}
         />
       )}
 
       <div
-        className={`fixed right-0 inset-y-0 z-50 flex items-start transition-transform duration-300 ease-in-out ${
+        className={`absolute right-0 inset-y-0 z-50 flex items-start transition-transform duration-300 ease-in-out ${
           isOpen ? 'translate-x-0' : 'translate-x-[calc(100%-48px)]'
         }`}
       >
@@ -725,6 +725,11 @@ export function GlobalSideDock() {
                 )}
 
                 {showComposeMsg && (
+                  staffRecipients.length === 0 ? (
+                    <div className="p-3 bg-amber-50/70 rounded-2xl border border-amber-200 text-[11px] font-semibold text-amber-800">
+                      Outgoing direct messages are restricted or no eligible recipients are configured for your account.
+                    </div>
+                  ) : (
                   <form
                     onSubmit={handleSendMessage}
                     className="p-3 bg-white rounded-2xl border border-[#C82A2B]/20 shadow-xs space-y-2"
@@ -775,6 +780,7 @@ export function GlobalSideDock() {
                       </button>
                     </div>
                   </form>
+                  )
                 )}
               </div>
 
@@ -970,7 +976,7 @@ export function GlobalSideDock() {
                           : 'bg-white border border-zinc-200 text-zinc-500'
                       }`}
                     >
-                      Done ({calendarTasksHistory.length})
+                      Completed ({calendarTasksHistory.length})
                     </button>
                   </div>
 
@@ -1057,18 +1063,20 @@ export function GlobalSideDock() {
                         <option value="urgent">Urgent</option>
                       </select>
                     </div>
-                    <select
-                      value={calAssigneeId}
-                      onChange={(e) => setCalAssigneeId(e.target.value)}
-                      className="w-full px-2.5 py-1.5 text-[11px] font-bold bg-zinc-50 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#C82A2B]"
-                    >
-                      <option value="">Assign To: Myself</option>
-                      {assignableStaff.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {formatStaffOptionLabel(s)}
-                        </option>
-                      ))}
-                    </select>
+                    {assignableStaff.length > 0 && (
+                      <select
+                        value={calAssigneeId}
+                        onChange={(e) => setCalAssigneeId(e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-[11px] font-bold bg-zinc-50 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#C82A2B]"
+                      >
+                        <option value="">Assign To: Myself</option>
+                        {assignableStaff.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {formatStaffOptionLabel(s)}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                     <div className="flex items-center justify-end gap-1.5">
                       <button
                         type="button"

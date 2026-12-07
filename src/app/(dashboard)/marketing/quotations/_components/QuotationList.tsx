@@ -686,8 +686,8 @@ export default function QuotationList({
             </div>
           ) : (
             <div className="flex items-center justify-center">
-              <span className="text-[9px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 mx-auto">
-                Adv: {paid.toLocaleString('en-IN')}
+              <span className="text-[9px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 mx-auto">
+                Converted to Sales Order
               </span>
             </div>
           );

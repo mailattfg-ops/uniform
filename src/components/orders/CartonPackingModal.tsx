@@ -33,7 +33,55 @@ interface CartonPackingModalProps {
   onSaved?: (manifest: PackingManifest) => void;
 }
 
-function buildSetSummaryFromItems(items: any[]): { totalSets: number; summary: string } {
+function buildBlueprintSummary(bp: any): string {
+  const comps: any[] = Array.isArray(bp?.components) ? bp.components : [];
+  const setsPerMember = Math.max(1, Number(bp?.sets_per_member) || 1);
+  if (comps.length === 0) return bp?.draft_name || 'Set Fabric Kit';
+  const parts = comps.map((c: any) => {
+    const pcs = Math.max(1, Number(c.pieces_per_set) || 1) * setsPerMember;
+    const totalM = (pcs * (Number(c.meters_per_piece) || 0)).toFixed(2);
+    return `${pcs}× ${c.product_name || c.art_number || 'Item'} (${totalM}m)`;
+  });
+  const prefix = bp?.gender && bp.gender !== 'All' ? `[${bp.gender}] ` : '';
+  return `${prefix}${parts.join(' + ')}`;
+}
+
+function extractBlueprintsFromItems(items: any[]): any[] {
+  const list: any[] = [];
+  for (const it of items || []) {
+    if (Array.isArray(it.size_breakdown?.set_fabric_blueprints)) {
+      list.push(...it.size_breakdown.set_fabric_blueprints);
+    }
+  }
+  return list;
+}
+
+function matchBlueprintForMember(member: any, blueprints: any[]): any | null {
+  if (!member || blueprints.length === 0) return blueprints[0] || null;
+  const memGender = String(member.gender || '').trim().toLowerCase();
+  const normalizedGender =
+    memGender === 'male' || memGender === 'm' || memGender === 'boy' || memGender === 'boys'
+      ? 'male'
+      : memGender === 'female' || memGender === 'f' || memGender === 'girl' || memGender === 'girls'
+        ? 'female'
+        : 'all';
+
+  const deptMatches = blueprints.filter(
+    (bp) => !bp.department_id || String(bp.department_id) === String(member.department_id || '')
+  );
+  const pool = deptMatches.length > 0 ? deptMatches : blueprints;
+  const exactGender = pool.find((bp) => String(bp.gender || 'All').toLowerCase() === normalizedGender);
+  return exactGender || pool.find((bp) => String(bp.gender || 'All').toLowerCase() === 'all') || pool[0];
+}
+
+function buildSetSummaryFromItems(items: any[]): { totalSets: number; summary: string; blueprints: any[] } {
+  const blueprints = extractBlueprintsFromItems(items);
+  if (blueprints.length > 0) {
+    const totalPeople = blueprints.reduce((sum, bp) => sum + Math.max(1, parseInt(bp.members_count || 1, 10) || 1), 0);
+    const summary = blueprints.map((bp) => buildBlueprintSummary(bp)).join(' | ');
+    return { totalSets: Math.max(1, totalPeople), summary, blueprints };
+  }
+
   const setFabricItems = (items || []).filter(
     (it) => it.size_breakdown?.is_set_fabric || it.size_breakdown?.item_kind === 'SET_FABRIC'
   );
@@ -59,7 +107,7 @@ function buildSetSummaryFromItems(items: any[]): { totalSets: number; summary: s
         parts.push(it.size_breakdown?.product_name || it.manual_item_name || 'Set Fabric');
       }
     }
-    return { totalSets: Math.max(1, totalSets), summary: parts.join(' | ') };
+    return { totalSets: Math.max(1, totalSets), summary: parts.join(' | '), blueprints: [] };
   }
 
   // Fallback for general uniform orders
@@ -68,7 +116,7 @@ function buildSetSummaryFromItems(items: any[]): { totalSets: number; summary: s
     .map((it) => it.product_name || it.size_breakdown?.product_name || it.manual_item_name || 'Item')
     .slice(0, 4)
     .join(' + ');
-  return { totalSets: Math.max(1, totalQty || 1), summary: summary || 'Uniform Set' };
+  return { totalSets: Math.max(1, totalQty || 1), summary: summary || 'Uniform Set', blueprints: [] };
 }
 
 function generateCartonsList(
@@ -76,7 +124,8 @@ function generateCartonsList(
   packetsPerCarton: number,
   setSummary: string,
   members: any[] = [],
-  useMembers: boolean = false
+  useMembers: boolean = false,
+  blueprints: any[] = []
 ): PackingCarton[] {
   const safeTotal = Math.max(1, totalPackets);
   const safePerBox = Math.max(1, packetsPerCarton);
@@ -88,11 +137,12 @@ function generateCartonsList(
     const packets: PackingPacket[] = [];
     for (let p = start; p < end; p++) {
       const member = useMembers ? members[p] : null;
+      const matchedBp = member && blueprints.length > 0 ? matchBlueprintForMember(member, blueprints) : null;
       packets.push({
         packet_no: p + 1,
         recipient_name: member?.full_name || `Person #${p + 1}`,
-        department: member?.department || undefined,
-        set_summary: setSummary,
+        department: member?.department || matchedBp?.department_name || undefined,
+        set_summary: matchedBp ? buildBlueprintSummary(matchedBp) : setSummary,
       });
     }
     cartons.push({
@@ -143,7 +193,7 @@ export default function CartonPackingModal({
           setTotalPackets(derived.totalSets);
           setSetSummary(derived.summary);
           setCartons(
-            generateCartonsList(derived.totalSets, defaultPerBox, derived.summary, mems, mems.length > 0)
+            generateCartonsList(derived.totalSets, defaultPerBox, derived.summary, mems, mems.length > 0, derived.blueprints)
           );
         }
       })
@@ -160,7 +210,10 @@ export default function CartonPackingModal({
     return (
       items.length > 0 &&
       items.every(
-        (it: any) => it.size_breakdown?.is_set_fabric || it.size_breakdown?.item_kind === 'SET_FABRIC'
+        (it: any) =>
+          it.size_breakdown?.is_set_fabric ||
+          it.size_breakdown?.item_kind === 'SET_FABRIC' ||
+          (Array.isArray(it.size_breakdown?.set_fabric_blueprints) && it.size_breakdown.set_fabric_blueprints.length > 0)
       )
     );
   }, [orderInfo]);
@@ -168,7 +221,8 @@ export default function CartonPackingModal({
   if (!isOpen || !orderId) return null;
 
   const handleRegenerate = (withMembers = useMemberNames) => {
-    setCartons(generateCartonsList(totalPackets, packetsPerCarton, setSummary, members, withMembers));
+    const blueprints = extractBlueprintsFromItems(orderInfo?.items || []);
+    setCartons(generateCartonsList(totalPackets, packetsPerCarton, setSummary, members, withMembers, blueprints));
   };
 
   const handlePacketNameChange = (cIdx: number, pIdx: number, val: string) => {

@@ -26,7 +26,8 @@ import {
   ChevronRight,
   PlaneTakeoff,
   ArrowRightLeft,
-  History
+  History,
+  MessageSquare
 } from 'lucide-react';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
@@ -35,6 +36,7 @@ import { CredentialsModal } from '@/components/ui/CredentialsModal';
 import { AddBranchModal } from './AddBranchModal';
 import { TemporaryDeputationModal } from './TemporaryDeputationModal';
 import { EmployeeWorkHistoryModal } from './EmployeeWorkHistoryModal';
+import { MessagingRulesModal } from './MessagingRulesModal';
 import { formatDate } from '@/lib/formatters';
 
 export interface Employee {
@@ -123,6 +125,10 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({ onRegister, onEdit
     data: null
   });
   const [deputeModal, setDeputeModal] = useState<{ isOpen: boolean; employee: Employee | null }>({
+    isOpen: false,
+    employee: null
+  });
+  const [msgRulesModal, setMsgRulesModal] = useState<{ isOpen: boolean; employee: Employee | null }>({
     isOpen: false,
     employee: null
   });
@@ -737,6 +743,15 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({ onRegister, onEdit
                       {/* Actions */}
                       <td className="px-4 py-3.5 whitespace-nowrap text-right sticky right-0 bg-white group-hover:bg-[#fef9f6] z-10 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.06)] transition-colors">
                         <div className="flex items-center justify-end gap-2">
+                          {/* Messaging Rules Button */}
+                          <Button
+                            onClick={() => setMsgRulesModal({ isOpen: true, employee: e })}
+                            variant="none"
+                            className="p-2 h-8 w-8 flex items-center justify-center rounded-lg bg-sky-50 text-sky-700 hover:bg-sky-600 hover:text-white transition-all shadow-xs border border-sky-200"
+                            title="Configure Messaging Rules"
+                          >
+                            <MessageSquare size={14} className="shrink-0" />
+                          </Button>
                           {/* Work History Button */}
                           <Button
                             onClick={() => setHistoryModal({ isOpen: true, employee: e })}
@@ -904,6 +919,17 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({ onRegister, onEdit
           fetchData();
         }}
         employee={historyModal.employee}
+        branches={branches}
+      />
+
+      <MessagingRulesModal
+        isOpen={msgRulesModal.isOpen}
+        onClose={() => setMsgRulesModal({ isOpen: false, employee: null })}
+        onSuccess={() => {
+          fetchData();
+        }}
+        targetType="employee"
+        target={msgRulesModal.employee}
         branches={branches}
       />
     </div>

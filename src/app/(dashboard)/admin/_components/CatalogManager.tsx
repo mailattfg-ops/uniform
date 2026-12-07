@@ -968,9 +968,9 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
                   label: 'Latest SAM',
                   type: 'number' as const,
                   step: 'any',
-                  readOnly: true,
-                  placeholder: 'Auto-updated from quotations',
-                  defaultValue: editingItem?.latest_sam !== null && editingItem?.latest_sam !== undefined ? String(editingItem.latest_sam) : '0'
+                  placeholder: 'e.g. 6.777 (auto-updated from quotations)',
+                  defaultValue: editingItem?.latest_sam !== null && editingItem?.latest_sam !== undefined ? String(editingItem.latest_sam) : '0',
+                  required: false
                 },
                 { 
                   name: 'description', 

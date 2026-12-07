@@ -185,8 +185,8 @@ export default function DashboardLayout({
             )}
           </div>
         </main>
+        <GlobalSideDock />
       </div>
-      <GlobalSideDock />
     </div>
   );
 }

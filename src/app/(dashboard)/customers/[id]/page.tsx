@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useMemo, useCallback, Suspense } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { DataTable } from '@/components/ui/DataTable';
 import { Button } from '@/components/ui/Button';
@@ -62,6 +63,7 @@ import {
   ShieldAlert,
   Loader2
 } from 'lucide-react';
+import { DepartmentSetFabricSection } from './_components/DepartmentSetFabricSection';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
 import { DynamicForm, FormField } from '@/components/ui/DynamicForm';
 import api from '@/lib/api';
@@ -133,6 +135,8 @@ interface Organization {
   delivery_country?: string | null;
   is_b2b?: boolean | null;
   credit_period_days?: number | null;
+  notes?: string | null;
+  alt_contact_email?: string | null;
 }
 
 interface LedgerTransaction {
@@ -250,13 +254,13 @@ function OrganizationDetailsPageContent() {
   const initialTab = searchParams.get('tab');
 
   const [activeTab, setActiveTab] = useState<'overview' | 'departments' | 'transactions' | 'ledger'>(
-    initialTab === 'ledger' 
-      ? 'ledger' 
-      : (initialTab === 'transactions' || initialTab === 'quotations') 
-      ? 'transactions' 
-      : (initialTab === 'departments' || initialTab === 'entities')
-      ? 'departments'
-      : 'overview'
+    initialTab === 'ledger'
+      ? 'ledger'
+      : (initialTab === 'transactions' || initialTab === 'quotations')
+        ? 'transactions'
+        : (initialTab === 'departments' || initialTab === 'entities')
+          ? 'departments'
+          : 'overview'
   );
   const [selectedDepartmentForMembers, setSelectedDepartmentForMembers] = useState<any | null>(null);
 
@@ -352,7 +356,7 @@ function OrganizationDetailsPageContent() {
         setCustomJournals(res.data.journals);
         try {
           localStorage.setItem(`custom_journals_${orgId}`, JSON.stringify(res.data.journals));
-        } catch (e) {}
+        } catch (e) { }
         return;
       }
     } catch (e) {
@@ -583,7 +587,7 @@ function OrganizationDetailsPageContent() {
         setCustomJournals(updated);
         try {
           localStorage.setItem(`custom_journals_${orgId}`, JSON.stringify(updated));
-        } catch (e) {}
+        } catch (e) { }
         toast.success(`Journal ${savedJournal.journal_no} recorded in database!`, { id: loadingToast });
         setIsAddJournalModalOpen(false);
         return;
@@ -597,7 +601,7 @@ function OrganizationDetailsPageContent() {
     setCustomJournals(updated);
     try {
       localStorage.setItem(`custom_journals_${orgId}`, JSON.stringify(updated));
-    } catch (e) {}
+    } catch (e) { }
     toast.success(`Journal ${journalEntry.journal_no} recorded successfully!`, { id: loadingToast });
     setIsAddJournalModalOpen(false);
   };
@@ -684,6 +688,29 @@ function OrganizationDetailsPageContent() {
   };
 
   // Modals & Order Details
+  const [customerNote, setCustomerNote] = useState('');
+  const [isSavingNote, setIsSavingNote] = useState(false);
+
+  useEffect(() => {
+    setCustomerNote(org?.notes || '');
+  }, [org?.notes]);
+
+  const handleSaveCustomerNote = async () => {
+    if (!org?.id) return;
+    setIsSavingNote(true);
+    try {
+      await api.put(`/organizations/${org.id}/notes`, { notes: customerNote });
+      setOrgDetails((prev: any) =>
+        prev ? { ...prev, organization: { ...prev.organization, notes: customerNote } } : prev
+      );
+      toast.success('Note saved successfully');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || 'Failed to save note');
+    } finally {
+      setIsSavingNote(false);
+    }
+  };
+
   const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
   const [credsModal, setCredsModal] = useState<{ isOpen: boolean; data: any | null }>({
     isOpen: false,
@@ -719,8 +746,8 @@ function OrganizationDetailsPageContent() {
 
   const roleLower = (currentUser?.role || '').toLowerCase();
   const isClientUser = Boolean(
-    currentUser?.organizationId || 
-    currentUser?.memberId || 
+    currentUser?.organizationId ||
+    currentUser?.memberId ||
     ['organisation', 'organization', 'school', 'entity', 'student', 'member'].includes(roleLower)
   );
 
@@ -778,6 +805,9 @@ function OrganizationDetailsPageContent() {
     isDeleting: false
   });
   const [openMenuDeptId, setOpenMenuDeptId] = useState<string | null>(null);
+  const [openMenuDept, setOpenMenuDept] = useState<any | null>(null);
+  const [deptMenuPos, setDeptMenuPos] = useState<{ top: number; right: number } | null>(null);
+  const [setFabricTrigger, setSetFabricTrigger] = useState<{ deptId: string; nonce: number } | null>(null);
 
   // Entity directory states inside tab
   const [entities, setEntities] = useState<any[]>([]);
@@ -829,7 +859,7 @@ function OrganizationDetailsPageContent() {
 
   const availableSections = useMemo(() => {
     const set = new Set<string>();
-    
+
     // 1. From department's division / section string (e.g. "A, B, C" or "North, South")
     const rawDeptSec = selectedDepartmentForMembers?.division || selectedDepartmentForMembers?.section || '';
     if (rawDeptSec) {
@@ -961,7 +991,7 @@ function OrganizationDetailsPageContent() {
     try {
       const res = await api.get('/leads').catch(() => ({ data: [] }));
       const allLeads = res.data || [];
-      const matched = allLeads.find((l: any) => 
+      const matched = allLeads.find((l: any) =>
         (l.organization_id && (String(l.organization_id) === String(orgId) || (org?.id && String(l.organization_id) === String(org.id)))) ||
         (org?.name && l.name && l.name.trim().toLowerCase() === org.name.trim().toLowerCase()) ||
         (org?.contact_number && (l.contact_number === org.contact_number || l.phone === org.contact_number)) ||
@@ -993,7 +1023,7 @@ function OrganizationDetailsPageContent() {
       const res = await api.get(`/organizations/${orgId}/expenses`);
       if (res.data?.success && Array.isArray(res.data.expenses)) {
         setManualExpenses(res.data.expenses);
-        try { localStorage.setItem(`cust_expenses_${orgId}`, JSON.stringify(res.data.expenses)); } catch (_) {}
+        try { localStorage.setItem(`cust_expenses_${orgId}`, JSON.stringify(res.data.expenses)); } catch (_) { }
       }
     } catch (e) {
       try {
@@ -1001,7 +1031,7 @@ function OrganizationDetailsPageContent() {
         if (cached) {
           setManualExpenses(JSON.parse(cached));
         }
-      } catch (_) {}
+      } catch (_) { }
     }
   }, [orgId]);
 
@@ -1181,7 +1211,7 @@ function OrganizationDetailsPageContent() {
 
       const updated = [createdExpense, ...manualExpenses];
       setManualExpenses(updated);
-      try { localStorage.setItem(`cust_expenses_${orgId}`, JSON.stringify(updated)); } catch (_) {}
+      try { localStorage.setItem(`cust_expenses_${orgId}`, JSON.stringify(updated)); } catch (_) { }
       toast.success('Expense recorded successfully!', { id: loadingToast });
       setIsAddExpenseModalOpen(false);
     } catch (err: any) {
@@ -1391,7 +1421,7 @@ function OrganizationDetailsPageContent() {
       const res = await api.put(`/customers/${orgId}`, payload).catch(() => api.put(`/organizations/${orgId}`, payload));
       toast.success('Customer profile updated successfully!', { id: loadingToast });
       setIsEditingCustomer(false);
-      
+
       const updatedData = res?.data?.data || res?.data;
       if (updatedData) {
         setOrg((prev: any) => ({
@@ -1839,10 +1869,10 @@ function OrganizationDetailsPageContent() {
   const downloadCSV = () => {
     const listToExport = selectedDepartmentForMembers
       ? entities.filter(e => {
-          if (String(e.department_id) === String(selectedDepartmentForMembers.id)) return true;
-          if ((selectedDepartmentForMembers.name || '').trim().toLowerCase() === 'main' && (!e.department_id || !e.departments)) return true;
-          return false;
-        })
+        if (String(e.department_id) === String(selectedDepartmentForMembers.id)) return true;
+        if ((selectedDepartmentForMembers.name || '').trim().toLowerCase() === 'main' && (!e.department_id || !e.departments)) return true;
+        return false;
+      })
       : entities;
 
     if (listToExport.length === 0) {
@@ -1945,8 +1975,8 @@ function OrganizationDetailsPageContent() {
       });
 
       const response = await api.post('/members/bulk-register', { members: payload });
-      setBulkResults({ 
-        success: response.data.successCount, 
+      setBulkResults({
+        success: response.data.successCount,
         failed: response.data.errorCount,
         errors: response.data.errors || []
       });
@@ -1987,7 +2017,7 @@ function OrganizationDetailsPageContent() {
       : (orgDetails?.orders || []);
 
     return rawOrders.map((ord: any) => {
-      const linkedQuote = ord.quotations || quotations.find((q: any) => 
+      const linkedQuote = ord.quotations || quotations.find((q: any) =>
         (ord.quotation_id && String(q.id) === String(ord.quotation_id)) ||
         (ord.quotation_no && q.quotation_no === ord.quotation_no) ||
         (ord.quotations?.id && String(q.id) === String(ord.quotations.id)) ||
@@ -1996,18 +2026,18 @@ function OrganizationDetailsPageContent() {
         (q.order_no && q.order_no === ord.order_no)
       );
 
-      const expDate = ord.target_delivery_date 
+      const expDate = ord.target_delivery_date
         || ord.delivery_date
-        || linkedQuote?.target_delivery_date 
-        || linkedQuote?.expected_delivery_date 
+        || linkedQuote?.target_delivery_date
+        || linkedQuote?.expected_delivery_date
         || linkedQuote?.delivery_date
-        || ord.expected_delivery_date 
-        || ord.expected_date 
-        || linkedQuote?.quotation_date 
-        || linkedQuote?.created_at 
+        || ord.expected_delivery_date
+        || ord.expected_date
+        || linkedQuote?.quotation_date
+        || linkedQuote?.created_at
         || null;
 
-      const quoteVal = linkedQuote?.final_quote_value !== undefined 
+      const quoteVal = linkedQuote?.final_quote_value !== undefined
         ? parseFloat(String(linkedQuote.final_quote_value))
         : parseFloat(String(ord.total_amount || 0));
 
@@ -2038,14 +2068,14 @@ function OrganizationDetailsPageContent() {
       const linkedQuote = dc.orders?.quotations || quotations.find((q: any) => q.id === linkedOrder?.quotation_id || (linkedOrder?.quotations && q.id === linkedOrder.quotations.id));
       const customerName = dc.orders?.quotations?.organizations?.name || org?.name || '—';
       const desc = linkedQuote?.title || linkedOrder?.quotations?.title || dc.notes || 'Uniform Apparel Shipment';
-      const sp = linkedQuote?.sales_person?.full_name 
-        || linkedQuote?.sales_person?.name 
-        || org?.relationship_manager?.full_name 
-        || employees.find((e: any) => e.id === (linkedQuote?.sales_person_id || org?.relationship_manager_id))?.full_name 
+      const sp = linkedQuote?.sales_person?.full_name
+        || linkedQuote?.sales_person?.name
+        || org?.relationship_manager?.full_name
+        || employees.find((e: any) => e.id === (linkedQuote?.sales_person_id || org?.relationship_manager_id))?.full_name
         || 'Unassigned';
 
-      const effectiveDCNo = dc.dc_no && dc.dc_no.startsWith('DC-') 
-        ? dc.dc_no 
+      const effectiveDCNo = dc.dc_no && dc.dc_no.startsWith('DC-')
+        ? dc.dc_no
         : formatDocumentNumber({ prefix: 'DC', branch: dc.branch_id || org?.branch_id, date: dc.dispatch_date || dc.created_at, seq: dc.id || 1 });
       const effectiveOrderNo = dc.orders?.order_no || linkedOrder?.order_no || (dc.order_id ? formatDocumentNumber({ prefix: 'SO', branch: dc.branch_id || org?.branch_id, date: dc.created_at, seq: dc.order_id }) : '—');
 
@@ -2083,14 +2113,14 @@ function OrganizationDetailsPageContent() {
       const linkedQuote = dc.orders?.quotations || quotations.find((q: any) => q.id === linkedOrder?.quotation_id || (linkedOrder?.quotations && q.id === linkedOrder.quotations.id));
       const customerName = dc.orders?.quotations?.organizations?.name || org?.name || '—';
       const desc = linkedQuote?.title || linkedOrder?.quotations?.title || dc.notes || 'Uniform Apparel Shipment';
-      const sp = linkedQuote?.sales_person?.full_name 
-        || linkedQuote?.sales_person?.name 
-        || org?.relationship_manager?.full_name 
-        || employees.find((e: any) => e.id === (linkedQuote?.sales_person_id || org?.relationship_manager_id))?.full_name 
+      const sp = linkedQuote?.sales_person?.full_name
+        || linkedQuote?.sales_person?.name
+        || org?.relationship_manager?.full_name
+        || employees.find((e: any) => e.id === (linkedQuote?.sales_person_id || org?.relationship_manager_id))?.full_name
         || 'Unassigned';
 
-      const effectiveDCNo = dc.dc_no && dc.dc_no.startsWith('DC-') 
-        ? dc.dc_no 
+      const effectiveDCNo = dc.dc_no && dc.dc_no.startsWith('DC-')
+        ? dc.dc_no
         : formatDocumentNumber({ prefix: 'DC', branch: dc.branch_id || org?.branch_id, date: dc.dispatch_date || dc.created_at, seq: dc.id || 1 });
       const basePKNo = effectiveDCNo.replace(/^DC-/, 'PK-');
       const effectiveOrderNo = dc.orders?.order_no || linkedOrder?.order_no || (dc.order_id ? formatDocumentNumber({ prefix: 'SO', branch: dc.branch_id || org?.branch_id, date: dc.created_at, seq: dc.order_id }) : '—');
@@ -2150,8 +2180,8 @@ function OrganizationDetailsPageContent() {
       const linkedOrder = allOrders.find(
         (o: any) => o.id === inv.order_id || (inv.quotation_id && o.quotation_id === inv.quotation_id)
       );
-      const linkedQuote = quotations.find((q: any) => 
-        (inv.quotation_id && q.id === inv.quotation_id) || 
+      const linkedQuote = quotations.find((q: any) =>
+        (inv.quotation_id && q.id === inv.quotation_id) ||
         (linkedOrder?.quotation_id && q.id === linkedOrder.quotation_id)
       ) || linkedOrder?.quotations;
 
@@ -2183,12 +2213,12 @@ function OrganizationDetailsPageContent() {
         paymentStatus = 'Partially Paid';
       }
 
-      const sp = inv.sales_person?.full_name 
-        || inv.sales_person?.name 
-        || linkedQuote?.sales_person?.full_name 
-        || linkedOrder?.sales_person?.full_name 
-        || org?.relationship_manager?.full_name 
-        || employees.find((e: any) => e.id === (inv.sales_person_id || linkedQuote?.sales_person_id || org?.relationship_manager_id))?.full_name 
+      const sp = inv.sales_person?.full_name
+        || inv.sales_person?.name
+        || linkedQuote?.sales_person?.full_name
+        || linkedOrder?.sales_person?.full_name
+        || org?.relationship_manager?.full_name
+        || employees.find((e: any) => e.id === (inv.sales_person_id || linkedQuote?.sales_person_id || org?.relationship_manager_id))?.full_name
         || 'Unassigned';
 
       const stageStatus = inv.stage_status || inv.stage || linkedOrder?.stage_status || linkedOrder?.stage || (dueAmt <= 0 ? 'Closed' : 'Active');
@@ -2247,11 +2277,11 @@ function OrganizationDetailsPageContent() {
           seq: ordIdx + 1
         });
         const custName = ord.quotations?.organizations?.name || org?.name || '—';
-        const sp = ord.quotations?.sales_person?.full_name 
-          || ord.quotations?.sales_person?.name 
-          || ord.sales_person?.full_name 
-          || org?.relationship_manager?.full_name 
-          || employees.find((e: any) => e.id === (ord.quotations?.sales_person_id || org?.relationship_manager_id))?.full_name 
+        const sp = ord.quotations?.sales_person?.full_name
+          || ord.quotations?.sales_person?.name
+          || ord.sales_person?.full_name
+          || org?.relationship_manager?.full_name
+          || employees.find((e: any) => e.id === (ord.quotations?.sales_person_id || org?.relationship_manager_id))?.full_name
           || 'Unassigned';
 
         if (ordVal > 0 || totalExp > 0) {
@@ -2330,10 +2360,10 @@ function OrganizationDetailsPageContent() {
       const effectiveJvNo = cj.journal_no && cj.journal_no.startsWith('JV-')
         ? cj.journal_no
         : (cj.journal_no && cj.journal_no.startsWith('JN-')
-            ? cj.journal_no.replace(/^JN-/, 'JV-')
-            : formatDocumentNumber({ prefix: 'JV', branch: org?.branch_id, date: cj.date || cj.created_at, seq: cj.id || 1 }));
+          ? cj.journal_no.replace(/^JN-/, 'JV-')
+          : formatDocumentNumber({ prefix: 'JV', branch: org?.branch_id, date: cj.date || cj.created_at, seq: cj.id || 1 }));
 
-      const effectiveDesc = cj.title && cj.notes 
+      const effectiveDesc = cj.title && cj.notes
         ? `${cj.title} — ${cj.notes}`
         : (cj.title || cj.notes || cj.narration || (cj.rows ? cj.rows.map((r: any) => r.description).filter(Boolean).join('; ') : 'Manual double-entry voucher'));
 
@@ -2379,7 +2409,7 @@ function OrganizationDetailsPageContent() {
       const piNo = q.quotation_no && q.quotation_no.startsWith('QT-')
         ? q.quotation_no.replace(/^QT-/, 'PR-')
         : formatDocumentNumber({ prefix: 'PR', branch: q.branch_id || org?.branch_id, date: q.quotation_date || q.created_at, seq: q.id || 1 });
-      
+
       const linkedOrder =
         (Array.isArray(q.orders) && q.orders.length > 0 ? q.orders[0] : null) ||
         (q.order ? q.order : null) ||
@@ -2478,7 +2508,7 @@ function OrganizationDetailsPageContent() {
         if (Array.isArray(cached)) {
           setConvertedPiList(cached);
         }
-      } catch (_) {}
+      } catch (_) { }
     }
   }, [org?.id]);
 
@@ -2573,13 +2603,13 @@ function OrganizationDetailsPageContent() {
         if (pi.id && !existing.includes(String(pi.id))) existing.push(String(pi.id));
         localStorage.setItem(cacheKey, JSON.stringify(existing));
         setConvertedPiList(existing);
-      } catch (_) {}
+      } catch (_) { }
 
       // Mark current modal data as converted
       setSelectedProForma((prev: any) => prev ? { ...prev, is_converted: true } : null);
 
       toast.success('Successfully converted Proforma to Tax Invoice!', { id: loadingToast });
-      
+
       // Refresh customer data
       fetchLedgerData();
       fetchOrgData();
@@ -2621,16 +2651,16 @@ function OrganizationDetailsPageContent() {
     const isFull = state === 'full';
 
     return (
-      <div 
-        className="inline-flex items-center justify-center cursor-default select-none" 
+      <div
+        className="inline-flex items-center justify-center cursor-default select-none"
         title={`${tooltip}: ${isFull ? 'Completed Fully' : 'Partially Done'}`}
       >
-        <div 
+        <div
           className="w-7 h-3 rounded-full border border-[#C82A2B] bg-white overflow-hidden flex items-stretch shadow-2xs"
           style={{ borderColor: '#C82A2B', backgroundColor: '#ffffff' }}
         >
-          <div 
-            className={`h-full bg-[#C82A2B] ${isFull ? 'w-full' : 'w-1/2'}`} 
+          <div
+            className={`h-full bg-[#C82A2B] ${isFull ? 'w-full' : 'w-1/2'}`}
             style={{ backgroundColor: '#C82A2B', width: isFull ? '100%' : '50%' }}
           />
           {!isFull && <div className="w-1/2 h-full bg-white" style={{ width: '50%', backgroundColor: '#ffffff' }} />}
@@ -2662,7 +2692,7 @@ function OrganizationDetailsPageContent() {
           {/* Right: Tab Switcher Buttons & 3-dots Actions Button on the same line */}
           <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
             <div className="flex bg-zinc-100/90 p-1 rounded-xl border border-zinc-200/60 gap-1 overflow-x-auto">
-              {(isClientUser 
+              {(isClientUser
                 ? (['overview', 'departments', 'ledger'] as const)
                 : (['overview', 'departments', 'transactions', 'ledger'] as const)
               ).map(tab => (
@@ -2784,9 +2814,8 @@ function OrganizationDetailsPageContent() {
             />
           )}
           <div
-            className={`fixed right-0 top-1/2 -translate-y-1/2 z-40 flex items-center transition-transform duration-300 ease-out select-none ${
-              isMeasurementDrawerOpen ? 'translate-x-0' : 'translate-x-[calc(100%-32px)]'
-            }`}
+            className={`fixed right-0 top-1/2 -translate-y-1/2 z-40 flex items-center transition-transform duration-300 ease-out select-none ${isMeasurementDrawerOpen ? 'translate-x-0' : 'translate-x-[calc(100%-32px)]'
+              }`}
           >
             {/* Small Compact Icon Tab on Right Edge */}
             <button
@@ -2987,17 +3016,16 @@ function OrganizationDetailsPageContent() {
                   </div>
                 </div>
                 <div>
-                  <h4 className={`text-2xl font-black italic tracking-tight ${
-                    (ledgerData?.summary?.outstanding_balance || 0) > 0 ? 'text-rose-600' : 'text-emerald-600'
-                  }`}>
+                  <h4 className={`text-2xl font-black italic tracking-tight ${(ledgerData?.summary?.outstanding_balance || 0) > 0 ? 'text-rose-600' : 'text-emerald-600'
+                    }`}>
                     ₹{Math.abs(parseFloat(ledgerData?.summary?.outstanding_balance || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </h4>
                   <p className="text-[10px] font-bold text-zinc-400 mt-1">
-                    {(ledgerData?.summary?.outstanding_balance || 0) > 0 
-                      ? 'Pending Amount Due from Client' 
-                      : (ledgerData?.summary?.outstanding_balance || 0) < 0 
-                      ? 'Credit Available (Amount Paid - Invoices)' 
-                      : 'Zero Outstanding / Fully Cleared'}
+                    {(ledgerData?.summary?.outstanding_balance || 0) > 0
+                      ? 'Pending Amount Due from Client'
+                      : (ledgerData?.summary?.outstanding_balance || 0) < 0
+                        ? 'Credit Available (Amount Paid - Invoices)'
+                        : 'Zero Outstanding / Fully Cleared'}
                   </p>
                 </div>
               </div>
@@ -3009,20 +3037,18 @@ function OrganizationDetailsPageContent() {
               >
                 <div className="flex items-center justify-between mb-4">
                   <span className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Settlement Status</span>
-                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center group-hover:scale-105 transition-transform ${
-                    ledgerData?.summary?.settlement_status === 'Settled' || ledgerData?.summary?.settlement_status === 'Credit Balance' ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'
-                  }`}>
+                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center group-hover:scale-105 transition-transform ${ledgerData?.summary?.settlement_status === 'Settled' || ledgerData?.summary?.settlement_status === 'Credit Balance' ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'
+                    }`}>
                     {ledgerData?.summary?.settlement_status === 'Settled' || ledgerData?.summary?.settlement_status === 'Credit Balance' ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
                   </div>
                 </div>
                 <div>
-                  <span className={`inline-block px-3 py-1 text-xs font-black uppercase tracking-wider rounded-xl ${
-                    ledgerData?.summary?.settlement_status === 'Settled' || ledgerData?.summary?.settlement_status === 'Credit Balance'
+                  <span className={`inline-block px-3 py-1 text-xs font-black uppercase tracking-wider rounded-xl ${ledgerData?.summary?.settlement_status === 'Settled' || ledgerData?.summary?.settlement_status === 'Credit Balance'
                       ? 'bg-emerald-100 text-emerald-800'
                       : ledgerData?.summary?.settlement_status === 'Partially Paid'
-                      ? 'bg-amber-100 text-amber-800'
-                      : 'bg-rose-100 text-rose-800'
-                  }`}>
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-rose-100 text-rose-800'
+                    }`}>
                     {ledgerData?.summary?.settlement_status || 'Checking...'}
                   </span>
                   <p className="text-[10px] font-bold text-zinc-400 mt-2">
@@ -3037,12 +3063,12 @@ function OrganizationDetailsPageContent() {
           <div className="bg-white p-6 md:p-8 rounded-[2.5rem] border border-zinc-100 space-y-6">
             <h3 className="text-lg font-black text-zinc-900 tracking-tight">Organization Profile</h3>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* 1. Primary Contact Details */}
-              <div className="p-5 bg-zinc-50 rounded-2xl border border-zinc-100 flex flex-col justify-between">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+              {/* 1. Primary Contact Person (Left Row 1) */}
+              <div className="p-5 bg-zinc-50 rounded-2xl border border-zinc-100 flex flex-col justify-between md:col-start-1 md:row-start-1">
                 <div>
                   <span className="flex items-center gap-2 text-[9px] font-black text-zinc-400 uppercase tracking-widest mb-1.5">
-                    <User size={12} /> Primary Contact Details
+                    <User size={12} /> Primary Contact Person
                   </span>
                   <div className="space-y-1.5">
                     <p className="text-sm font-bold text-zinc-900">
@@ -3081,51 +3107,56 @@ function OrganizationDetailsPageContent() {
                 </div>
               </div>
 
-              {/* 2. Secondary Contact Details */}
-              <div className="p-5 bg-zinc-50 rounded-2xl border border-zinc-100 flex flex-col justify-between">
+              {/* 2. Secondary Contact Person (Left Row 2, matching Primary Contact Person layout) */}
+              <div className="p-5 bg-zinc-50 rounded-2xl border border-zinc-100 flex flex-col justify-between md:col-start-1 md:row-start-2">
                 <div>
                   <span className="flex items-center gap-2 text-[9px] font-black text-zinc-400 uppercase tracking-widest mb-1.5">
-                    <User size={12} /> Secondary Contact Details
+                    <User size={12} /> Secondary Contact Person
                   </span>
-                  {(org.alt_contact_person || org.alt_contact_designation || org.alt_contact_number || org.alt_phone) ? (
-                    <div className="space-y-1.5">
-                      <p className="text-sm font-bold text-zinc-900">
-                        {org.alt_contact_person
-                          ? formatContactPerson(org.alt_contact_person, org.alt_contact_title)
-                          : '—'}
-                        {org.alt_contact_designation && (
-                          <span className="text-xs font-semibold text-zinc-500 ml-1.5">
-                            ({org.alt_contact_designation})
-                          </span>
-                        )}
-                      </p>
-                      <div className="flex flex-col gap-1.5 pt-1 text-xs font-semibold text-zinc-600">
-                        {(org.alt_contact_number || org.alt_phone) ? (
-                          <a
-                            href={`tel:${org.alt_contact_number || org.alt_phone}`}
-                            className="inline-flex items-center gap-1.5 font-mono text-zinc-800 hover:text-[#C82A2B] transition-colors w-fit"
-                          >
-                            <Phone size={12} className="text-[#C82A2B] shrink-0" />
-                            <span>{formatPhoneNumber(org.alt_contact_number || org.alt_phone, org.country || 'India')}</span>
-                          </a>
-                        ) : (
-                          <span className="text-xs font-medium text-zinc-400 italic">No phone number</span>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="text-xs font-semibold text-zinc-400 italic">
-                      No secondary contact added
+                  <div className="space-y-1.5">
+                    <p className="text-sm font-bold text-zinc-900">
+                      {org.alt_contact_person
+                        ? formatContactPerson(org.alt_contact_person, org.alt_contact_title)
+                        : <span className="text-zinc-400 italic font-semibold">No secondary contact added</span>}
+                      {org.alt_contact_designation && (
+                        <span className="text-xs font-semibold text-zinc-500 ml-1.5">
+                          ({org.alt_contact_designation})
+                        </span>
+                      )}
                     </p>
-                  )}
+                    <div className="flex flex-col gap-1.5 pt-1 text-xs font-semibold text-zinc-600">
+                      {(org.alt_contact_number || org.alt_phone) ? (
+                        <a
+                          href={`tel:${org.alt_contact_number || org.alt_phone}`}
+                          className="inline-flex items-center gap-1.5 font-mono text-zinc-800 hover:text-[#C82A2B] transition-colors w-fit"
+                        >
+                          <Phone size={12} className="text-[#C82A2B] shrink-0" />
+                          <span>{formatPhoneNumber(org.alt_contact_number || org.alt_phone, org.country || 'India')}</span>
+                        </a>
+                      ) : (
+                        <span className="text-xs font-medium text-zinc-400 italic">No phone number</span>
+                      )}
+                      {org.alt_contact_email ? (
+                        <a
+                          href={`mailto:${org.alt_contact_email}`}
+                          className="inline-flex items-center gap-1.5 text-zinc-600 hover:text-[#C82A2B] transition-colors w-fit"
+                        >
+                          <Mail size={12} className="text-[#C82A2B] shrink-0" />
+                          <span className="truncate max-w-[240px]">{org.alt_contact_email}</span>
+                        </a>
+                      ) : (
+                        <span className="text-xs font-medium text-zinc-400 italic">—</span>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              {/* 3. Location (Ordered Address + Clickable Square Map Preview) */}
-              <div className="p-5 bg-zinc-50 rounded-2xl border border-zinc-100 flex items-start justify-between gap-4">
+              {/* 3. Address (Left Row 3) */}
+              <div className="p-5 bg-zinc-50 rounded-2xl border border-zinc-100 flex items-start justify-between gap-4 md:col-start-1 md:row-start-3">
                 <div className="min-w-0 flex-1">
                   <span className="flex items-center gap-2 text-[9px] font-black text-zinc-400 uppercase tracking-widest mb-1.5">
-                    <MapPin size={12} /> Location
+                    <MapPin size={12} /> Address
                   </span>
                   {(() => {
                     const cityStatePin = [
@@ -3223,8 +3254,8 @@ function OrganizationDetailsPageContent() {
                 })()}
               </div>
 
-              {/* 3. Sales Person */}
-              <div className="p-5 bg-zinc-50 rounded-2xl border border-zinc-100 flex flex-col justify-between">
+              {/* 4. Sales Person (Left Row 4) */}
+              <div className="p-5 bg-zinc-50 rounded-2xl border border-zinc-100 flex flex-col justify-between md:col-start-1 md:row-start-4">
                 <div>
                   <span className="flex items-center gap-2 text-[9px] font-black text-zinc-400 uppercase tracking-widest mb-1.5">
                     <Users size={12} /> Sales Person
@@ -3247,73 +3278,8 @@ function OrganizationDetailsPageContent() {
                 </div>
               </div>
 
-              {/* 4. GST & B2B Tax Profile Card (Right side, above Portal Access) */}
-              <div 
-                onClick={() => {
-                  if (isClientUser) return;
-                  openGstDeliveryModal();
-                }}
-                className={`p-5 bg-zinc-50 rounded-2xl border border-zinc-100 transition-all group ${
-                  !isClientUser ? 'cursor-pointer hover:border-[#C82A2B]/40 hover:bg-[#FFF1F1] hover:shadow-sm' : ''
-                }`}
-                title={!isClientUser ? "Click to configure GST & Delivery details" : undefined}
-              >
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="flex items-center gap-2 text-[9px] font-black text-zinc-400 uppercase tracking-widest group-hover:text-[#C82A2B] transition-colors">
-                    <ReceiptText size={12} className="text-zinc-400 group-hover:text-[#C82A2B] transition-colors" /> GST & B2B Tax Profile
-                  </span>
-                  <div className="flex items-center gap-2">
-                    {org.gst_number ? (
-                      <span className="px-2 py-0.5 rounded-md text-[9px] font-black uppercase bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        B2B Registered
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded-md text-[9px] font-black uppercase bg-zinc-200/70 text-zinc-600">
-                        B2C / No GST
-                      </span>
-                    )}
-                    {!isClientUser && (
-                      <span className="opacity-0 group-hover:opacity-100 p-1 rounded-md text-zinc-400 group-hover:text-[#C82A2B] transition-all" title="Edit GST Details">
-                        <Edit2 size={12} />
-                      </span>
-                    )}
-                  </div>
-                </div>
-                {org.gst_number ? (
-                  <div className="space-y-1">
-                    <p className="text-sm font-black font-mono text-zinc-900 tracking-wide group-hover:text-[#C82A2B] transition-colors">
-                      {org.gst_number}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-zinc-600 pt-0.5">
-                      {org.legal_name && (
-                        <span className="text-zinc-600 truncate max-w-[220px]" title={org.legal_name}>
-                          Legal: <span className="font-bold text-zinc-900">{org.legal_name}</span>
-                        </span>
-                      )}
-                      {org.pan_number && (
-                        <span className="bg-white px-2 py-0.5 rounded border border-zinc-200 text-xs font-mono font-bold text-zinc-700">
-                          PAN: {org.pan_number}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-1.5">
-                    <p className="text-xs font-semibold text-zinc-400">
-                      No GST number on file. Quotations default to standard retail pricing.
-                    </p>
-                    {!isClientUser && (
-                      <div className="text-[11px] font-bold text-[#C82A2B] flex items-center gap-1 group-hover:underline">
-                        <span>+ Add GSTIN for B2B Pricing</span>
-                        <ChevronRight size={12} className="group-hover:translate-x-0.5 transition-transform" />
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* 5. Delivery & Dispatch Destination Card (Left side) */}
-              <div className="p-5 bg-zinc-50 rounded-2xl border border-zinc-100">
+              {/* 5. Delivery Destination Card (Left Row 5) */}
+              <div className="p-5 bg-zinc-50 rounded-2xl border border-zinc-100 md:col-start-1 md:row-start-5">
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="flex items-center gap-2 text-[9px] font-black text-zinc-400 uppercase tracking-widest">
                     <Truck size={12} /> Delivery Destination
@@ -3377,13 +3343,104 @@ function OrganizationDetailsPageContent() {
                   </div>
                 )}
               </div>
+              {/* RIGHT COLUMN ITEMS */}
+              {/* 1. Unified Larger Edit Note Card (Right Rows 1-2, aligns to bottom of Secondary Contact Person) */}
+              <div className="p-5 bg-zinc-50 rounded-2xl border border-zinc-100 flex flex-col justify-between h-full md:col-start-2 md:row-start-1 md:row-span-2">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="flex items-center gap-2 text-[9px] font-black text-zinc-400 uppercase tracking-widest">
+                    <FileText size={12} className="text-[#C82A2B]" /> Edit Note
+                  </span>
+                  {!isClientUser && (
+                    <button
+                      type="button"
+                      onClick={handleSaveCustomerNote}
+                      disabled={isSavingNote}
+                      className="px-3 py-1 rounded-lg bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-[10px] font-black uppercase tracking-wider transition-all shadow-2xs cursor-pointer disabled:opacity-50"
+                    >
+                      {isSavingNote ? 'Saving...' : 'Save Note'}
+                    </button>
+                  )}
+                </div>
+                <textarea
+                  value={customerNote}
+                  onChange={(e) => setCustomerNote(e.target.value)}
+                  readOnly={isClientUser}
+                  rows={7}
+                  placeholder="Add custom notes, special instructions, or remarks for this customer..."
+                  className="w-full flex-1 p-3 bg-white border border-zinc-200 rounded-xl text-xs font-medium text-zinc-800 placeholder:text-zinc-400 focus:outline-none focus:border-[#C82A2B] resize-y"
+                />
+              </div>
 
-              {/* 6. Customer Credentials & Portal Login (Right side, below GST) */}
-              <div className="p-5 bg-zinc-50 rounded-2xl border border-zinc-100 flex flex-col justify-between">
+              {/* 2. GST & B2B Tax Profile Card (Right Row 3) */}
+              <div
+                onClick={() => {
+                  if (isClientUser) return;
+                  openGstDeliveryModal();
+                }}
+                className={`p-5 bg-zinc-50 rounded-2xl border border-zinc-100 transition-all group md:col-start-2 md:row-start-3 ${!isClientUser ? 'cursor-pointer hover:border-[#C82A2B]/40 hover:bg-[#FFF1F1] hover:shadow-sm' : ''
+                  }`}
+                title={!isClientUser ? "Click to configure GST & Delivery details" : undefined}
+              >
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="flex items-center gap-2 text-[9px] font-black text-zinc-400 uppercase tracking-widest group-hover:text-[#C82A2B] transition-colors">
+                    <ReceiptText size={12} className="text-zinc-400 group-hover:text-[#C82A2B] transition-colors" /> GST & B2B Tax Profile
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {org.gst_number ? (
+                      <span className="px-2 py-0.5 rounded-md text-[9px] font-black uppercase bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        B2B Registered
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-md text-[9px] font-black uppercase bg-zinc-200/70 text-zinc-600">
+                        B2C / No GST
+                      </span>
+                    )}
+                    {!isClientUser && (
+                      <span className="opacity-0 group-hover:opacity-100 p-1 rounded-md text-zinc-400 group-hover:text-[#C82A2B] transition-all" title="Edit GST Details">
+                        <Edit2 size={12} />
+                      </span>
+                    )}
+                  </div>
+                </div>
+                {org.gst_number ? (
+                  <div className="space-y-1">
+                    <p className="text-sm font-black font-mono text-zinc-900 tracking-wide group-hover:text-[#C82A2B] transition-colors">
+                      {org.gst_number}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-zinc-600 pt-0.5">
+                      {org.legal_name && (
+                        <span className="text-zinc-600 truncate max-w-[220px]" title={org.legal_name}>
+                          Legal: <span className="font-bold text-zinc-900">{org.legal_name}</span>
+                        </span>
+                      )}
+                      {org.pan_number && (
+                        <span className="bg-white px-2 py-0.5 rounded border border-zinc-200 text-xs font-mono font-bold text-zinc-700">
+                          PAN: {org.pan_number}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-semibold text-zinc-400">
+                      No GST number on file. Quotations default to standard retail pricing.
+                    </p>
+                    {!isClientUser && (
+                      <div className="text-[11px] font-bold text-[#C82A2B] flex items-center gap-1 group-hover:underline">
+                        <span>+ Add GSTIN for B2B Pricing</span>
+                        <ChevronRight size={12} className="group-hover:translate-x-0.5 transition-transform" />
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* 3. Login Details (Right Row 4, below GST) */}
+              <div className="p-5 bg-zinc-50 rounded-2xl border border-zinc-100 flex flex-col justify-between md:col-start-2 md:row-start-4">
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <span className="flex items-center gap-2 text-[9px] font-black text-zinc-400 uppercase tracking-widest">
-                      <Key size={12} className="text-[#C82A2B]" /> Customer Credentials
+                      <Key size={12} className="text-[#C82A2B]" /> Login Details
                     </span>
                     <span className="px-2 py-0.5 rounded-md text-[9px] font-black uppercase bg-[#FFF1F1] text-[#9E1B1D] border border-[#C82A2B]/20">
                       Portal Login
@@ -3829,7 +3886,7 @@ function OrganizationDetailsPageContent() {
                     header: 'Entity / Member Name',
                     accessor: (e) => (
                       <div className="flex items-center gap-3">
-                        <div 
+                        <div
                           onClick={() => setProfileModal({ isOpen: true, member: e })}
                           className="w-9 h-9 rounded-lg bg-zinc-100 hover:bg-[#FFF1F1] border border-zinc-200/60 flex items-center justify-center font-bold text-zinc-700 hover:text-[#C82A2B] text-[10px] cursor-pointer transition-all"
                           title="Click to view profile"
@@ -3968,7 +4025,7 @@ function OrganizationDetailsPageContent() {
                     header: 'Department / Unit',
                     accessor: (d) => (
                       <div className="flex items-center gap-3">
-                        <div 
+                        <div
                           className="w-9 h-9 bg-zinc-100 group-hover:bg-[#FFF1F1] rounded-xl flex items-center justify-center text-zinc-600 group-hover:text-[#C82A2B] transition-colors border border-zinc-200/60 shrink-0"
                           title="Click row to view members"
                         >
@@ -4020,62 +4077,26 @@ function OrganizationDetailsPageContent() {
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            setOpenMenuDeptId(openMenuDeptId === String(d.id) ? null : String(d.id));
+                            const idStr = String(d.id);
+                            if (openMenuDeptId === idStr) {
+                              setOpenMenuDeptId(null);
+                              setOpenMenuDept(null);
+                              setDeptMenuPos(null);
+                            } else {
+                              const rect = e.currentTarget.getBoundingClientRect();
+                              setDeptMenuPos({
+                                top: rect.bottom + 6,
+                                right: Math.max(12, window.innerWidth - rect.right),
+                              });
+                              setOpenMenuDeptId(idStr);
+                              setOpenMenuDept(d);
+                            }
                           }}
                           className="flex items-center justify-center w-8 h-8 rounded-lg bg-zinc-100 text-zinc-600 border border-zinc-200 hover:bg-zinc-800 hover:text-white hover:border-zinc-800 transition-all shadow-sm cursor-pointer"
                           title="Options"
                         >
                           <MoreVertical size={14} />
                         </button>
-
-                        {openMenuDeptId === String(d.id) && (
-                          <>
-                            <div 
-                              className="fixed inset-0 z-30" 
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setOpenMenuDeptId(null);
-                              }} 
-                            />
-                            <div 
-                              className="absolute right-0 top-full mt-1 w-44 bg-white rounded-xl shadow-xl border border-zinc-200 py-1.5 z-40 animate-in fade-in zoom-in-95 duration-100 text-left"
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setOpenMenuDeptId(null);
-                                  setEditingDept(d);
-                                  setIsAddingDept(true);
-                                }}
-                                className="w-full px-3 py-2 text-xs font-bold text-zinc-700 hover:bg-zinc-50 flex items-center gap-2 transition-colors cursor-pointer"
-                              >
-                                <Edit2 size={13} className="text-zinc-600" />
-                                <span>Edit Department</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setOpenMenuDeptId(null);
-                                  setDeptDeleteModal({
-                                    isOpen: true,
-                                    step: 1,
-                                    dept: d,
-                                    typedName: '',
-                                    isDeleting: false
-                                  });
-                                }}
-                                className="w-full px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer"
-                              >
-                                <Trash2 size={13} className="text-rose-600" />
-                                <span>Delete Department</span>
-                              </button>
-                            </div>
-                          </>
-                        )}
                       </div>
                     )
                   }] : [])
@@ -4085,6 +4106,19 @@ function OrganizationDetailsPageContent() {
                 searchPlaceholder="Filter departments..."
                 rightAction={!isClientUser ? (
                   <div className="flex items-center gap-2">
+                    <Button
+                      onClick={() =>
+                        setSetFabricTrigger({
+                          deptId: departments[0] ? String(departments[0].id) : '',
+                          nonce: Date.now(),
+                        })
+                      }
+                      variant="secondary"
+                      className="h-10 px-3.5 bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100 rounded-xl font-black uppercase tracking-wider text-[10px] shadow-2xs gap-1.5 shrink-0 transition-all cursor-pointer"
+                    >
+                      <Layers size={14} />
+                      Set Fabric Draft
+                    </Button>
                     <Button
                       onClick={() => {
                         setEntityView('bulk');
@@ -4107,6 +4141,93 @@ function OrganizationDetailsPageContent() {
                   </div>
                 ) : undefined}
               />
+
+              <DepartmentSetFabricSection
+                organizationId={org.id}
+                departments={departments}
+                entities={entities}
+                isClientUser={isClientUser}
+                onQuotationCreated={(qId) => handleOpenQuoteModal(qId)}
+                presetDeptTrigger={setFabricTrigger}
+              />
+
+              {typeof document !== 'undefined' && openMenuDept && deptMenuPos && createPortal(
+                <>
+                  <div
+                    className="fixed inset-0 z-[9998]"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setOpenMenuDeptId(null);
+                      setOpenMenuDept(null);
+                      setDeptMenuPos(null);
+                    }}
+                  />
+                  <div
+                    style={{ top: deptMenuPos.top, right: deptMenuPos.right }}
+                    className="fixed w-44 bg-white rounded-xl shadow-2xl border border-zinc-200 py-1.5 z-[9999] text-left"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const targetDept = openMenuDept;
+                        setOpenMenuDeptId(null);
+                        setOpenMenuDept(null);
+                        setDeptMenuPos(null);
+                        setSetFabricTrigger({
+                          deptId: String(targetDept.id),
+                          nonce: Date.now(),
+                        });
+                      }}
+                      className="w-full px-3 py-2 text-xs font-bold text-[#9E1B1D] hover:bg-[#FFF1F1] flex items-center gap-2 transition-colors cursor-pointer"
+                    >
+                      <Layers size={13} className="text-[#C82A2B]" />
+                      <span>Set Fabric Calculation</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const targetDept = openMenuDept;
+                        setOpenMenuDeptId(null);
+                        setOpenMenuDept(null);
+                        setDeptMenuPos(null);
+                        setEditingDept(targetDept);
+                        setIsAddingDept(true);
+                      }}
+                      className="w-full px-3 py-2 text-xs font-bold text-zinc-700 hover:bg-zinc-50 flex items-center gap-2 transition-colors cursor-pointer"
+                    >
+                      <Edit2 size={13} className="text-zinc-600" />
+                      <span>Edit Department</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const targetDept = openMenuDept;
+                        setOpenMenuDeptId(null);
+                        setOpenMenuDept(null);
+                        setDeptMenuPos(null);
+                        setDeptDeleteModal({
+                          isOpen: true,
+                          step: 1,
+                          dept: targetDept,
+                          typedName: '',
+                          isDeleting: false
+                        });
+                      }}
+                      className="w-full px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer"
+                    >
+                      <Trash2 size={13} className="text-rose-600" />
+                      <span>Delete Department</span>
+                    </button>
+                  </div>
+                </>,
+                document.body
+              )}
             </div>
           )}
         </div>
@@ -4115,7 +4236,7 @@ function OrganizationDetailsPageContent() {
       {/* Tab 3: Transactions (Commercial History: 9 Sub-Categories) Tab */}
       {!isClientUser && activeTab === 'transactions' && (
         <div className="space-y-6 animate-in fade-in duration-500">
-          
+
 
           {/* Sub-tab Switcher: 9 Transaction Categories */}
           <div className="bg-white p-2.5 rounded-2xl border border-zinc-200/80 shadow-2xs overflow-x-auto custom-scrollbar">
@@ -4138,20 +4259,18 @@ function OrganizationDetailsPageContent() {
                     key={tab.id}
                     type="button"
                     onClick={() => setTransactionSubTab(tab.id as TransactionSubTab)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap ${
-                      isActive
+                    className={`px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap ${isActive
                         ? 'bg-zinc-900 text-white shadow-sm'
                         : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 bg-zinc-50/60 border border-zinc-200/60'
-                    }`}
+                      }`}
                   >
                     <Icon size={14} className={isActive ? 'text-[#C82A2B]' : 'text-zinc-400'} />
                     <span>{tab.label}</span>
                     <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                        isActive
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${isActive
                           ? 'bg-[#C82A2B] text-white'
                           : 'bg-zinc-200/80 text-zinc-600'
-                      }`}
+                        }`}
                     >
                       {tab.count}
                     </span>
@@ -4220,11 +4339,10 @@ function OrganizationDetailsPageContent() {
                       const isFirst = idx <= 0;
                       const verLabel = isFirst ? 'Initial Quote' : `Revised (R${idx})`;
                       return (
-                        <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border ${
-                          isFirst 
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
+                        <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border ${isFirst
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                             : 'bg-purple-50 text-purple-700 border-purple-200'
-                        }`}>
+                          }`}>
                           {verLabel}
                         </span>
                       );
@@ -4242,13 +4360,13 @@ function OrganizationDetailsPageContent() {
                     header: 'Sales Person',
                     className: 'min-w-[140px] whitespace-nowrap text-center',
                     accessor: (q) => {
-                      const sp = q.sales_person?.full_name 
-                        || q.sales_person?.name 
-                        || q.organizations?.relationship_manager?.full_name 
-                        || org?.relationship_manager?.full_name 
+                      const sp = q.sales_person?.full_name
+                        || q.sales_person?.name
+                        || q.organizations?.relationship_manager?.full_name
+                        || org?.relationship_manager?.full_name
                         || employees.find(e => e.id === (q.sales_person_id || q.organizations?.relationship_manager_id || org?.relationship_manager_id))?.full_name;
-                      const empCode = q.sales_person?.employee_id 
-                        || q.organizations?.relationship_manager?.employee_id 
+                      const empCode = q.sales_person?.employee_id
+                        || q.organizations?.relationship_manager?.employee_id
                         || org?.relationship_manager?.employee_id
                         || employees.find(e => e.id === (q.sales_person_id || q.organizations?.relationship_manager_id || org?.relationship_manager_id))?.employee_id;
                       return sp ? (
@@ -4394,13 +4512,13 @@ function OrganizationDetailsPageContent() {
                           {p.voucher_no && p.voucher_no.startsWith('CP-')
                             ? p.voucher_no
                             : (p.reference_no && p.reference_no.startsWith('CP-')
-                                ? p.reference_no
-                                : formatDocumentNumber({
-                                    prefix: 'CP',
-                                    branch: p.branch_id || org?.branch_id,
-                                    date: p.paid_at || p.created_at || p.date,
-                                    seq: p.id || 1
-                                  }))}
+                              ? p.reference_no
+                              : formatDocumentNumber({
+                                prefix: 'CP',
+                                branch: p.branch_id || org?.branch_id,
+                                date: p.paid_at || p.created_at || p.date,
+                                seq: p.id || 1
+                              }))}
                         </span>
                       </div>
                     )
@@ -4409,10 +4527,10 @@ function OrganizationDetailsPageContent() {
                     header: 'Invoice No.',
                     className: 'w-[140px] whitespace-nowrap',
                     accessor: (p: any) => {
-                      const invMatch = customerInvoices.find((i: any) => 
-                        (p.order_id && i.id === p.order_id) || 
+                      const invMatch = customerInvoices.find((i: any) =>
+                        (p.order_id && i.id === p.order_id) ||
                         (p.invoice_id && i.id === p.invoice_id) ||
-                        (p.order_ref && (i.invoice_no === p.order_ref || i.order_no === p.order_ref)) || 
+                        (p.order_ref && (i.invoice_no === p.order_ref || i.order_no === p.order_ref)) ||
                         (p.notes && i.invoice_no && p.notes.includes(i.invoice_no))
                       );
                       const invNo = p.invoice_no || p.invoices?.invoice_no || invMatch?.invoice_no || (p.order_ref?.startsWith('INV') ? p.order_ref : null);
@@ -4450,9 +4568,8 @@ function OrganizationDetailsPageContent() {
                       const st = p.status || 'Confirmed';
                       const isConfirmed = st.toLowerCase().includes('confirm') || st.toLowerCase().includes('success') || st.toLowerCase().includes('paid');
                       return (
-                        <span className={`px-2 py-0.5 text-[9px] font-black uppercase rounded-lg border whitespace-nowrap ${
-                          isConfirmed ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'
-                        }`}>
+                        <span className={`px-2 py-0.5 text-[9px] font-black uppercase rounded-lg border whitespace-nowrap ${isConfirmed ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'
+                          }`}>
                           {isConfirmed ? '✓ Confirmed' : st}
                         </span>
                       );
@@ -4520,12 +4637,12 @@ function OrganizationDetailsPageContent() {
                     className: 'min-w-[130px] whitespace-nowrap text-center',
                     accessor: (o: any) => {
                       const linkedQuote = o.quotations || quotations.find((q: any) => q.id === o.quotation_id);
-                      const sp = o.sales_person?.full_name 
-                        || o.sales_person?.name 
-                        || linkedQuote?.sales_person?.full_name 
-                        || linkedQuote?.sales_person?.name 
-                        || org?.relationship_manager?.full_name 
-                        || employees.find((e: any) => e.id === (o.sales_person_id || linkedQuote?.sales_person_id || org?.relationship_manager_id))?.full_name 
+                      const sp = o.sales_person?.full_name
+                        || o.sales_person?.name
+                        || linkedQuote?.sales_person?.full_name
+                        || linkedQuote?.sales_person?.name
+                        || org?.relationship_manager?.full_name
+                        || employees.find((e: any) => e.id === (o.sales_person_id || linkedQuote?.sales_person_id || org?.relationship_manager_id))?.full_name
                         || 'Unassigned';
                       return (
                         <div className="flex justify-center text-center">
@@ -4545,12 +4662,11 @@ function OrganizationDetailsPageContent() {
                       const isShipped = st.toLowerCase().includes('shipped');
                       const isProd = st.toLowerCase().includes('production') || st.toLowerCase().includes('process');
                       return (
-                        <span className={`px-2.5 py-0.5 text-[9px] font-black uppercase tracking-wider rounded-lg border whitespace-nowrap ${
-                          isDelivered ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-                          isShipped ? 'bg-blue-50 text-blue-700 border-blue-200' :
-                          isProd ? 'bg-purple-50 text-purple-700 border-purple-200' :
-                          'bg-amber-50 text-amber-700 border-amber-200'
-                        }`}>
+                        <span className={`px-2.5 py-0.5 text-[9px] font-black uppercase tracking-wider rounded-lg border whitespace-nowrap ${isDelivered ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+                            isShipped ? 'bg-blue-50 text-blue-700 border-blue-200' :
+                              isProd ? 'bg-purple-50 text-purple-700 border-purple-200' :
+                                'bg-amber-50 text-amber-700 border-amber-200'
+                          }`}>
                           {st}
                         </span>
                       );
@@ -4569,18 +4685,18 @@ function OrganizationDetailsPageContent() {
                     header: 'Expected Date',
                     className: 'w-[115px] whitespace-nowrap text-center',
                     accessor: (o: any) => {
-                      const quote = o.quotations || quotations.find((q: any) => 
+                      const quote = o.quotations || quotations.find((q: any) =>
                         (o.quotation_id && String(q.id) === String(o.quotation_id)) ||
                         (o.quotation_no && q.quotation_no === o.quotation_no)
                       );
-                      const exp = o.target_delivery_date 
+                      const exp = o.target_delivery_date
                         || o.delivery_date
-                        || quote?.target_delivery_date 
-                        || quote?.expected_delivery_date 
+                        || quote?.target_delivery_date
+                        || quote?.expected_delivery_date
                         || quote?.delivery_date
-                        || o.expected_delivery_date 
-                        || quote?.quotation_date 
-                        || quote?.created_at 
+                        || o.expected_delivery_date
+                        || quote?.quotation_date
+                        || quote?.created_at
                         || o.expected_date;
                       return (
                         <span className="text-zinc-800 font-bold text-xs whitespace-nowrap block text-center">
@@ -4608,7 +4724,7 @@ function OrganizationDetailsPageContent() {
                     sortable: true,
                     sortValue: (o: any) => {
                       const linkedDCs = deliveryChallans.filter((dc: any) => dc.order_id === o.id || dc.orders?.order_no === o.order_no);
-                      const isPartial = 
+                      const isPartial =
                         o.packing_status?.toLowerCase().includes('part') ||
                         o.status?.toLowerCase().includes('partially pack') ||
                         o.stage_status?.toLowerCase().includes('partially pack') ||
@@ -4630,7 +4746,7 @@ function OrganizationDetailsPageContent() {
                     },
                     accessor: (o: any) => {
                       const linkedDCs = deliveryChallans.filter((dc: any) => dc.order_id === o.id || dc.orders?.order_no === o.order_no);
-                      const isPartial = 
+                      const isPartial =
                         o.packing_status?.toLowerCase().includes('part') ||
                         o.status?.toLowerCase().includes('partially pack') ||
                         o.stage_status?.toLowerCase().includes('partially pack') ||
@@ -4658,9 +4774,8 @@ function OrganizationDetailsPageContent() {
                     accessor: (o: any) => {
                       const isInvoiced = customerInvoices.some((inv: any) => inv.order_id === o.id || inv.order_no === o.order_no || inv.order_ref === o.order_no) || o.status === 'Invoiced' || o.invoiced === true;
                       return (
-                        <span className={`px-2 py-0.5 text-[9px] font-black uppercase rounded-lg border whitespace-nowrap ${
-                          isInvoiced ? 'bg-indigo-50 text-indigo-700 border-indigo-200' : 'bg-zinc-50 text-zinc-500 border-zinc-200'
-                        }`}>
+                        <span className={`px-2 py-0.5 text-[9px] font-black uppercase rounded-lg border whitespace-nowrap ${isInvoiced ? 'bg-indigo-50 text-indigo-700 border-indigo-200' : 'bg-zinc-50 text-zinc-500 border-zinc-200'
+                          }`}>
                           {isInvoiced ? 'Invoiced' : 'Pending'}
                         </span>
                       );
@@ -4672,7 +4787,7 @@ function OrganizationDetailsPageContent() {
                     sortable: true,
                     sortValue: (o: any) => {
                       const linkedDCs = deliveryChallans.filter((dc: any) => dc.order_id === o.id || dc.orders?.order_no === o.order_no);
-                      const isPartial = 
+                      const isPartial =
                         o.shipping_status?.toLowerCase().includes('part') ||
                         o.dispatch_status?.toLowerCase().includes('part') ||
                         o.status?.toLowerCase().includes('partially ship') ||
@@ -4697,7 +4812,7 @@ function OrganizationDetailsPageContent() {
                     },
                     accessor: (o: any) => {
                       const linkedDCs = deliveryChallans.filter((dc: any) => dc.order_id === o.id || dc.orders?.order_no === o.order_no);
-                      const isPartial = 
+                      const isPartial =
                         o.shipping_status?.toLowerCase().includes('part') ||
                         o.dispatch_status?.toLowerCase().includes('part') ||
                         o.status?.toLowerCase().includes('partially ship') ||
@@ -4727,12 +4842,12 @@ function OrganizationDetailsPageContent() {
                     className: 'w-[95px] whitespace-nowrap text-center',
                     sortable: true,
                     sortValue: (o: any) => {
-                      const quote = o.quotations || quotations.find((q: any) => 
+                      const quote = o.quotations || quotations.find((q: any) =>
                         (o.quotation_id && String(q.id) === String(o.quotation_id)) ||
                         (o.quotation_no && q.quotation_no === o.quotation_no)
                       );
                       const soVal = parseFloat(String(quote?.final_quote_value !== undefined ? quote.final_quote_value : (o.total_amount || 0)));
-                      
+
                       const matchedPayments = customerPayments.filter((p: any) => {
                         if (p.order_id && o.id && String(p.order_id) === String(o.id)) return true;
                         if (p.order_no && o.order_no && String(p.order_no) === String(o.order_no)) return true;
@@ -4749,8 +4864,8 @@ function OrganizationDetailsPageContent() {
                       const directOrderPaid = parseFloat(String(o.paid_amount || o.advance_paid || o.advance_amount || 0));
                       const quotePaid = parseFloat(String(quote?.paid_amount || quote?.advance_paid || quote?.advance_amount || 0));
 
-                      const orderInvoices = customerInvoices.filter((inv: any) => 
-                        (inv.order_id && o.id && String(inv.order_id) === String(o.id)) || 
+                      const orderInvoices = customerInvoices.filter((inv: any) =>
+                        (inv.order_id && o.id && String(inv.order_id) === String(o.id)) ||
                         (inv.order_no && o.order_no && String(inv.order_no) === String(o.order_no))
                       );
                       const invoicePaidSum = orderInvoices.reduce((sum: number, inv: any) => sum + parseFloat(String(inv.paid_amount || 0)), 0);
@@ -4760,10 +4875,10 @@ function OrganizationDetailsPageContent() {
                       const pStatus = (o.payment_status || o.paymentStatus || quote?.payment_status || '').toLowerCase();
                       const oStatus = (o.status || '').toLowerCase();
 
-                      const isPaid = 
-                        pStatus === 'paid' || 
-                        pStatus === 'fully paid' || 
-                        oStatus === 'paid' || 
+                      const isPaid =
+                        pStatus === 'paid' ||
+                        pStatus === 'fully paid' ||
+                        oStatus === 'paid' ||
                         (soVal > 0 && totalPaid >= soVal);
 
                       const isPartial = !isPaid && (
@@ -4777,12 +4892,12 @@ function OrganizationDetailsPageContent() {
                       return isPaid ? 2 : isPartial ? 1 : 0;
                     },
                     accessor: (o: any) => {
-                      const quote = o.quotations || quotations.find((q: any) => 
+                      const quote = o.quotations || quotations.find((q: any) =>
                         (o.quotation_id && String(q.id) === String(o.quotation_id)) ||
                         (o.quotation_no && q.quotation_no === o.quotation_no)
                       );
                       const soVal = parseFloat(String(quote?.final_quote_value !== undefined ? quote.final_quote_value : (o.total_amount || 0)));
-                      
+
                       const matchedPayments = customerPayments.filter((p: any) => {
                         if (p.order_id && o.id && String(p.order_id) === String(o.id)) return true;
                         if (p.order_no && o.order_no && String(p.order_no) === String(o.order_no)) return true;
@@ -4799,8 +4914,8 @@ function OrganizationDetailsPageContent() {
                       const directOrderPaid = parseFloat(String(o.paid_amount || o.advance_paid || o.advance_amount || 0));
                       const quotePaid = parseFloat(String(quote?.paid_amount || quote?.advance_paid || quote?.advance_amount || 0));
 
-                      const orderInvoices = customerInvoices.filter((inv: any) => 
-                        (inv.order_id && o.id && String(inv.order_id) === String(o.id)) || 
+                      const orderInvoices = customerInvoices.filter((inv: any) =>
+                        (inv.order_id && o.id && String(inv.order_id) === String(o.id)) ||
                         (inv.order_no && o.order_no && String(inv.order_no) === String(o.order_no))
                       );
                       const invoicePaidSum = orderInvoices.reduce((sum: number, inv: any) => sum + parseFloat(String(inv.paid_amount || 0)), 0);
@@ -4810,10 +4925,10 @@ function OrganizationDetailsPageContent() {
                       const pStatus = (o.payment_status || o.paymentStatus || quote?.payment_status || '').toLowerCase();
                       const oStatus = (o.status || '').toLowerCase();
 
-                      const isPaid = 
-                        pStatus === 'paid' || 
-                        pStatus === 'fully paid' || 
-                        oStatus === 'paid' || 
+                      const isPaid =
+                        pStatus === 'paid' ||
+                        pStatus === 'fully paid' ||
+                        oStatus === 'paid' ||
                         (soVal > 0 && totalPaid >= soVal);
 
                       const isPartial = !isPaid && (
@@ -4825,9 +4940,9 @@ function OrganizationDetailsPageContent() {
                       );
 
                       const state: 'none' | 'partial' | 'full' = isPaid ? 'full' : isPartial ? 'partial' : 'none';
-                      const label = state === 'full' 
+                      const label = state === 'full'
                         ? `Payment: Fully Paid${soVal > 0 ? ` (₹${(totalPaid || soVal).toLocaleString('en-IN')})` : ''}`
-                        : state === 'partial' 
+                        : state === 'partial'
                           ? `Payment: Partially Paid${soVal > 0 ? ` (₹${totalPaid.toLocaleString('en-IN')} of ₹${soVal.toLocaleString('en-IN')})` : ''}`
                           : 'Payment: Unpaid';
                       return renderStatusCapsule(state, label);
@@ -4838,14 +4953,14 @@ function OrganizationDetailsPageContent() {
                     className: 'w-[125px] whitespace-nowrap text-right',
                     sortable: true,
                     sortValue: (o: any) => {
-                      const quote = o.quotations || quotations.find((q: any) => 
+                      const quote = o.quotations || quotations.find((q: any) =>
                         (o.quotation_id && String(q.id) === String(o.quotation_id)) ||
                         (o.quotation_no && q.quotation_no === o.quotation_no)
                       );
                       return parseFloat(String(quote?.final_quote_value !== undefined ? quote.final_quote_value : (o.total_amount || 0)));
                     },
                     accessor: (o: any) => {
-                      const quote = o.quotations || quotations.find((q: any) => 
+                      const quote = o.quotations || quotations.find((q: any) =>
                         (o.quotation_id && String(q.id) === String(o.quotation_id)) ||
                         (o.quotation_no && q.quotation_no === o.quotation_no)
                       );
@@ -4959,9 +5074,8 @@ function OrganizationDetailsPageContent() {
                       const st = pkg.stage_status || pkg.status || 'Packed';
                       const isDispatched = st.toLowerCase().includes('dispatch') || st.toLowerCase().includes('deliver');
                       return (
-                        <span className={`px-2.5 py-0.5 text-[9px] font-black uppercase tracking-wider rounded-lg border whitespace-nowrap ${
-                          isDispatched ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-blue-50 text-blue-700 border-blue-200'
-                        }`}>
+                        <span className={`px-2.5 py-0.5 text-[9px] font-black uppercase tracking-wider rounded-lg border whitespace-nowrap ${isDispatched ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-blue-50 text-blue-700 border-blue-200'
+                          }`}>
                           {st}
                         </span>
                       );
@@ -5220,13 +5334,12 @@ function OrganizationDetailsPageContent() {
                       const isOrder = pi.status?.toLowerCase().includes('order');
                       const isReady = pi.status?.toLowerCase().includes('ready') || pi.status?.toLowerCase().includes('accept');
                       return (
-                        <span className={`px-2.5 py-0.5 text-[9px] font-black uppercase tracking-wider rounded-lg border whitespace-nowrap ${
-                          isOrder
+                        <span className={`px-2.5 py-0.5 text-[9px] font-black uppercase tracking-wider rounded-lg border whitespace-nowrap ${isOrder
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                             : isReady
-                            ? 'bg-blue-50 text-blue-700 border-blue-200'
-                            : 'bg-amber-50 text-amber-700 border-amber-200'
-                        }`}>
+                              ? 'bg-blue-50 text-blue-700 border-blue-200'
+                              : 'bg-amber-50 text-amber-700 border-amber-200'
+                          }`}>
                           {pi.status}
                         </span>
                       );
@@ -5340,11 +5453,10 @@ function OrganizationDetailsPageContent() {
                       const st = inv.stage_status || (inv.due_amount <= 0 ? 'Closed' : 'Active');
                       const isClosed = st.toLowerCase().includes('close') || st.toLowerCase().includes('paid');
                       return (
-                        <span className={`px-2.5 py-0.5 text-[9px] font-black uppercase tracking-wider rounded-lg border whitespace-nowrap ${
-                          isClosed
+                        <span className={`px-2.5 py-0.5 text-[9px] font-black uppercase tracking-wider rounded-lg border whitespace-nowrap ${isClosed
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                             : 'bg-blue-50 text-blue-700 border-blue-200'
-                        }`}>
+                          }`}>
                           {st}
                         </span>
                       );
@@ -5392,11 +5504,10 @@ function OrganizationDetailsPageContent() {
                       const isPaid = st.toLowerCase().includes('paid') && !st.toLowerCase().includes('partial');
                       const isPartial = st.toLowerCase().includes('partial');
                       return (
-                        <span className={`px-2.5 py-0.5 text-[9px] font-black uppercase tracking-wider rounded-lg border whitespace-nowrap ${
-                          isPaid ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-                          isPartial ? 'bg-amber-50 text-amber-700 border-amber-200' :
-                          'bg-rose-50 text-rose-700 border-rose-200'
-                        }`}>
+                        <span className={`px-2.5 py-0.5 text-[9px] font-black uppercase tracking-wider rounded-lg border whitespace-nowrap ${isPaid ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+                            isPartial ? 'bg-amber-50 text-amber-700 border-amber-200' :
+                              'bg-rose-50 text-rose-700 border-rose-200'
+                          }`}>
                           {st}
                         </span>
                       );
@@ -5463,11 +5574,10 @@ function OrganizationDetailsPageContent() {
                     className: 'w-[160px] whitespace-nowrap',
                     accessor: (exp: any) => (
                       <div className="flex items-center gap-1.5 whitespace-nowrap">
-                        <div className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 border ${
-                          exp.is_manual 
-                            ? 'bg-amber-50 text-amber-700 border-amber-200' 
+                        <div className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 border ${exp.is_manual
+                            ? 'bg-amber-50 text-amber-700 border-amber-200'
                             : 'bg-rose-50 text-rose-700 border-rose-200'
-                        }`}>
+                          }`}>
                           <TrendingDown size={13} />
                         </div>
                         <span className="font-mono font-black text-zinc-900 text-xs">
@@ -5495,8 +5605,8 @@ function OrganizationDetailsPageContent() {
                     className: 'min-w-[180px] max-w-[280px]',
                     accessor: (exp: any) => (
                       <div className="flex flex-col max-w-[280px]">
-                        <span 
-                          className="text-xs text-zinc-700 font-medium block truncate" 
+                        <span
+                          className="text-xs text-zinc-700 font-medium block truncate"
                           title={exp.description}
                         >
                           {exp.description}
@@ -5533,13 +5643,12 @@ function OrganizationDetailsPageContent() {
                     header: 'Status',
                     className: 'w-[110px] whitespace-nowrap text-center',
                     accessor: (exp: any) => (
-                      <span className={`px-2 py-0.5 text-[9px] font-black uppercase rounded-lg border whitespace-nowrap ${
-                        (exp.status || '').toLowerCase().includes('paid')
+                      <span className={`px-2 py-0.5 text-[9px] font-black uppercase rounded-lg border whitespace-nowrap ${(exp.status || '').toLowerCase().includes('paid')
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                           : (exp.status || '').toLowerCase().includes('pending')
-                          ? 'bg-amber-50 text-amber-700 border-amber-200'
-                          : 'bg-blue-50 text-blue-700 border-blue-200'
-                      }`}>
+                            ? 'bg-amber-50 text-amber-700 border-amber-200'
+                            : 'bg-blue-50 text-blue-700 border-blue-200'
+                        }`}>
                         ✓ {exp.status || 'Allocated'}
                       </span>
                     )
@@ -5569,9 +5678,8 @@ function OrganizationDetailsPageContent() {
                   />
                 )}
                 <div
-                  className={`fixed right-0 top-1/2 -translate-y-1/2 z-40 flex items-stretch transition-transform duration-300 ease-out select-none ${
-                    isJournalDrawerOpen ? 'translate-x-0' : 'translate-x-[calc(100%-46px)]'
-                  }`}
+                  className={`fixed right-0 top-1/2 -translate-y-1/2 z-40 flex items-stretch transition-transform duration-300 ease-out select-none ${isJournalDrawerOpen ? 'translate-x-0' : 'translate-x-[calc(100%-46px)]'
+                    }`}
                 >
                   {/* Protruding Handle on Right Edge */}
                   <button
@@ -5588,9 +5696,8 @@ function OrganizationDetailsPageContent() {
                       Totals
                     </span>
 
-                    <span className={`px-1.5 py-0.5 rounded text-[8px] font-mono font-black uppercase ${
-                      net > 0 ? 'bg-amber-500 text-white' : 'bg-emerald-500 text-white'
-                    }`}>
+                    <span className={`px-1.5 py-0.5 rounded text-[8px] font-mono font-black uppercase ${net > 0 ? 'bg-amber-500 text-white' : 'bg-emerald-500 text-white'
+                      }`}>
                       {net >= 0 ? 'Dr' : 'Cr'}
                     </span>
 
@@ -5672,9 +5779,8 @@ function OrganizationDetailsPageContent() {
                             </p>
                           </div>
                         </div>
-                        <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded font-mono ${
-                          net >= 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
-                        }`}>
+                        <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded font-mono ${net >= 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
+                          }`}>
                           {net >= 0 ? 'Dr' : 'Cr'}
                         </span>
                       </div>
@@ -5694,113 +5800,113 @@ function OrganizationDetailsPageContent() {
 
                 {/* General Journal Table */}
                 <div className="bg-white rounded-[2.5rem] border border-zinc-150/50 shadow-sm p-6">
-                <DataTable
-                  title="Journals"
-                  subtitle={`Custom double-entry journal vouchers added through the journal tab for ${org?.name}`}
-                  headerAction={
-                    <DateRangeFilter
-                      label="Date"
-                      value={journalDateFilter}
-                      onChange={setJournalDateFilter}
-                    />
-                  }
-                  columns={[
-                    {
-                      header: 'Date',
-                      className: 'w-[110px] whitespace-nowrap text-center',
-                      sortValue: (j: any) => (j.date ? new Date(j.date).getTime() : 0),
-                      accessor: (j: any) => (
-                        <span className="text-zinc-600 font-bold text-xs whitespace-nowrap block text-center">
-                          {formatDate(j.date)}
-                        </span>
-                      )
-                    },
-                    {
-                      header: 'Voucher No.',
-                      className: 'w-[150px] whitespace-nowrap',
-                      sortValue: (j: any) => j.voucher_no || j.journal_no || j.ref,
-                      accessor: (j: any) => {
-                        const Icon = j.icon || BookOpen;
-                        return (
-                          <div className="flex items-center gap-1.5 whitespace-nowrap">
-                            <div className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 border ${j.icon_bg || 'bg-purple-50 text-purple-700 border-purple-200'}`}>
-                              <Icon size={13} />
-                            </div>
-                            <span className="font-mono font-black text-zinc-900 text-xs">
-                              {j.voucher_no || j.journal_no || j.ref}
-                            </span>
-                          </div>
-                        );
-                      }
-                    },
-                    {
-                      header: 'Account',
-                      className: 'w-[170px] whitespace-nowrap',
-                      sortValue: (j: any) => j.account,
-                      accessor: (j: any) => (
-                        <div>
-                          <span className="font-bold text-xs text-zinc-900 block">
-                            {j.account}
-                          </span>
-                          {j.offset_account && (
-                            <span className="text-[10px] text-zinc-400 font-medium block">
-                              Offset: {j.offset_account}
-                            </span>
-                          )}
-                        </div>
-                      )
-                    },
-                    {
-                      header: 'Description',
-                      className: 'min-w-[200px] max-w-[300px]',
-                      sortValue: (j: any) => j.description || j.title || j.narration,
-                      accessor: (j: any) => (
-                        <span className="text-xs text-zinc-700 font-medium block truncate" title={j.description || j.narration || j.title}>
-                          {j.description || j.narration || j.title || 'Manual double-entry voucher'}
-                        </span>
-                      )
-                    },
-                    {
-                      header: 'Amount',
-                      className: 'w-[130px] whitespace-nowrap text-right',
-                      sortValue: (j: any) => (j.amount || j.debit || j.credit || 0),
-                      accessor: (j: any) => (
-                        <span className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-zinc-900 whitespace-nowrap">
-                          {parseFloat(String(j.amount || j.debit || j.credit || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                        </span>
-                      )
-                    },
-                    {
-                      header: 'Status',
-                      className: 'w-[100px] whitespace-nowrap text-center',
-                      sortValue: (j: any) => j.status,
-                      accessor: (j: any) => (
-                        <span className="px-2 py-0.5 text-[9px] font-black uppercase rounded-lg border bg-zinc-50 text-zinc-700 border-zinc-200 whitespace-nowrap">
-                          ✓ {j.status || 'Posted'}
-                        </span>
-                      )
+                  <DataTable
+                    title="Journals"
+                    subtitle={`Custom double-entry journal vouchers added through the journal tab for ${org?.name}`}
+                    headerAction={
+                      <DateRangeFilter
+                        label="Date"
+                        value={journalDateFilter}
+                        onChange={setJournalDateFilter}
+                      />
                     }
-                  ]}
-                  data={customerJournals.filter((j: any) => matchesDateFilter(j.date, journalDateFilter))}
-                  isLoading={isLoadingLedger || isLoadingOrg}
-                  searchPlaceholder="Search journals..."
-                  emptyMessage="No custom journal entries added yet for this customer. Click + Add Journal to record one."
-                  rightAction={
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <Button
-                        onClick={() => setIsAddJournalModalOpen(true)}
-                        className="h-9 px-4 bg-[#C82A2B] hover:bg-[#A81D1E] text-white rounded-xl font-black uppercase tracking-wider text-[10px] flex items-center gap-1.5 shadow-sm shadow-[#C82A2B]/20 cursor-pointer transition-all"
-                      >
-                        <Plus size={14} strokeWidth={2.5} /> Add Journal
-                      </Button>
-                      
-                    </div>
-                  }
-                />
+                    columns={[
+                      {
+                        header: 'Date',
+                        className: 'w-[110px] whitespace-nowrap text-center',
+                        sortValue: (j: any) => (j.date ? new Date(j.date).getTime() : 0),
+                        accessor: (j: any) => (
+                          <span className="text-zinc-600 font-bold text-xs whitespace-nowrap block text-center">
+                            {formatDate(j.date)}
+                          </span>
+                        )
+                      },
+                      {
+                        header: 'Voucher No.',
+                        className: 'w-[150px] whitespace-nowrap',
+                        sortValue: (j: any) => j.voucher_no || j.journal_no || j.ref,
+                        accessor: (j: any) => {
+                          const Icon = j.icon || BookOpen;
+                          return (
+                            <div className="flex items-center gap-1.5 whitespace-nowrap">
+                              <div className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 border ${j.icon_bg || 'bg-purple-50 text-purple-700 border-purple-200'}`}>
+                                <Icon size={13} />
+                              </div>
+                              <span className="font-mono font-black text-zinc-900 text-xs">
+                                {j.voucher_no || j.journal_no || j.ref}
+                              </span>
+                            </div>
+                          );
+                        }
+                      },
+                      {
+                        header: 'Account',
+                        className: 'w-[170px] whitespace-nowrap',
+                        sortValue: (j: any) => j.account,
+                        accessor: (j: any) => (
+                          <div>
+                            <span className="font-bold text-xs text-zinc-900 block">
+                              {j.account}
+                            </span>
+                            {j.offset_account && (
+                              <span className="text-[10px] text-zinc-400 font-medium block">
+                                Offset: {j.offset_account}
+                              </span>
+                            )}
+                          </div>
+                        )
+                      },
+                      {
+                        header: 'Description',
+                        className: 'min-w-[200px] max-w-[300px]',
+                        sortValue: (j: any) => j.description || j.title || j.narration,
+                        accessor: (j: any) => (
+                          <span className="text-xs text-zinc-700 font-medium block truncate" title={j.description || j.narration || j.title}>
+                            {j.description || j.narration || j.title || 'Manual double-entry voucher'}
+                          </span>
+                        )
+                      },
+                      {
+                        header: 'Amount',
+                        className: 'w-[130px] whitespace-nowrap text-right',
+                        sortValue: (j: any) => (j.amount || j.debit || j.credit || 0),
+                        accessor: (j: any) => (
+                          <span className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-zinc-900 whitespace-nowrap">
+                            {parseFloat(String(j.amount || j.debit || j.credit || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                          </span>
+                        )
+                      },
+                      {
+                        header: 'Status',
+                        className: 'w-[100px] whitespace-nowrap text-center',
+                        sortValue: (j: any) => j.status,
+                        accessor: (j: any) => (
+                          <span className="px-2 py-0.5 text-[9px] font-black uppercase rounded-lg border bg-zinc-50 text-zinc-700 border-zinc-200 whitespace-nowrap">
+                            ✓ {j.status || 'Posted'}
+                          </span>
+                        )
+                      }
+                    ]}
+                    data={customerJournals.filter((j: any) => matchesDateFilter(j.date, journalDateFilter))}
+                    isLoading={isLoadingLedger || isLoadingOrg}
+                    searchPlaceholder="Search journals..."
+                    emptyMessage="No custom journal entries added yet for this customer. Click + Add Journal to record one."
+                    rightAction={
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Button
+                          onClick={() => setIsAddJournalModalOpen(true)}
+                          className="h-9 px-4 bg-[#C82A2B] hover:bg-[#A81D1E] text-white rounded-xl font-black uppercase tracking-wider text-[10px] flex items-center gap-1.5 shadow-sm shadow-[#C82A2B]/20 cursor-pointer transition-all"
+                        >
+                          <Plus size={14} strokeWidth={2.5} /> Add Journal
+                        </Button>
+
+                      </div>
+                    }
+                  />
+                </div>
               </div>
-            </div>
-          );
-        })()}
+            );
+          })()}
 
         </div>
       )}
@@ -5921,17 +6027,16 @@ function OrganizationDetailsPageContent() {
                 </div>
               </div>
               <div>
-                <h4 className={`text-xl font-black italic tracking-tight ${
-                  statementLedgerDetails.closingBalance > 0 ? 'text-rose-600' : 'text-emerald-600'
-                }`}>
+                <h4 className={`text-xl font-black italic tracking-tight ${statementLedgerDetails.closingBalance > 0 ? 'text-rose-600' : 'text-emerald-600'
+                  }`}>
                   ₹{Math.abs(statementLedgerDetails.closingBalance).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </h4>
                 <p className="text-[10px] font-bold text-zinc-400 mt-1">
-                  {statementLedgerDetails.closingBalance > 0 
-                    ? 'Pending Amount Due' 
-                    : statementLedgerDetails.closingBalance < 0 
-                    ? 'Credit Available' 
-                    : 'Zero Outstanding'}
+                  {statementLedgerDetails.closingBalance > 0
+                    ? 'Pending Amount Due'
+                    : statementLedgerDetails.closingBalance < 0
+                      ? 'Credit Available'
+                      : 'Zero Outstanding'}
                 </p>
               </div>
             </div>
@@ -5940,22 +6045,20 @@ function OrganizationDetailsPageContent() {
             <div className="bg-white p-5 rounded-[2rem] border border-zinc-100 shadow-sm flex flex-col justify-between hover:shadow-md transition-all">
               <div className="flex items-center justify-between mb-3">
                 <span className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Settlement Status</span>
-                <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${
-                  statementLedgerDetails.closingBalance <= 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'
-                }`}>
+                <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${statementLedgerDetails.closingBalance <= 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'
+                  }`}>
                   {statementLedgerDetails.closingBalance <= 0 ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
                 </div>
               </div>
               <div>
-                <span className={`inline-block px-2.5 py-0.5 text-xs font-black uppercase tracking-wider rounded-lg ${
-                  statementLedgerDetails.closingBalance <= 0
+                <span className={`inline-block px-2.5 py-0.5 text-xs font-black uppercase tracking-wider rounded-lg ${statementLedgerDetails.closingBalance <= 0
                     ? 'bg-emerald-100 text-emerald-800'
                     : statementLedgerDetails.periodCredits > 0
-                    ? 'bg-amber-100 text-amber-800'
-                    : 'bg-rose-100 text-rose-800'
-                }`}>
-                  {statementLedgerDetails.closingBalance <= 0 
-                    ? (statementLedgerDetails.closingBalance < 0 ? 'Credit Balance' : 'Settled') 
+                      ? 'bg-amber-100 text-amber-800'
+                      : 'bg-rose-100 text-rose-800'
+                  }`}>
+                  {statementLedgerDetails.closingBalance <= 0
+                    ? (statementLedgerDetails.closingBalance < 0 ? 'Credit Balance' : 'Settled')
                     : (statementLedgerDetails.periodCredits > 0 ? 'Partially Paid' : 'Unpaid')}
                 </span>
                 <p className="text-[10px] font-bold text-zinc-400 mt-1.5">
@@ -5985,11 +6088,10 @@ function OrganizationDetailsPageContent() {
                     <button
                       key={f}
                       onClick={() => setLedgerFilter(f)}
-                      className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all ${
-                        ledgerFilter === f
+                      className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all ${ledgerFilter === f
                           ? 'bg-white text-zinc-900 shadow-sm'
                           : 'text-zinc-500 hover:text-zinc-800'
-                      }`}
+                        }`}
                     >
                       {f === 'all' ? `All (${statementTableData.length})` : f === 'invoices' ? 'Orders & Invoices' : 'Payments Only'}
                     </button>
@@ -6025,21 +6127,19 @@ function OrganizationDetailsPageContent() {
                     }
                     return (
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className={`px-2 py-0.5 text-[9px] font-black uppercase rounded-lg border ${
-                          tx.type === 'INVOICE'
+                        <span className={`px-2 py-0.5 text-[9px] font-black uppercase rounded-lg border ${tx.type === 'INVOICE'
                             ? 'bg-blue-50 text-blue-700 border-blue-200'
                             : tx.type === 'ORDER'
-                            ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
-                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        }`}>
+                              ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                              : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          }`}>
                           {tx.type}
                         </span>
                         {tx.sale_type && (
-                          <span className={`px-1.5 py-0.5 text-[8px] font-black uppercase rounded-md border ${
-                            tx.sale_type === 'retail'
+                          <span className={`px-1.5 py-0.5 text-[8px] font-black uppercase rounded-md border ${tx.sale_type === 'retail'
                               ? 'bg-amber-50 text-amber-800 border-amber-200'
                               : 'bg-teal-50 text-teal-800 border-teal-200'
-                          }`}>
+                            }`}>
                             {tx.sale_type === 'retail' ? 'Retail' : 'Bulk'}
                           </span>
                         )}
@@ -6103,13 +6203,12 @@ function OrganizationDetailsPageContent() {
                   accessor: (tx: any) => {
                     const bal = tx.period_running_balance ?? tx.running_balance ?? 0;
                     return (
-                      <span className={`text-sm md:text-base font-mono font-medium tracking-tight tabular-nums px-2.5 py-1 rounded-lg ${
-                        bal > 0
+                      <span className={`text-sm md:text-base font-mono font-medium tracking-tight tabular-nums px-2.5 py-1 rounded-lg ${bal > 0
                           ? 'bg-rose-50 text-rose-700 border border-rose-100'
                           : bal === 0
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-100'
-                          : 'bg-blue-50 text-blue-700 border border-blue-100'
-                      }`}>
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-100'
+                            : 'bg-blue-50 text-blue-700 border border-blue-100'
+                        }`}>
                         {parseFloat(String(bal)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </span>
                     );
@@ -6302,13 +6401,13 @@ function OrganizationDetailsPageContent() {
 
       {/* Modal: Add Manual Customer / Job Expense */}
       {isAddExpenseModalOpen && org && (
-        <div 
+        <div
           className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-zinc-900/60 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200"
           onClick={() => {
             if (!isSubmittingExpense) setIsAddExpenseModalOpen(false);
           }}
         >
-          <div 
+          <div
             className="relative w-full max-w-2xl bg-white rounded-[2.5rem] shadow-2xl p-6 md:p-8 my-8 border border-zinc-100 overflow-hidden animate-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
           >
@@ -6536,7 +6635,7 @@ function OrganizationDetailsPageContent() {
 
       {/* Double Confirmation Delete Department Modal */}
       {deptDeleteModal.isOpen && deptDeleteModal.dept && (
-        <div 
+        <div
           className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
           onClick={() => {
             if (!deptDeleteModal.isDeleting) {
@@ -6544,7 +6643,7 @@ function OrganizationDetailsPageContent() {
             }
           }}
         >
-          <div 
+          <div
             className="bg-white rounded-3xl border border-zinc-200 shadow-2xl max-w-md w-full overflow-hidden animate-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
           >
@@ -6726,7 +6825,7 @@ function OrganizationDetailsPageContent() {
           <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md" onClick={() => setIsGstDeliveryModalOpen(false)} />
           <div className="bg-white w-full max-w-2xl rounded-[2.5rem] shadow-2xl border border-zinc-100 overflow-hidden relative z-10 my-8">
             <div className="relative overflow-hidden bg-gradient-to-r from-zinc-950 via-zinc-900 to-zinc-950 p-6 text-white flex items-center justify-between">
-            <div className="h-1.5 w-full bg-gradient-to-r from-[#801416] via-[#C82A2B] to-[#9E1B1D] absolute top-0 left-0" />
+              <div className="h-1.5 w-full bg-gradient-to-r from-[#801416] via-[#C82A2B] to-[#9E1B1D] absolute top-0 left-0" />
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center">
                   <Truck size={20} className="text-white" />
@@ -6749,11 +6848,10 @@ function OrganizationDetailsPageContent() {
 
             <form onSubmit={handleSaveGstDelivery} className="p-6 md:p-8 space-y-6">
               {/* B2B Explanatory Notice */}
-              <div className={`p-4 rounded-2xl border flex items-start gap-3 ${
-                gstDeliveryForm.gst_number
+              <div className={`p-4 rounded-2xl border flex items-start gap-3 ${gstDeliveryForm.gst_number
                   ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
                   : 'bg-zinc-50 border-zinc-200 text-zinc-600'
-              }`}>
+                }`}>
                 <CheckCircle2 size={18} className={gstDeliveryForm.gst_number ? 'text-emerald-600 mt-0.5 shrink-0' : 'text-zinc-400 mt-0.5 shrink-0'} />
                 <div className="text-xs leading-relaxed">
                   <span className="font-bold">Automatic B2B Commercial Sales:</span>{' '}
@@ -6997,11 +7095,10 @@ function OrganizationDetailsPageContent() {
               <button
                 type="button"
                 onClick={() => setInvoiceType('sales_order')}
-                className={`py-2.5 px-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer border-none ${
-                  invoiceType === 'sales_order'
+                className={`py-2.5 px-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer border-none ${invoiceType === 'sales_order'
                     ? 'bg-white text-zinc-900 shadow-sm'
                     : 'text-zinc-500 hover:text-zinc-800 bg-transparent'
-                }`}
+                  }`}
               >
                 <Package size={15} className={invoiceType === 'sales_order' ? 'text-[#9E1B1D]' : 'text-zinc-400'} />
                 <span className="truncate">Against Sales Order</span>
@@ -7009,11 +7106,10 @@ function OrganizationDetailsPageContent() {
               <button
                 type="button"
                 onClick={() => setInvoiceType('quotation')}
-                className={`py-2.5 px-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer border-none ${
-                  invoiceType === 'quotation'
+                className={`py-2.5 px-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer border-none ${invoiceType === 'quotation'
                     ? 'bg-white text-zinc-900 shadow-sm'
                     : 'text-zinc-500 hover:text-zinc-800 bg-transparent'
-                }`}
+                  }`}
               >
                 <FileText size={15} className={invoiceType === 'quotation' ? 'text-[#9E1B1D]' : 'text-zinc-400'} />
                 <span className="truncate">Against Quotation</span>
@@ -7021,11 +7117,10 @@ function OrganizationDetailsPageContent() {
               <button
                 type="button"
                 onClick={() => setInvoiceType('retail')}
-                className={`py-2.5 px-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer border-none ${
-                  invoiceType === 'retail'
+                className={`py-2.5 px-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer border-none ${invoiceType === 'retail'
                     ? 'bg-white text-zinc-900 shadow-sm'
                     : 'text-zinc-500 hover:text-zinc-800 bg-transparent'
-                }`}
+                  }`}
               >
                 <ReceiptText size={15} className={invoiceType === 'retail' ? 'text-[#9E1B1D]' : 'text-zinc-400'} />
                 <span className="truncate">Retail (Manual Items)</span>
@@ -7096,8 +7191,8 @@ function OrganizationDetailsPageContent() {
                           const isSelected = selectedOrderIdForInvoice === order.id;
                           const quote = order.quotations || quotations.find((q: any) => q.id === order.quotation_id);
                           const orderTot = parseFloat(String(quote?.final_quote_value || order.total_amount || 0));
-                          const matchingPays = customerPayments.filter((p: any) => 
-                            (p.order_id && p.order_id === order.id) || 
+                          const matchingPays = customerPayments.filter((p: any) =>
+                            (p.order_id && p.order_id === order.id) ||
                             (quote?.id && p.quotation_id === quote.id)
                           );
                           const orderCredits = Math.max(
@@ -7110,16 +7205,14 @@ function OrganizationDetailsPageContent() {
                             <div
                               key={order.id}
                               onClick={() => setSelectedOrderIdForInvoice(order.id)}
-                              className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
-                                isSelected
+                              className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${isSelected
                                   ? 'bg-[#FFF1F1] border-[#C82A2B] shadow-sm'
                                   : 'bg-white border-zinc-200 hover:border-zinc-300'
-                              }`}
+                                }`}
                             >
                               <div className="flex items-center gap-3">
-                                <div className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
-                                  isSelected ? 'bg-[#C82A2B] border-[#C82A2B] text-white' : 'border-zinc-300'
-                                }`}>
+                                <div className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${isSelected ? 'bg-[#C82A2B] border-[#C82A2B] text-white' : 'border-zinc-300'
+                                  }`}>
                                   {isSelected && <Check size={12} strokeWidth={4} />}
                                 </div>
                                 <div>
@@ -7159,8 +7252,8 @@ function OrganizationDetailsPageContent() {
                       if (!pickedOrder) return null;
                       const pickedQuote = pickedOrder.quotations || quotations.find((q: any) => q.id === pickedOrder.quotation_id);
                       const pickedOrderTot = parseFloat(String(pickedQuote?.final_quote_value || pickedOrder.total_amount || 0));
-                      const pickedPays = customerPayments.filter((p: any) => 
-                        (p.order_id && p.order_id === pickedOrder.id) || 
+                      const pickedPays = customerPayments.filter((p: any) =>
+                        (p.order_id && p.order_id === pickedOrder.id) ||
                         (pickedQuote?.id && p.quotation_id === pickedQuote.id)
                       );
                       const pickedCredits = Math.max(
@@ -7230,7 +7323,7 @@ function OrganizationDetailsPageContent() {
                         {quotations.map((q: any) => {
                           const isSelected = selectedQuotationIdForInvoice === q.id;
                           const quoteTot = parseFloat(String(q.final_quote_value || 0));
-                          const matchingPays = customerPayments.filter((p: any) => 
+                          const matchingPays = customerPayments.filter((p: any) =>
                             (p.quotation_id && String(p.quotation_id) === String(q.id)) ||
                             (p.quote_id && String(p.quote_id) === String(q.id))
                           );
@@ -7247,16 +7340,14 @@ function OrganizationDetailsPageContent() {
                             <div
                               key={q.id}
                               onClick={() => setSelectedQuotationIdForInvoice(q.id)}
-                              className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
-                                isSelected
+                              className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${isSelected
                                   ? 'bg-[#FFF1F1] border-[#C82A2B] shadow-sm'
                                   : 'bg-white border-zinc-200 hover:border-zinc-300'
-                              }`}
+                                }`}
                             >
                               <div className="flex items-center gap-3">
-                                <div className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
-                                  isSelected ? 'bg-[#C82A2B] border-[#C82A2B] text-white' : 'border-zinc-300'
-                                }`}>
+                                <div className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${isSelected ? 'bg-[#C82A2B] border-[#C82A2B] text-white' : 'border-zinc-300'
+                                  }`}>
                                   {isSelected && <Check size={12} strokeWidth={4} />}
                                 </div>
                                 <div>
@@ -7302,7 +7393,7 @@ function OrganizationDetailsPageContent() {
                       const pickedQuote = quotations.find((q: any) => q.id === selectedQuotationIdForInvoice);
                       if (!pickedQuote) return null;
                       const pickedQuoteTot = parseFloat(String(pickedQuote.final_quote_value || 0));
-                      const pickedPays = customerPayments.filter((p: any) => 
+                      const pickedPays = customerPayments.filter((p: any) =>
                         (p.quotation_id && String(p.quotation_id) === String(pickedQuote.id)) ||
                         (p.quote_id && String(p.quote_id) === String(pickedQuote.id))
                       );
@@ -7881,10 +7972,10 @@ function OrganizationDetailsPageContent() {
                       {selectedQuoteForModal.status === 'Pending Branch Approval'
                         ? 'Waiting for BM'
                         : selectedQuoteForModal.status === 'Pending Ops Approval'
-                        ? 'Waiting for Ops'
-                        : selectedQuoteForModal.status === 'Pending Customer Approval'
-                        ? 'With Customer'
-                        : (selectedQuoteForModal.status || 'Draft')}
+                          ? 'Waiting for Ops'
+                          : selectedQuoteForModal.status === 'Pending Customer Approval'
+                            ? 'With Customer'
+                            : (selectedQuoteForModal.status || 'Draft')}
                     </span>
                   </div>
                   <p className="text-xs text-white/80 font-medium mt-0.5">
@@ -7922,7 +8013,7 @@ function OrganizationDetailsPageContent() {
                     if (singleRes.status === 'fulfilled' && singleRes.value?.data) {
                       setSelectedQuoteForModal(singleRes.value.data);
                     }
-                  } catch (_) {}
+                  } catch (_) { }
                 }}
               />
             </div>
@@ -7989,11 +8080,10 @@ function OrganizationDetailsPageContent() {
                   <button
                     type="button"
                     onClick={() => handleTargetTypeChange('quotation')}
-                    className={`h-9 px-3 rounded-lg text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                      paymentTargetType === 'quotation'
+                    className={`h-9 px-3 rounded-lg text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer ${paymentTargetType === 'quotation'
                         ? 'bg-white text-emerald-800 shadow-sm border border-emerald-200'
                         : 'text-zinc-500 hover:text-zinc-800'
-                    }`}
+                      }`}
                   >
                     <FileText size={13} />
                     Quotation ({customerQuotes.length})
@@ -8001,11 +8091,10 @@ function OrganizationDetailsPageContent() {
                   <button
                     type="button"
                     onClick={() => handleTargetTypeChange('invoice')}
-                    className={`h-9 px-3 rounded-lg text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                      paymentTargetType === 'invoice'
+                    className={`h-9 px-3 rounded-lg text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer ${paymentTargetType === 'invoice'
                         ? 'bg-white text-emerald-800 shadow-sm border border-emerald-200'
                         : 'text-zinc-500 hover:text-zinc-800'
-                    }`}
+                      }`}
                   >
                     <ReceiptText size={13} />
                     Invoice ({customerInvoices.length})
@@ -8209,7 +8298,7 @@ function OrganizationDetailsPageContent() {
         customerId={org?.id}
       />
 
-            {/* Create Proforma Invoice Modal */}
+      {/* Create Proforma Invoice Modal */}
       {isCreateProformaModalOpen && org && (
         <div className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-zinc-900/60 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
           <div className="relative w-full max-w-xl bg-white rounded-[2rem] shadow-2xl p-6 md:p-8 my-8 border border-zinc-200/80 max-h-[92vh] overflow-y-auto">
@@ -8396,11 +8485,10 @@ function OrganizationDetailsPageContent() {
                 {/* Option 1: Migrate & Delete Main (Recommended) */}
                 <div
                   onClick={() => setFirstDeptMigrationModal(prev => ({ ...prev, selectedAction: 'migrate_and_delete' }))}
-                  className={`p-4 rounded-2xl border-2 transition-all cursor-pointer relative ${
-                    firstDeptMigrationModal.selectedAction === 'migrate_and_delete'
+                  className={`p-4 rounded-2xl border-2 transition-all cursor-pointer relative ${firstDeptMigrationModal.selectedAction === 'migrate_and_delete'
                       ? 'border-[#C82A2B] bg-[#FFF1F1] shadow-sm'
                       : 'border-zinc-200 hover:border-zinc-300 bg-white'
-                  }`}
+                    }`}
                 >
                   <div className="flex items-start gap-3">
                     <input
@@ -8433,11 +8521,10 @@ function OrganizationDetailsPageContent() {
                 {/* Option 2: Keep Both */}
                 <div
                   onClick={() => setFirstDeptMigrationModal(prev => ({ ...prev, selectedAction: 'keep_both' }))}
-                  className={`p-4 rounded-2xl border-2 transition-all cursor-pointer ${
-                    firstDeptMigrationModal.selectedAction === 'keep_both'
+                  className={`p-4 rounded-2xl border-2 transition-all cursor-pointer ${firstDeptMigrationModal.selectedAction === 'keep_both'
                       ? 'border-[#C82A2B] bg-[#FFF1F1] shadow-sm'
                       : 'border-zinc-200 hover:border-zinc-300 bg-white'
-                  }`}
+                    }`}
                 >
                   <div className="flex items-start gap-3">
                     <input
@@ -8464,11 +8551,10 @@ function OrganizationDetailsPageContent() {
                 {firstDeptMigrationModal.memberCount > 0 && (
                   <div
                     onClick={() => setFirstDeptMigrationModal(prev => ({ ...prev, selectedAction: 'migrate_and_keep' }))}
-                    className={`p-4 rounded-2xl border-2 transition-all cursor-pointer ${
-                      firstDeptMigrationModal.selectedAction === 'migrate_and_keep'
+                    className={`p-4 rounded-2xl border-2 transition-all cursor-pointer ${firstDeptMigrationModal.selectedAction === 'migrate_and_keep'
                         ? 'border-[#C82A2B] bg-[#FFF1F1] shadow-sm'
                         : 'border-zinc-200 hover:border-zinc-300 bg-white'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-start gap-3">
                       <input

@@ -520,22 +520,42 @@ export default function JobCardsPage() {
                 </p>
                 <div className="border border-slate-200 rounded-2xl divide-y divide-slate-100 max-h-48 overflow-y-auto">
                   {items.map((item, idx) => (
-                    <div key={item.id} className="flex items-center justify-between px-4 py-2.5 text-xs">
-                      <div className="flex items-center gap-2">
-                        <span className="w-5 h-5 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center font-black text-[10px] flex-shrink-0">{idx + 1}</span>
-                        <div>
-                          <p className="font-bold text-slate-800">{item.product_types?.name || `Item #${item.id}`}</p>
-                          <div className="flex items-center gap-2 flex-wrap text-[10px] font-mono mt-0.5">
-                            {(item.size_breakdown?.art_number || item.art_number) && (
-                              <span className="text-sky-600 font-semibold">Art: {item.size_breakdown?.art_number || item.art_number}</span>
-                            )}
-                            {item.size_breakdown?.design_number && (
-                              <span className="text-indigo-600 font-semibold">DNS: {item.size_breakdown.design_number}</span>
-                            )}
+                    <div key={item.id} className="px-4 py-2.5 text-xs space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="w-5 h-5 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center font-black text-[10px] flex-shrink-0">{idx + 1}</span>
+                          <div>
+                            <p className="font-bold text-slate-800">{item.product_types?.name || item.size_breakdown?.fabric_name || `Item #${item.id}`}</p>
+                            <div className="flex items-center gap-2 flex-wrap text-[10px] font-mono mt-0.5">
+                              {(item.size_breakdown?.art_number || item.art_number) && (
+                                <span className="text-sky-600 font-semibold">Art: {item.size_breakdown?.art_number || item.art_number}</span>
+                              )}
+                              {item.size_breakdown?.design_number && (
+                                <span className="text-indigo-600 font-semibold">DNS: {item.size_breakdown.design_number}</span>
+                              )}
+                            </div>
                           </div>
                         </div>
+                        <span className="font-bold text-slate-600 flex-shrink-0">
+                          {item.quantity} {item.size_breakdown?.item_kind === 'FABRIC' ? 'm' : 'pcs'}
+                        </span>
                       </div>
-                      <span className="font-bold text-slate-600 flex-shrink-0">{item.quantity} pcs</span>
+                      {Array.isArray(item.size_breakdown?.set_fabric_blueprints) && item.size_breakdown.set_fabric_blueprints.length > 0 && (
+                        <div className="ml-7 p-2 rounded-xl bg-amber-50/70 border border-amber-200/70 space-y-1">
+                          <p className="text-[9px] font-black uppercase tracking-wider text-amber-800">
+                            Per-Person &amp; Gender Cutting Split
+                          </p>
+                          {item.size_breakdown.set_fabric_blueprints.map((bp: any, bIdx: number) => (
+                            <div key={bIdx} className="text-[10px] text-slate-700 font-semibold">
+                              <span className="font-black text-slate-900">
+                                {bp.department_name} ({bp.gender || 'All'})
+                              </span>
+                              : {bp.members_count} people × {bp.sets_per_member} sets →{' '}
+                              {(bp.components || []).map((c: any) => `${c.pieces_per_set}× ${c.product_name} (${c.meters_per_piece}m)`).join(' + ')}
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
