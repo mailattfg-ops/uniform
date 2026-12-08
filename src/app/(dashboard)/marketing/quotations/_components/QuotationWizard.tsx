@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import toast from '@/components/ui/toast';
 import api from '@/lib/api';
 import { Card } from '@/components/ui/Card';
 import { AlertTriangle, Check } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { PreviousOrdersModal, OrderMember } from './wizard/PreviousOrdersModal';
+import { SetFabricDraftsImportModal, consolidateSetFabricDraftsToLines, SetFabricDraftRow } from './wizard/SetFabricDraftsImportModal';
 import { Organization, ProductType, SeparateFabricItem, ManualItem, TemplateLineItem } from '../page';
 import { formatFabricDisplayName } from '@/lib/fabricFormatter';
 import { getItemKind, getLineError, parseQty, toSeparateFabrics, fabricLineFromSeparate, formatProductDisplayName, getLineTaxPercent, lineTaxAmount, normalizeBrandTier } from '../_lib/itemLines';
@@ -527,6 +528,52 @@ export default function QuotationWizard({
 
   const [isPrevOrdersModalOpen, setIsPrevOrdersModalOpen] = useState(false);
   const [selectedOrderMembers, setSelectedOrderMembers] = useState<OrderMember[]>([]);
+  const [isSetFabricDraftsModalOpen, setIsSetFabricDraftsModalOpen] = useState(false);
+  const [availableSetFabricDrafts, setAvailableSetFabricDrafts] = useState<SetFabricDraftRow[]>([]);
+  const autoImportedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!selectedOrgId) {
+      setAvailableSetFabricDrafts([]);
+      return;
+    }
+    api
+      .get(`/set-fabric-drafts?organization_id=${selectedOrgId}`)
+      .then((res) => {
+        const rows: SetFabricDraftRow[] = (res.data || []).filter(
+          (d: SetFabricDraftRow) => d.status === 'Draft'
+        );
+        setAvailableSetFabricDrafts(rows);
+      })
+      .catch(() => setAvailableSetFabricDrafts([]));
+  }, [selectedOrgId]);
+
+  const handleImportSetFabricDrafts = (lines: ManualItem[], importedDraftIds: number[]) => {
+    setManualItems((prev) => [...prev, ...lines]);
+    toast.success(
+      `Imported ${lines.length} Fabric Item Line${lines.length === 1 ? '' : 's'} from ${importedDraftIds.length} Set Fabric Draft${importedDraftIds.length === 1 ? '' : 's'}`
+    );
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !selectedOrgId || availableSetFabricDrafts.length === 0) return;
+    const params = new URLSearchParams(window.location.search);
+    const idsParam = params.get('importDraftIds');
+    if (!idsParam || autoImportedRef.current === `${selectedOrgId}:${idsParam}`) return;
+    const targetIds = idsParam
+      .split(',')
+      .map((s) => parseInt(s.trim(), 10))
+      .filter((n) => !Number.isNaN(n));
+    if (targetIds.length === 0) return;
+    const matched = availableSetFabricDrafts.filter((d) => targetIds.includes(d.id));
+    if (matched.length === 0) return;
+    autoImportedRef.current = `${selectedOrgId}:${idsParam}`;
+    const lines = consolidateSetFabricDraftsToLines(matched, fabricsList);
+    if (lines.length > 0) {
+      setManualItems((prev) => [...prev, ...lines]);
+      toast.success(`Loaded ${lines.length} Fabric Item Line(s) from Set Fabric Drafts`);
+    }
+  }, [selectedOrgId, availableSetFabricDrafts, fabricsList]);
 
   const handleFetchSelectedMembers = ({
     quotation,
@@ -1586,6 +1633,8 @@ Forma Apparels Co.`;
             onSelectPreviousOrder={handleSelectPreviousOrder}
             onOpenPreviousOrdersModal={() => setIsPrevOrdersModalOpen(true)}
             fetchedMembersCount={selectedOrderMembers.length}
+            onOpenSetFabricDraftsModal={() => setIsSetFabricDraftsModalOpen(true)}
+            setFabricDraftsCount={availableSetFabricDrafts.length}
             projectStartDate={projectStartDate}
             setProjectStartDate={setProjectStartDate}
             deliveryDate={deliveryDate}
@@ -1634,6 +1683,8 @@ Forma Apparels Co.`;
                 hsnList={hsnList}
                 isTaxInclusive={isTaxInclusive}
                 setIsTaxInclusive={setIsTaxInclusive}
+                onOpenSetFabricDraftsModal={() => setIsSetFabricDraftsModalOpen(true)}
+                setFabricDraftsCount={availableSetFabricDrafts.length}
               />
 
               {/* PRICE BREAKDOWN BELOW ITEM LINES */}
@@ -1790,6 +1841,15 @@ Forma Apparels Co.`;
           await handleSelectPreviousOrder({ id: quotationId });
         }}
         onFetchSelectedMembers={handleFetchSelectedMembers}
+      />
+
+      <SetFabricDraftsImportModal
+        isOpen={isSetFabricDraftsModalOpen}
+        onClose={() => setIsSetFabricDraftsModalOpen(false)}
+        orgId={selectedOrgId}
+        orgName={organizations.find((o) => String(o.id) === String(selectedOrgId))?.name}
+        fabricsList={fabricsList}
+        onImportDrafts={handleImportSetFabricDrafts}
       />
     </div>
   );

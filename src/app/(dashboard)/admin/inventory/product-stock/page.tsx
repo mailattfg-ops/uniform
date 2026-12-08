@@ -6,6 +6,7 @@ import toast from '@/components/ui/toast';
 import { Loader2, SlidersHorizontal } from 'lucide-react';
 import { DataTable, Column } from '@/components/ui/DataTable';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import { BranchSelectorBar, BranchOption } from '@/components/inventory/BranchSelectorBar';
 // Shared with the Readymades Items table (/admin/products) so names and type resolution match exactly
 import { getProductDisplayName, parseMaterialsField as parseProductMaterials } from '@/app/(dashboard)/admin/products/page';
 import { getGarmentDimensions, normalizeSize } from '@/lib/sizing';
@@ -94,6 +95,8 @@ export default function ProductStockPage() {
   const [productTypes, setProductTypes] = useState<any[]>([]);
   const [dresses, setDresses] = useState<any[]>([]);
   const [genders, setGenders] = useState<any[]>([]);
+  const [branches, setBranches] = useState<BranchOption[]>([]);
+  const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
 
   // Modal states
   const [matrixProduct, setMatrixProduct] = useState<Product | null>(null);
@@ -109,7 +112,8 @@ export default function ProductStockPage() {
   const fetchStockData = async () => {
     setIsLoading(true);
     try {
-      const res = await api.get('/inventory/stock');
+      const res = await api.get('/inventory/stock', { params: { branch_id: selectedBranchId } });
+      if (Array.isArray(res.data?.branches)) setBranches(res.data.branches);
       const allProducts: any[] = res.data?.products || [];
       // Strictly show Readymade (Trade) products; manufactured custom items and accessories are excluded
       const tradeProducts = allProducts.filter((p: any) => {
@@ -130,6 +134,9 @@ export default function ProductStockPage() {
 
   useEffect(() => {
     fetchStockData();
+  }, [selectedBranchId]);
+
+  useEffect(() => {
     // Loaded the same way as the Items table (failures fall back to empty lists)
     Promise.all([
       api.get('/product-types').catch(() => ({ data: [] })),
@@ -185,6 +192,7 @@ export default function ProductStockPage() {
             const payload = {
               product_id: selectedProduct.id,
               size: sz,
+              branch_id: selectedBranchId !== 'all' ? Number(selectedBranchId) : undefined,
               quantity_delta: adj.quantity_delta,
               low_stock_threshold: adj.low_stock_threshold
             };
@@ -206,6 +214,7 @@ export default function ProductStockPage() {
         const payload: any = {
           product_id: selectedProduct.id,
           size: adjustingSize,
+          branch_id: selectedBranchId !== 'all' ? Number(selectedBranchId) : undefined,
           quantity_delta: physicalDelta,
           low_stock_threshold: newThreshold
         };
@@ -438,6 +447,13 @@ export default function ProductStockPage() {
           Finished Garments Procured For Trade / Resale
         </p>
       </div>
+
+      <BranchSelectorBar
+        branches={branches}
+        selectedBranchId={selectedBranchId}
+        onChange={setSelectedBranchId}
+        summaryLabel={`Articles: ${products.length}`}
+      />
 
       <DataTable
         columns={columns}

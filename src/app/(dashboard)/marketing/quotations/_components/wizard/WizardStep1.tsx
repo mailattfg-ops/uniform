@@ -29,6 +29,8 @@ interface WizardStep1Props {
   onSelectPreviousOrder: (order: any) => void;
   onOpenPreviousOrdersModal?: () => void;
   fetchedMembersCount?: number;
+  onOpenSetFabricDraftsModal?: () => void;
+  setFabricDraftsCount?: number;
   projectStartDate?: string;
   setProjectStartDate?: (date: string) => void;
   deliveryDate?: string;
@@ -58,6 +60,8 @@ export default function WizardStep1({
   onSelectPreviousOrder,
   onOpenPreviousOrdersModal,
   fetchedMembersCount = 0,
+  onOpenSetFabricDraftsModal,
+  setFabricDraftsCount = 0,
   projectStartDate = '',
   setProjectStartDate,
   deliveryDate = '',
@@ -224,21 +228,38 @@ export default function WizardStep1({
             </p>
           </div>
 
-          <button
-            type="button"
-            disabled={!selectedOrgId}
-            onClick={() => {
-              if (onOpenPreviousOrdersModal) {
-                onOpenPreviousOrdersModal();
-              } else if (previousOrders.length > 0) {
-                onSelectPreviousOrder(previousOrders[0]);
-              }
-            }}
-            className="px-5 py-3 rounded-xl bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 shadow-md shadow-[#C82A2B]/20 disabled:opacity-40 cursor-pointer shrink-0 transition-all"
-          >
-            <ShoppingBag size={15} />
-            <span>View Previous Sales Orders</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onOpenSetFabricDraftsModal && (
+              <button
+                type="button"
+                disabled={!selectedOrgId}
+                onClick={onOpenSetFabricDraftsModal}
+                className="px-4 py-3 rounded-xl bg-white hover:bg-zinc-100 text-zinc-900 border border-zinc-300 text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 disabled:opacity-40 cursor-pointer shrink-0 transition-all"
+              >
+                <span>Fetch Set Fabric Drafts</span>
+                {setFabricDraftsCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] bg-amber-100 text-amber-800">
+                    {setFabricDraftsCount}
+                  </span>
+                )}
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={!selectedOrgId}
+              onClick={() => {
+                if (onOpenPreviousOrdersModal) {
+                  onOpenPreviousOrdersModal();
+                } else if (previousOrders.length > 0) {
+                  onSelectPreviousOrder(previousOrders[0]);
+                }
+              }}
+              className="px-5 py-3 rounded-xl bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 shadow-md shadow-[#C82A2B]/20 disabled:opacity-40 cursor-pointer shrink-0 transition-all"
+            >
+              <ShoppingBag size={15} />
+              <span>View Previous Sales Orders</span>
+            </button>
+          </div>
         </div>
       </div>
 

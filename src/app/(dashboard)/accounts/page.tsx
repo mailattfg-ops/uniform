@@ -22,19 +22,22 @@ export default function AccountsDashboardPage() {
   const [invoices, setInvoices] = useState<any[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
   const [companyData, setCompanyData] = useState<any>(null);
+  const [grns, setGrns] = useState<any[]>([]);
 
   const fetchAccountsData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [invRes, payRes, compRes] = await Promise.allSettled([
+      const [invRes, payRes, compRes, grnRes] = await Promise.allSettled([
         api.get('/invoices'),
         api.get('/payments'),
-        api.get('/company-settings')
+        api.get('/company-settings'),
+        api.get('/grns'),
       ]);
 
       if (invRes.status === 'fulfilled') setInvoices(invRes.value.data || []);
       if (payRes.status === 'fulfilled') setPayments(payRes.value.data || []);
       if (compRes.status === 'fulfilled') setCompanyData(compRes.value.data || null);
+      if (grnRes.status === 'fulfilled') setGrns(grnRes.value.data || []);
     } catch (err) {
       console.error('Failed to load accounts telemetry', err);
     } finally {
@@ -142,7 +145,40 @@ export default function AccountsDashboardPage() {
         />
       </DashboardCardGroup>
 
-      {/* Group 3: Company Profile & Banking */}
+      {/* Group 3: GRN Verification & Approval */}
+      <DashboardCardGroup
+        title="Vendor Bill Verification & GRN Approval"
+        description="Cross-check Purchase GRN entries against vendor bills, fill pricing/taxes, and approve to credit branch stock."
+        icon={CheckCircle2}
+        targetHref="/accounts/grn-approval"
+        targetLabel="Review Pending GRNs"
+        columns="3"
+        badge="Inward Stock Control"
+      >
+        <DashboardStatCard
+          label="Pending Approval"
+          value={isLoading ? '—' : grns.filter((g: any) => g.status === 'Pending Accounts Approval').length}
+          subValue="Awaiting vendor bill verification"
+          icon={Clock}
+          variant="amber"
+        />
+        <DashboardStatCard
+          label="Approved & Stock Posted"
+          value={isLoading ? '—' : grns.filter((g: any) => g.status === 'Approved').length}
+          subValue="Credited to branch lump stock"
+          icon={CheckCircle2}
+          variant="emerald"
+        />
+        <DashboardStatCard
+          label="Total GRN Bill Value"
+          value={isLoading ? '—' : `₹${grns.filter((g: any) => g.status === 'Approved').reduce((s: number, g: any) => s + (parseFloat(g.vendor_bill_amount) || 0), 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}
+          subValue="Approved vendor inward bills"
+          icon={Receipt}
+          variant="teal"
+        />
+      </DashboardCardGroup>
+
+      {/* Group 4: Company Profile & Banking */}
       <DashboardCardGroup
         title="Company Bank & Profile"
         description="Official corporate credentials, GSTIN, registered head office, and authorized banking accounts."

@@ -107,6 +107,7 @@ const modules: ModuleItem[] = [
     subsections: [
       { label: 'Vendors Manager', href: '/admin/vendors' },
       { label: 'Purchase Orders (PO)', href: '/admin/purchase-orders' },
+      { label: 'GRN Entry', href: '/purchase/grn' },
       { label: 'Purchase Bills & Receives', href: '/coming-soon?feature=Purchase%20Bills%20%26%20Receives&module=Purchase' },
     ]
   },
@@ -122,6 +123,7 @@ const modules: ModuleItem[] = [
     subsections: [
       { label: 'Customer Invoices', href: '/billing/invoices' },
       { label: 'Customer Payments', href: '/marketing/initial-payment' },
+      { label: 'GRN Verification & Approval', href: '/accounts/grn-approval' },
       { label: 'HSN Management', href: '/accounts/hsn' },
       { label: 'Vendor Payments & Expenses', href: '/coming-soon?feature=Vendor%20Payments%20%26%20Expenses&module=Accounts' },
       { label: 'Company Bank & Profile', href: '/admin/company' },
@@ -255,6 +257,7 @@ const SUB_PERMISSION_MAP: Record<string, string[]> = {
   'Vendors Manager': ['manage_vendors', 'view_vendors', 'manage_system', 'manage_inventory'],
   'Purchase Orders (PO)': ['manage_purchase_orders', 'manage_system', 'manage_inventory'],
   'Purchase Orders': ['manage_purchase_orders', 'manage_system', 'manage_inventory'],
+  'GRN Entry': ['manage_purchase_bills', 'manage_purchase_orders', 'manage_inventory', 'manage_system'],
   'Purchase Bills & Receives': ['manage_purchase_bills', 'manage_system', 'manage_inventory'],
 
   // Factory
@@ -266,6 +269,7 @@ const SUB_PERMISSION_MAP: Record<string, string[]> = {
   'Customer Invoices': ['manage_invoices', 'view_invoices', 'manage_system'],
   'Customer Payments': ['manage_payments', 'manage_invoices', 'manage_system'],
   'Initial Payment': ['manage_payments', 'manage_invoices', 'manage_system'],
+  'GRN Verification & Approval': ['manage_invoices', 'manage_payments', 'manage_expenses', 'manage_system'],
   'Vendor Payments & Expenses': ['manage_expenses', 'manage_system'],
   'Company Bank & Profile': ['manage_company_bank', 'manage_system'],
   'Company Profile & Bank': ['manage_company_bank', 'manage_system'],

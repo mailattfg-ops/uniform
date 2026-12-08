@@ -6,6 +6,7 @@ import toast from '@/components/ui/toast';
 import { ChevronRight, RotateCcw, X } from 'lucide-react';
 import { DataTable, Column } from '@/components/ui/DataTable';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import { BranchSelectorBar, BranchOption } from '@/components/inventory/BranchSelectorBar';
 
 type StockStatus = 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
 const STATUS_META: Record<StockStatus, { label: string; pill: string; text: string; row: string }> = {
@@ -123,6 +124,8 @@ export default function AccessoriesStockPage() {
   const [filterColour, setFilterColour] = useState('ALL');
   const [filterShade, setFilterShade] = useState('ALL');
   const [filterSize, setFilterSize] = useState('ALL');
+  const [branches, setBranches] = useState<BranchOption[]>([]);
+  const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
 
   // Adjustment Modal
   const [selectedAccessory, setSelectedAccessory] = useState<Product | null>(null);
@@ -137,10 +140,11 @@ export default function AccessoriesStockPage() {
     setIsLoading(true);
     try {
       const [res, catRes, masterRes] = await Promise.all([
-        api.get('/inventory/stock'),
+        api.get('/inventory/stock', { params: { branch_id: selectedBranchId } }),
         api.get('/inventory/accessory-categories').catch(() => ({ data: [] })),
         api.get('/art-number-hub/master-data').catch(() => ({ data: { genders: [] } }))
       ]);
+      if (Array.isArray(res.data?.branches)) setBranches(res.data.branches);
       const allProducts: any[] = res.data?.products || [];
 
       // Filter strictly for accessories
@@ -172,7 +176,7 @@ export default function AccessoriesStockPage() {
 
   useEffect(() => {
     fetchStockData();
-  }, []);
+  }, [selectedBranchId]);
 
   // Same category resolution as the Accessories Items page
   const extractCategoryName = (item: Product): string => {
@@ -377,6 +381,7 @@ export default function AccessoriesStockPage() {
       const payload = {
         product_id: selectedAccessory.id,
         size: adjustingSize,
+        branch_id: selectedBranchId !== 'all' ? Number(selectedBranchId) : undefined,
         quantity_delta: finalDelta,
         low_stock_threshold: newThreshold
       };
@@ -456,6 +461,13 @@ export default function AccessoriesStockPage() {
           Finished Stock Tracking for Ties, Belts, Socks, Badges & Crests
         </p>
       </div>
+
+      <BranchSelectorBar
+        branches={branches}
+        selectedBranchId={selectedBranchId}
+        onChange={setSelectedBranchId}
+        summaryLabel={`Items: ${accessories.length}`}
+      />
 
       <DataTable
         columns={columns}

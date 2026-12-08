@@ -1,21 +1,44 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   Scissors,
   Plus,
   Trash2,
   Edit2,
   CheckCircle2,
-  FileText,
   X,
   Users,
   ArrowRight,
   Loader2,
+  Info,
+  Layers,
+  Tag,
 } from 'lucide-react';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
 import { formatFabricDisplayName } from '@/lib/fabricFormatter';
+import { useArtGenders, matchesGenderValue } from '@/lib/artGenders';
+import { convertFabricMetersByWidth } from '@/app/(dashboard)/marketing/quotations/_lib/fabricWidthConverter';
+
+interface AdditionalFabricRow {
+  fabric_id: string;
+  fabric_name?: string;
+  base_meters_58?: number;
+  meters_per_piece: number;
+  rate_per_meter: number;
+  length_source?: 'matrix' | 'default' | 'manual';
+}
+
+interface TrimRow {
+  trim_id: string;
+  trim_name: string;
+  category?: string;
+  uom: string;
+  qty_per_piece: number;
+  unit_price: number;
+}
 
 interface ComponentRow {
   product_id?: number | string | null;
@@ -23,6 +46,13 @@ interface ComponentRow {
   product_name: string;
   pieces_per_set: number;
   meters_per_piece: number;
+  base_meters_58?: number;
+  length_source?: 'matrix' | 'default' | 'manual';
+  fabric_id?: string;
+  fabric_name?: string;
+  rate_per_meter?: number;
+  additional_fabrics?: AdditionalFabricRow[];
+  trims?: TrimRow[];
 }
 
 interface SetFabricDraft {
@@ -30,7 +60,7 @@ interface SetFabricDraft {
   organization_id: number;
   department_id: number | null;
   department_name: string;
-  gender: 'All' | 'Male' | 'Female';
+  gender: string;
   draft_name: string;
   fabric_id: string;
   members_count: number;
@@ -54,29 +84,9 @@ interface DepartmentSetFabricSectionProps {
   presetDeptTrigger?: { deptId: string; nonce: number } | null;
 }
 
-function getStaticFabricRate(fab: any): number {
-  if (!fab) return 0;
-  return (
-    Number(
-      fab.selling_price ??
-        fab.rate ??
-        fab.price_per_meter ??
-        fab.unit_price ??
-        fab.average_rate ??
-        fab.cost_per_meter ??
-        0
-    ) || 0
-  );
-}
-
 function computeFabricRateFromSam(fab: any, inwardRates: any[], fabricMargins: any[]): number {
   if (!fab) return 0;
   const hasLatestSam = Number(fab.latest_sam) > 0;
-  const staticRate = getStaticFabricRate(fab);
-  if (!hasLatestSam && staticRate > 0) {
-    return Number(staticRate.toFixed(2));
-  }
-
   const sam = hasLatestSam ? Number(fab.latest_sam) : 6.777;
   const purchaseCost = sam * 24;
 
@@ -85,7 +95,12 @@ function computeFabricRateFromSam(fab: any, inwardRates: any[], fabricMargins: a
   let matchedCat = 'SHIRTING';
   if (cat.includes('SUIT') || cat.includes('BLAZER') || cat.includes('COAT') || (!cat && nameUpper.includes('SUIT'))) {
     matchedCat = 'SUITING';
-  } else if (cat.includes('BOTTOM') || cat.includes('PANT') || cat.includes('TROUSER') || (!cat && (nameUpper.includes('BOTTOM') || nameUpper.includes('PANT') || nameUpper.includes('TROUSER')))) {
+  } else if (
+    cat.includes('BOTTOM') ||
+    cat.includes('PANT') ||
+    cat.includes('TROUSER') ||
+    (!cat && (nameUpper.includes('BOTTOM') || nameUpper.includes('PANT') || nameUpper.includes('TROUSER')))
+  ) {
     matchedCat = 'BOTTOM';
   }
 
@@ -93,7 +108,7 @@ function computeFabricRateFromSam(fab: any, inwardRates: any[], fabricMargins: a
   const matchedTransport = (inwardRates || []).find(
     (r) => String(r.item || '').toUpperCase() === matchedCat && String(r.width || '').replace(/[^0-9]/g, '') === widthClean
   );
-  const transportCost = matchedTransport ? Number(matchedTransport.rate) : (matchedCat === 'SUITING' ? 4 : 2.5);
+  const transportCost = matchedTransport ? Number(matchedTransport.rate) : matchedCat === 'SUITING' ? 4 : 2.5;
 
   const retailDirect = (fabricMargins || []).find(
     (m) => String(m.sales_type || '').toUpperCase() === 'RETAIL' && String(m.customer_type || '').toUpperCase() === 'DIRECT'
@@ -102,7 +117,8 @@ function computeFabricRateFromSam(fab: any, inwardRates: any[], fabricMargins: a
   let marginPct = 100;
   if (retailDirect) {
     if (brandTier.includes('SEMI') && retailDirect.semi_branded != null) marginPct = Number(retailDirect.semi_branded);
-    else if (brandTier.includes('BRAND') && !brandTier.includes('NON') && retailDirect.branded != null) marginPct = Number(retailDirect.branded);
+    else if (brandTier.includes('BRAND') && !brandTier.includes('NON') && retailDirect.branded != null)
+      marginPct = Number(retailDirect.branded);
     else if (retailDirect.non_branded != null) marginPct = Number(retailDirect.non_branded);
   }
 
@@ -110,8 +126,16 @@ function computeFabricRateFromSam(fab: any, inwardRates: any[], fabricMargins: a
   return Number(computed.toFixed(2));
 }
 
-function resolveProductConsumption(prod: any, deptName?: string): number {
-  if (!prod) return 1.25;
+function convertForWidth(base58: number, fabricWidth?: string | number | null): number {
+  const converted = parseFloat(convertFabricMetersByWidth(base58, fabricWidth));
+  return isNaN(converted) || converted <= 0 ? base58 : converted;
+}
+
+function resolveProductConsumption(
+  prod: any,
+  deptName?: string
+): { meters: number; att1: number; att2: number; source: 'matrix' | 'default' } {
+  if (!prod) return { meters: 1.25, att1: 0, att2: 0, source: 'default' };
   const matrix = prod.class_fabric_consumption;
   let row: any = null;
   if (matrix && typeof matrix === 'object') {
@@ -123,24 +147,43 @@ function resolveProductConsumption(prod: any, deptName?: string): number {
       if (matchedKey) row = matrix[matchedKey];
     }
   }
-  return parseFloat(String(row?.main_fabric ?? prod.main_fabric ?? prod.main_fabric_meters ?? 1.25)) || 1.25;
+  const att1 = parseFloat(String(row?.attachment_fabric1 ?? prod.attachment_fabric1 ?? 0)) || 0;
+  const att2 = parseFloat(String(row?.attachment_fabric2 ?? prod.attachment_fabric2 ?? 0)) || 0;
+  if (row?.main_fabric && parseFloat(String(row.main_fabric)) > 0) {
+    return { meters: parseFloat(String(row.main_fabric)), att1, att2, source: 'matrix' };
+  }
+  const fallback = parseFloat(String(prod.main_fabric ?? prod.main_fabric_meters ?? 1.25)) || 1.25;
+  return { meters: fallback, att1, att2, source: 'default' };
 }
 
-function matchesProductGender(prodGender: string | null | undefined, targetGender: 'All' | 'Male' | 'Female'): boolean {
-  if (targetGender === 'All') return true;
-  const g = String(prodGender || '').trim().toLowerCase();
-  if (!g || g === 'unisex' || g === 'all' || g === 'common') return true;
-  if (targetGender === 'Male') return g === 'male' || g === 'm' || g === 'boy' || g === 'boys' || g === 'men';
-  if (targetGender === 'Female') return g === 'female' || g === 'f' || g === 'girl' || g === 'girls' || g === 'women';
-  return true;
+function isAccessoryOrTrade(p: any): boolean {
+  const cat = String(p?.category || '').toLowerCase();
+  const pType = String(p?.product_type_id || p?.product_type || p?.productType || '').toLowerCase();
+  const mat = String(p?.materials || '').toLowerCase();
+  return (
+    cat === 'accessories' ||
+    cat === 'trade_readymade' ||
+    cat === 'readymade_trade' ||
+    pType === 'accessories' ||
+    pType === 'trade_readymade' ||
+    pType === 'readymade_trade' ||
+    mat.includes('[producttype: accessories]') ||
+    mat.includes('[producttype: trade_readymade]') ||
+    mat.includes('[producttype: readymade_trade]')
+  );
 }
 
-function matchesGender(entityGender: string | null | undefined, targetGender: 'All' | 'Male' | 'Female'): boolean {
-  if (targetGender === 'All') return true;
-  const g = String(entityGender || '').trim().toLowerCase();
-  if (targetGender === 'Male') return g === 'male' || g === 'm' || g === 'boy' || g === 'boys' || g === 'men';
-  if (targetGender === 'Female') return g === 'female' || g === 'f' || g === 'girl' || g === 'girls' || g === 'women';
-  return true;
+function matchesProductGender(prodGender: string | null | undefined, targetGender: string): boolean {
+  return matchesGenderValue(prodGender, targetGender, true);
+}
+
+function matchesGender(entityGender: string | null | undefined, targetGender: string): boolean {
+  return matchesGenderValue(entityGender, targetGender, false);
+}
+
+function genderLabel(g: string): string {
+  if (!g || g.toLowerCase() === 'all') return 'All / Unisex';
+  return g;
 }
 
 export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProps> = ({
@@ -151,10 +194,13 @@ export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProp
   onQuotationCreated,
   presetDeptTrigger,
 }) => {
+  const router = useRouter();
+  const { genders: artGenders } = useArtGenders();
   const [drafts, setDrafts] = useState<SetFabricDraft[]>([]);
   const [loading, setLoading] = useState(true);
   const [fabrics, setFabrics] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
+  const [trimsCatalog, setTrimsCatalog] = useState<any[]>([]);
   const [inwardRates, setInwardRates] = useState<any[]>([]);
   const [fabricMargins, setFabricMargins] = useState<any[]>([]);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -164,30 +210,41 @@ export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProp
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingDraft, setEditingDraft] = useState<SetFabricDraft | null>(null);
   const [deptId, setDeptId] = useState<string>('');
-  const [gender, setGender] = useState<'All' | 'Male' | 'Female'>('All');
-  const [draftName, setDraftName] = useState('');
-  const [fabricId, setFabricId] = useState('');
+  const [gender, setGender] = useState<string>('All');
   const [membersCount, setMembersCount] = useState<number>(1);
-  const [setsPerMember, setSetsPerMember] = useState<number>(1);
-  const [ratePerMeter, setRatePerMeter] = useState<number>(0);
+  const [hoveredInfoIdx, setHoveredInfoIdx] = useState<number | null>(null);
   const [components, setComponents] = useState<ComponentRow[]>([
-    { product_name: 'Shirt', pieces_per_set: 1, meters_per_piece: 1.5 },
+    {
+      product_name: 'Shirt',
+      pieces_per_set: 1,
+      meters_per_piece: 1.25,
+      length_source: 'default',
+      fabric_id: '',
+      rate_per_meter: 0,
+      additional_fabrics: [],
+      trims: [],
+    },
   ]);
   const [isSaving, setIsSaving] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [draftRes, fabRes, prodRes, inwardRes, marginRes] = await Promise.allSettled([
+      const [draftRes, fabRes, prodRes, trimRes, inwardRes, marginRes] = await Promise.allSettled([
         api.get(`/set-fabric-drafts?organization_id=${organizationId}`),
         api.get('/inventory/fabrics'),
         api.get('/products'),
+        api.get('/inventory/trims'),
         api.get('/sam-management/fabric/inward-transportation'),
         api.get('/sam-management/fabric/margins'),
       ]);
       if (draftRes.status === 'fulfilled') setDrafts(draftRes.value.data || []);
       if (fabRes.status === 'fulfilled') setFabrics(fabRes.value.data || []);
-      if (prodRes.status === 'fulfilled') setProducts(prodRes.value.data || []);
+      if (prodRes.status === 'fulfilled') {
+        const allProds = prodRes.value.data || [];
+        setProducts(allProds.filter((p: any) => !isAccessoryOrTrade(p)));
+      }
+      if (trimRes.status === 'fulfilled') setTrimsCatalog(trimRes.value.data || []);
       if (inwardRes.status === 'fulfilled') setInwardRates(inwardRes.value.data || []);
       if (marginRes.status === 'fulfilled') setFabricMargins(marginRes.value.data || []);
     } catch {
@@ -197,44 +254,70 @@ export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProp
     }
   }, [organizationId]);
 
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
   const getFabricRate = useCallback(
     (fab: any) => computeFabricRateFromSam(fab, inwardRates, fabricMargins),
     [inwardRates, fabricMargins]
   );
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  const computeMatchingMembers = useCallback(
-    (targetDeptId: string, targetGender: 'All' | 'Male' | 'Female') => {
-      const matching = (entities || []).filter((e) => {
-        const deptObj = departments.find((d) => String(d.id) === String(targetDeptId));
-        const isMain = (deptObj?.name || '').trim().toLowerCase() === 'main';
+  const countMembersForDeptAndGender = useCallback(
+    (targetDeptId: string, targetGender: string) => {
+      const deptObj = departments.find((d) => String(d.id) === String(targetDeptId));
+      const isMain = (deptObj?.name || '').trim().toLowerCase() === 'main';
+      return (entities || []).filter((e) => {
         const deptMatches =
           String(e.department_id || '') === String(targetDeptId) || (isMain && !e.department_id);
         return deptMatches && matchesGender(e.gender, targetGender);
-      });
-      return Math.max(1, matching.length);
+      }).length;
     },
     [entities, departments]
   );
 
-  const openCreateModal = useCallback((presetDeptId?: string) => {
-    const initialDept = presetDeptId || (departments[0] ? String(departments[0].id) : '');
-    const deptObj = departments.find((d) => String(d.id) === initialDept);
-    setEditingDraft(null);
-    setDeptId(initialDept);
-    setGender('All');
-    setDraftName(deptObj ? `${deptObj.name} — Set Fabric Kit` : 'Set Fabric Kit');
-    const defaultFab = fabrics[0];
-    setFabricId(defaultFab ? String(defaultFab.id) : '');
-    setRatePerMeter(getFabricRate(defaultFab));
-    setMembersCount(computeMatchingMembers(initialDept, 'All'));
-    setSetsPerMember(1);
-    setComponents([{ product_name: 'Shirt', pieces_per_set: 1, meters_per_piece: 1.5 }]);
-    setIsModalOpen(true);
-  }, [departments, fabrics, computeMatchingMembers, getFabricRate]);
+  const getAvailableGenders = useCallback(
+    (targetDeptId: string): string[] => {
+      const list = artGenders
+        .map((ag) => ag.name)
+        .filter((name) => countMembersForDeptAndGender(targetDeptId, name) > 0);
+      if (list.length > 1 || list.length === 0) list.push('All');
+      return list;
+    },
+    [artGenders, countMembersForDeptAndGender]
+  );
+
+  const openCreateModal = useCallback(
+    (presetDeptId?: string, presetGender?: string) => {
+      const initialDept = presetDeptId || (departments[0] ? String(departments[0].id) : '');
+      const avail = getAvailableGenders(initialDept);
+      const resolvedGender = presetGender && avail.includes(presetGender) ? presetGender : avail[0];
+      const defaultFab = fabrics[0];
+      const defaultFabId = defaultFab ? String(defaultFab.id) : '';
+      const defaultFabRate = getFabricRate(defaultFab);
+      setEditingDraft(null);
+      setDeptId(initialDept);
+      setGender(resolvedGender);
+      setHoveredInfoIdx(null);
+      setMembersCount(Math.max(1, countMembersForDeptAndGender(initialDept, resolvedGender)));
+      setComponents([
+        {
+          product_name: 'Shirt',
+          pieces_per_set: 1,
+          meters_per_piece: convertForWidth(1.25, defaultFab?.width),
+          base_meters_58: 1.25,
+          length_source: 'default',
+          fabric_id: defaultFabId,
+          fabric_name: defaultFab ? formatFabricDisplayName(defaultFab) : '',
+          rate_per_meter: defaultFabRate,
+          additional_fabrics: [],
+          trims: [],
+        },
+      ]);
+      setIsModalOpen(true);
+    },
+    [departments, fabrics, countMembersForDeptAndGender, getAvailableGenders, getFabricRate]
+  );
 
   useEffect(() => {
     if (presetDeptTrigger && presetDeptTrigger.nonce > 0) {
@@ -246,41 +329,57 @@ export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProp
     setEditingDraft(d);
     setDeptId(d.department_id ? String(d.department_id) : 'main');
     setGender(d.gender || 'All');
-    setDraftName(d.draft_name);
-    setFabricId(String(d.fabric_id));
     setMembersCount(d.members_count);
-    setSetsPerMember(d.sets_per_member);
-    setRatePerMeter(Number(d.rate_per_meter || 0));
+    setHoveredInfoIdx(null);
+    const fallbackFab = fabrics.find((f) => String(f.id) === String(d.fabric_id));
     setComponents(
       Array.isArray(d.components) && d.components.length > 0
-        ? d.components
-        : [{ product_name: 'Shirt', pieces_per_set: 1, meters_per_piece: 1.5 }]
+        ? d.components.map((c) => ({
+            ...c,
+            fabric_id: c.fabric_id || String(d.fabric_id || ''),
+            rate_per_meter: c.rate_per_meter ?? Number(d.rate_per_meter || getFabricRate(fallbackFab) || 0),
+            additional_fabrics: Array.isArray(c.additional_fabrics) ? c.additional_fabrics : [],
+            trims: Array.isArray(c.trims) ? c.trims : [],
+          }))
+        : [
+            {
+              product_name: 'Shirt',
+              pieces_per_set: 1,
+              meters_per_piece: 1.25,
+              length_source: 'default',
+              fabric_id: String(d.fabric_id || ''),
+              rate_per_meter: Number(d.rate_per_meter || 0),
+              additional_fabrics: [],
+              trims: [],
+            },
+          ]
     );
     setIsModalOpen(true);
   };
 
-  const handleDeptOrGenderChange = (nextDeptId: string, nextGender: 'All' | 'Male' | 'Female') => {
+  const handleDeptOrGenderChange = (nextDeptId: string, nextGender: string) => {
+    const avail = getAvailableGenders(nextDeptId);
+    const resolvedGender = avail.includes(nextGender) ? nextGender : avail[0];
     setDeptId(nextDeptId);
-    setGender(nextGender);
+    setGender(resolvedGender);
+    if (!editingDraft) {
+      setMembersCount(Math.max(1, countMembersForDeptAndGender(nextDeptId, resolvedGender)));
+    }
     const deptObj = departments.find((d) => String(d.id) === String(nextDeptId));
     const nextDeptName = deptObj?.name || '';
-    if (!editingDraft) {
-      setMembersCount(computeMatchingMembers(nextDeptId, nextGender));
-      if (deptObj) {
-        setDraftName(
-          nextGender === 'All'
-            ? `${deptObj.name} — Set Fabric Kit`
-            : `${deptObj.name} (${nextGender}) — Set Fabric Kit`
-        );
-      }
-    }
-    // Re-resolve matrix fabric lengths for selected products when department changes
     setComponents((prev) =>
       prev.map((row) => {
-        if (!row.product_id) return row;
+        if (!row.product_id || row.length_source === 'manual') return row;
         const prod = products.find((p) => String(p.id) === String(row.product_id));
         if (!prod) return row;
-        return { ...row, meters_per_piece: resolveProductConsumption(prod, nextDeptName) };
+        const resolved = resolveProductConsumption(prod, nextDeptName);
+        const fab = fabrics.find((f) => String(f.id) === String(row.fabric_id));
+        return {
+          ...row,
+          base_meters_58: resolved.meters,
+          meters_per_piece: convertForWidth(resolved.meters, fab?.width),
+          length_source: resolved.source,
+        };
       })
     );
   };
@@ -290,45 +389,67 @@ export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProp
     [products, gender]
   );
 
-  const metersPerSet = useMemo(
-    () =>
-      components.reduce(
-        (sum, c) => sum + Math.max(1, Number(c.pieces_per_set) || 1) * (Number(c.meters_per_piece) || 0),
-        0
-      ),
-    [components]
-  );
+  // Compute totals across all garments (main fabric + additional fabrics + trims)
+  const summaryStats = useMemo(() => {
+    let metersPerPerson = 0;
+    let fabricCostPerPerson = 0;
+    let trimCostPerPerson = 0;
 
-  const totalMeters = useMemo(
-    () => Number((Math.max(1, membersCount) * Math.max(1, setsPerMember) * metersPerSet).toFixed(2)),
-    [membersCount, setsPerMember, metersPerSet]
-  );
+    for (const c of components) {
+      const pcs = Math.max(1, Number(c.pieces_per_set) || 1);
+      const mainM = pcs * (Number(c.meters_per_piece) || 0);
+      metersPerPerson += mainM;
+      fabricCostPerPerson += mainM * (Number(c.rate_per_meter) || 0);
 
-  const handleSaveDraft = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!fabricId) {
-      toast.error('Please select a fabric');
-      return;
-    }
-    if (metersPerSet <= 0) {
-      toast.error('Please enter meters per piece > 0');
-      return;
+      for (const af of c.additional_fabrics || []) {
+        const afM = pcs * (Number(af.meters_per_piece) || 0);
+        metersPerPerson += afM;
+        fabricCostPerPerson += afM * (Number(af.rate_per_meter) || 0);
+      }
+
+      for (const tr of c.trims || []) {
+        trimCostPerPerson += pcs * (Number(tr.qty_per_piece) || 0) * (Number(tr.unit_price) || 0);
+      }
     }
 
+    const safeMembers = Math.max(1, membersCount);
+    const totalMeters = Number((safeMembers * metersPerPerson).toFixed(2));
+    const totalValue = Number((safeMembers * (fabricCostPerPerson + trimCostPerPerson)).toFixed(2));
+    return { metersPerPerson, totalMeters, totalValue, trimCostPerPerson: Number((safeMembers * trimCostPerPerson).toFixed(2)) };
+  }, [components, membersCount]);
+
+  const saveDraftInternal = async (addAnotherGender: boolean) => {
+    const primaryFabId = components.find((c) => c.fabric_id)?.fabric_id || fabrics[0]?.id;
+    if (!primaryFabId) {
+      toast.error('Please assign a fabric to at least one garment');
+      return;
+    }
+    if (summaryStats.metersPerPerson <= 0) {
+      toast.error('Please select at least one garment with length > 0');
+      return;
+    }
+
+    const primaryComp = components.find((c) => c.fabric_id) || components[0];
     const deptObj = departments.find((d) => String(d.id) === String(deptId));
+    const deptName = deptObj?.name || 'Main';
+    const autoTitle = gender === 'All' ? `${deptName} — Uniform Kit` : `${deptName} — ${genderLabel(gender)}`;
+
     setIsSaving(true);
     try {
       const payload = {
         organization_id: Number(organizationId),
         department_id: deptId && deptId !== 'main' ? Number(deptId) : null,
-        department_name: deptObj?.name || 'Main',
+        department_name: deptName,
         gender,
-        draft_name: draftName.trim() || 'Set Fabric Kit',
-        fabric_id: fabricId,
+        draft_name: autoTitle,
+        fabric_id: primaryFabId,
         members_count: membersCount,
-        sets_per_member: setsPerMember,
-        rate_per_meter: ratePerMeter,
-        components,
+        sets_per_member: editingDraft ? Math.max(1, Number(editingDraft.sets_per_member || 1)) : 1,
+        rate_per_meter: Number(primaryComp?.rate_per_meter || 0),
+        components: components.map((comp) => ({
+          ...comp,
+          additional_fabrics: comp.additional_fabrics || [],
+        })),
       };
 
       if (editingDraft) {
@@ -336,10 +457,18 @@ export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProp
         toast.success('Set Fabric Draft updated');
       } else {
         await api.post('/set-fabric-drafts', payload);
-        toast.success('Set Fabric Draft saved');
+        toast.success(`Saved ${autoTitle}`);
       }
-      setIsModalOpen(false);
       await loadData();
+
+      if (addAnotherGender && !editingDraft) {
+        const nonAll = getAvailableGenders(deptId).filter((g) => g !== 'All');
+        const curIdx = nonAll.indexOf(gender);
+        const nextGender = nonAll[(curIdx + 1) % Math.max(1, nonAll.length)] || nonAll[0] || 'All';
+        handleDeptOrGenderChange(deptId, nextGender);
+      } else {
+        setIsModalOpen(false);
+      }
     } catch (err: any) {
       toast.error(err?.response?.data?.error || 'Failed to save draft');
     } finally {
@@ -362,40 +491,59 @@ export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProp
     if (selectedIds.length === 0) return;
     setIsConverting(true);
     try {
-      const res = await api.post('/set-fabric-drafts/convert-to-quotation', {
-        organization_id: Number(organizationId),
-        draft_ids: selectedIds,
-      });
-      toast.success(`Converted to Quotation ${res.data?.quotation_no || ''} (Total Fabric Qty Only)`);
-      setSelectedIds([]);
-      await loadData();
-      if (res.data?.quotation_id && onQuotationCreated) {
-        onQuotationCreated(res.data.quotation_id);
-      }
-    } catch (err: any) {
-      toast.error(err?.response?.data?.error || 'Failed to convert drafts to quotation');
+      const idsParam = selectedIds.join(',');
+      router.push(`/marketing/quotations?action=create&orgId=${organizationId}&importDraftIds=${idsParam}`);
     } finally {
       setIsConverting(false);
     }
   };
 
   const unconvertedDrafts = drafts.filter((d) => d.status === 'Draft');
+  const currentDeptName = departments.find((d) => String(d.id) === String(deptId))?.name || 'Department';
+
+  const groupedDrafts = useMemo(() => {
+    const map = new Map<string, SetFabricDraft[]>();
+    for (const d of drafts) {
+      const key = d.department_name || 'Main';
+      if (!map.has(key)) map.set(key, []);
+      map.get(key)!.push(d);
+    }
+    return Array.from(map.entries());
+  }, [drafts]);
 
   return (
     <div className="bg-white p-6 rounded-[2rem] border border-zinc-100 shadow-sm space-y-4">
+      {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h4 className="text-sm font-black text-zinc-900 flex items-center gap-2">
             <Scissors size={16} className="text-[#C82A2B]" />
-            Department Set Fabric Drafts (Gender-Wise Calculation)
+            Set Fabric Drafts
           </h4>
           <p className="text-xs text-zinc-500 mt-0.5">
-            Draft set fabric calculations per department &amp; gender, then convert to a Fabric-Only Quotation. Cutting &amp; packing will automatically split per person.
+            Calculate fabric per department &amp; gender, then convert selected drafts into a Fabric-Only Quotation.
           </p>
         </div>
 
         {!isClientUser && (
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {unconvertedDrafts.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setSelectedIds(
+                    unconvertedDrafts.every((d) => selectedIds.includes(d.id))
+                      ? []
+                      : unconvertedDrafts.map((d) => d.id)
+                  )
+                }
+                className="h-9 px-3 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-[10px] font-black uppercase tracking-wider cursor-pointer"
+              >
+                {unconvertedDrafts.every((d) => selectedIds.includes(d.id))
+                  ? 'Deselect All'
+                  : `Select All (${unconvertedDrafts.length})`}
+              </button>
+            )}
             {selectedIds.length > 0 && (
               <button
                 type="button"
@@ -404,7 +552,7 @@ export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProp
                 className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
               >
                 {isConverting ? <Loader2 size={13} className="animate-spin" /> : <ArrowRight size={13} />}
-                Convert Selected ({selectedIds.length}) to Quotation
+                Add to Quotation ({selectedIds.length})
               </button>
             )}
             <button
@@ -419,150 +567,153 @@ export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProp
         )}
       </div>
 
+      {/* Scannable Department Cards */}
       {loading ? (
         <div className="py-6 text-center text-xs text-zinc-400 font-bold">Loading set fabric drafts...</div>
-      ) : drafts.length === 0 ? (
+      ) : groupedDrafts.length === 0 ? (
         <div className="py-8 text-center bg-zinc-50/70 rounded-2xl border border-dashed border-zinc-200 text-xs text-zinc-500">
-          No set fabric drafts created yet. Click <strong>New Set Fabric Draft</strong> to calculate fabric by department &amp; gender.
+          No set fabric drafts yet. Click <strong>Set Fabric</strong> on any department row above to start.
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-zinc-100 text-[10px] font-black uppercase tracking-wider text-zinc-400">
-                <th className="py-2.5 px-2 w-8">
-                  {unconvertedDrafts.length > 0 && (
-                    <input
-                      type="checkbox"
-                      checked={
-                        unconvertedDrafts.length > 0 &&
-                        unconvertedDrafts.every((d) => selectedIds.includes(d.id))
-                      }
-                      onChange={(e) =>
-                        setSelectedIds(e.target.checked ? unconvertedDrafts.map((d) => d.id) : [])
-                      }
-                      className="accent-[#C82A2B]"
-                    />
-                  )}
-                </th>
-                <th className="py-2.5 px-2">Draft / Kit</th>
-                <th className="py-2.5 px-2">Department</th>
-                <th className="py-2.5 px-2">Gender</th>
-                <th className="py-2.5 px-2">Fabric</th>
-                <th className="py-2.5 px-2 text-right">People × Sets</th>
-                <th className="py-2.5 px-2 text-right">Total Fabric</th>
-                <th className="py-2.5 px-2 text-center">Status</th>
-                <th className="py-2.5 px-2 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-100">
-              {drafts.map((d) => {
-                const isConverted = d.status === 'Converted';
-                const checked = selectedIds.includes(d.id);
-                return (
-                  <tr key={d.id} className="hover:bg-zinc-50/70">
-                    <td className="py-2.5 px-2">
-                      {!isConverted && (
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() =>
-                            setSelectedIds((prev) =>
-                              checked ? prev.filter((x) => x !== d.id) : [...prev, d.id]
-                            )
-                          }
-                          className="accent-[#C82A2B]"
-                        />
-                      )}
-                    </td>
-                    <td className="py-2.5 px-2">
-                      <p className="font-bold text-zinc-900">{d.draft_name}</p>
-                      <p className="text-[10px] text-zinc-400">
-                        {(d.components || [])
-                          .map((c) => `${c.pieces_per_set}× ${c.product_name} (${c.meters_per_piece}m)`)
-                          .join(' + ')}
-                      </p>
-                    </td>
-                    <td className="py-2.5 px-2 font-semibold text-zinc-700">{d.department_name}</td>
-                    <td className="py-2.5 px-2">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                          d.gender === 'Male'
-                            ? 'bg-sky-50 text-sky-700 border border-sky-200'
-                            : d.gender === 'Female'
-                              ? 'bg-pink-50 text-pink-700 border border-pink-200'
-                              : 'bg-zinc-100 text-zinc-700 border border-zinc-200'
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {groupedDrafts.map(([deptName, deptDrafts]) => {
+            const deptTotalMeters = deptDrafts.reduce((s, d) => s + Number(d.total_meters || 0), 0);
+            return (
+              <div key={deptName} className="rounded-2xl border border-zinc-200 bg-zinc-50/50 p-4 space-y-3">
+                <div className="flex items-center justify-between border-b border-zinc-200/70 pb-2">
+                  <span className="text-xs font-black text-zinc-900">{deptName}</span>
+                  <span className="text-xs font-mono font-black text-[#C82A2B]">Total: {deptTotalMeters.toFixed(2)} m</span>
+                </div>
+
+                <div className="space-y-2">
+                  {deptDrafts.map((d) => {
+                    const isConverted = d.status === 'Converted';
+                    const checked = selectedIds.includes(d.id);
+                    const draftMultiplier = Math.max(1, Number(d.members_count || 1)) * Math.max(1, Number(d.sets_per_member || 1));
+                    const fallbackRate = Number(d.rate_per_meter || getFabricRate(d.fabrics) || 0);
+                    const estValue = (d.components || []).length > 0
+                      ? (d.components || []).reduce((sum, c) => {
+                          const pcs = Math.max(1, Number(c.pieces_per_set) || 1);
+                          const mainRate = Number(c.rate_per_meter ?? fallbackRate);
+                          const mainCost = draftMultiplier * pcs * (Number(c.meters_per_piece) || 0) * mainRate;
+                          const addCost = (c.additional_fabrics || []).reduce(
+                            (s, af) => s + draftMultiplier * pcs * (Number(af.meters_per_piece) || 0) * Number(af.rate_per_meter ?? mainRate),
+                            0
+                          );
+                          const trimCost = (c.trims || []).reduce(
+                            (s, tr) => s + draftMultiplier * pcs * (Number(tr.qty_per_piece) || 0) * (Number(tr.unit_price) || 0),
+                            0
+                          );
+                          return sum + mainCost + addCost + trimCost;
+                        }, 0)
+                      : Number(d.total_meters || 0) * fallbackRate;
+                    return (
+                      <div
+                        key={d.id}
+                        className={`p-3 rounded-xl border bg-white flex items-start gap-2.5 transition-all ${
+                          checked ? 'border-[#C82A2B] ring-2 ring-[#C82A2B]/10' : 'border-zinc-200'
                         }`}
                       >
-                        {d.gender}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-2 font-semibold text-zinc-800">
-                      {d.fabrics ? formatFabricDisplayName(d.fabrics) : 'Fabric'}
-                    </td>
-                    <td className="py-2.5 px-2 text-right font-mono font-bold text-zinc-700">
-                      {d.members_count} × {d.sets_per_member}
-                    </td>
-                    <td className="py-2.5 px-2 text-right font-mono font-black text-[#C82A2B]">
-                      <div>{Number(d.total_meters).toFixed(2)} m</div>
-                      <div className="text-[10px] font-bold text-zinc-500">
-                        ₹{(Number(d.total_meters || 0) * Number(d.rate_per_meter || getFabricRate(d.fabrics))).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
-                      </div>
-                    </td>
-                    <td className="py-2.5 px-2 text-center">
-                      {isConverted ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          <CheckCircle2 size={10} />
-                          {d.quotations?.quotation_no || 'Converted'}
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-50 text-amber-700 border border-amber-200">
-                          Draft
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-2.5 px-2 text-right">
-                      {!isConverted && !isClientUser ? (
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(d)}
-                            className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 cursor-pointer"
-                            title="Edit Draft"
-                          >
-                            <Edit2 size={13} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteDraft(d.id)}
-                            className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                            title="Delete Draft"
-                          >
-                            <Trash2 size={13} />
-                          </button>
+                        {!isConverted && !isClientUser && (
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setSelectedIds((prev) =>
+                                checked ? prev.filter((x) => x !== d.id) : [...prev, d.id]
+                              )
+                            }
+                            className="mt-1 accent-[#C82A2B] cursor-pointer"
+                          />
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                                  matchesGenderValue(d.gender, 'Male')
+                                    ? 'bg-sky-50 text-sky-700 border border-sky-200'
+                                    : matchesGenderValue(d.gender, 'Female')
+                                      ? 'bg-pink-50 text-pink-700 border border-pink-200'
+                                      : 'bg-zinc-100 text-zinc-700 border border-zinc-200'
+                                }`}
+                              >
+                                {genderLabel(d.gender)}
+                              </span>
+                              <span className="text-[11px] font-bold text-zinc-600">{d.members_count} people</span>
+                            </div>
+                            <span className="font-mono font-black text-xs text-zinc-900">
+                              {Number(d.total_meters).toFixed(2)} m
+                            </span>
+                          </div>
+
+                          <p className="text-[11px] font-bold text-zinc-800 mt-1 truncate">
+                            {d.fabrics ? formatFabricDisplayName(d.fabrics) : 'Fabric'}
+                          </p>
+                          <p className="text-[10px] text-zinc-500 mt-0.5">
+                            {(d.components || [])
+                              .map((c) => {
+                                const addSum = (c.additional_fabrics || []).reduce((s, af) => s + (Number(af.meters_per_piece) || 0), 0);
+                                return addSum > 0
+                                  ? `${c.pieces_per_set}× ${c.product_name} (${c.meters_per_piece}m + ${addSum.toFixed(2)}m addl)`
+                                  : `${c.pieces_per_set}× ${c.product_name} (${c.meters_per_piece}m)`;
+                              })
+                              .join(' + ')}
+                          </p>
+
+                          <div className="flex items-center justify-between mt-2 pt-2 border-t border-zinc-100">
+                            <span className="text-[10px] font-mono font-bold text-zinc-500">
+                              Est. ₹{estValue.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                            </span>
+
+                            <div className="flex items-center gap-1.5">
+                              {isConverted ? (
+                                <button
+                                  type="button"
+                                  onClick={() => d.quotation_id && onQuotationCreated && onQuotationCreated(d.quotation_id)}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-pointer"
+                                >
+                                  <CheckCircle2 size={10} />
+                                  {d.quotations?.quotation_no || 'View Quote'}
+                                </button>
+                              ) : !isClientUser ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditModal(d)}
+                                    className="p-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 cursor-pointer"
+                                    title="Edit"
+                                  >
+                                    <Edit2 size={12} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteDraft(d.id)}
+                                    className="p-1 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                    title="Delete"
+                                  >
+                                    <Trash2 size={12} />
+                                  </button>
+                                </>
+                              ) : null}
+                            </div>
+                          </div>
                         </div>
-                      ) : d.quotation_id && onQuotationCreated ? (
-                        <button
-                          type="button"
-                          onClick={() => onQuotationCreated(d.quotation_id!)}
-                          className="inline-flex items-center gap-1 text-[10px] font-black uppercase text-[#C82A2B] hover:underline cursor-pointer"
-                        >
-                          <FileText size={11} /> View Quote
-                        </button>
-                      ) : null}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 
-      {/* Create / Edit Set Fabric Draft Modal */}
+      {/* Set Fabric Calculator Modal (Per-Garment Fabric, Additional Fabrics, Trims & Info Hover) */}
       {isModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-          <div className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-zinc-200 overflow-hidden flex flex-col max-h-[90vh]">
+          <div className="w-full max-w-3xl bg-white rounded-3xl shadow-2xl border border-zinc-200 overflow-hidden flex flex-col max-h-[92vh]">
+            {/* Header */}
             <div className="px-6 py-4 bg-[#fdfbf7] border-b border-zinc-100 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-[#C82A2B]/10 text-[#C82A2B] flex items-center justify-center">
@@ -570,10 +721,10 @@ export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProp
                 </div>
                 <div>
                   <h3 className="text-sm font-black text-zinc-900">
-                    {editingDraft ? 'Edit Set Fabric Draft' : 'New Set Fabric Calculation Draft'}
+                    {editingDraft ? 'Edit Set Fabric Draft' : 'Set Fabric Calculator'}
                   </h3>
                   <p className="text-[11px] text-zinc-500">
-                    Configure kit by Department &amp; Gender; quotation will show Total Fabric Qty only.
+                    Assign fabrics &amp; trims per garment · Quote shows Total Fabric Meters only
                   </p>
                 </div>
               </div>
@@ -586,10 +737,11 @@ export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProp
               </button>
             </div>
 
-            <form onSubmit={handleSaveDraft} className="flex-1 overflow-y-auto p-6 space-y-4 custom-scrollbar text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="flex-1 overflow-y-auto p-6 space-y-5 custom-scrollbar text-xs">
+              {/* Step 1: Department + Gender Pills + People Count */}
+              <div className="space-y-3">
                 <div>
-                  <label className="text-[10px] font-black uppercase tracking-wider text-zinc-500 block mb-1">
+                  <label className="text-[10px] font-black uppercase tracking-wider text-zinc-400 block mb-1">
                     Department *
                   </label>
                   <select
@@ -605,261 +757,722 @@ export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProp
                   </select>
                 </div>
 
-                <div>
-                  <label className="text-[10px] font-black uppercase tracking-wider text-zinc-500 block mb-1">
-                    Gender Separation *
-                  </label>
-                  <select
-                    value={gender}
-                    onChange={(e) =>
-                      handleDeptOrGenderChange(deptId, e.target.value as 'All' | 'Male' | 'Female')
-                    }
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl font-bold"
-                  >
-                    <option value="All">All / Unisex</option>
-                    <option value="Male">Male / Boys</option>
-                    <option value="Female">Female / Girls</option>
-                  </select>
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="text-[10px] font-black uppercase tracking-wider text-zinc-500 block mb-1">
-                    Draft / Kit Title *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={draftName}
-                    onChange={(e) => setDraftName(e.target.value)}
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl font-bold"
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="text-[10px] font-black uppercase tracking-wider text-zinc-500 block mb-1">
-                    Fabric *
-                  </label>
-                  <select
-                    required
-                    value={fabricId}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setFabricId(val);
-                      const fab = fabrics.find((f) => String(f.id) === val);
-                      setRatePerMeter(getFabricRate(fab));
-                    }}
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl font-bold"
-                  >
-                    <option value="">Select Fabric...</option>
-                    {fabrics.map((f) => {
-                      const fRate = getFabricRate(f);
-                      return (
-                        <option key={f.id} value={String(f.id)}>
-                          {formatFabricDisplayName(f)} ({f.code}){fRate > 0 ? ` — ₹${fRate.toFixed(2)}/m` : ''}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-
-                <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <label className="text-[10px] font-black uppercase tracking-wider text-zinc-500 block mb-1">
-                      <span className="inline-flex items-center gap-1">
-                        <Users size={11} /> People / Members Count *
-                      </span>
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      required
-                      value={membersCount}
-                      onChange={(e) => setMembersCount(Math.max(1, parseInt(e.target.value || '1', 10) || 1))}
-                      className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl font-bold"
-                    />
+                    <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400 block mb-1.5">
+                      1. Select Gender (Available in {currentDeptName})
+                    </span>
+                    <div className="inline-flex bg-zinc-100 p-1 rounded-xl gap-1">
+                      {getAvailableGenders(deptId).map((g) => {
+                        const count = countMembersForDeptAndGender(deptId, g);
+                        const active = gender === g;
+                        return (
+                          <button
+                            key={g}
+                            type="button"
+                            onClick={() => handleDeptOrGenderChange(deptId, g)}
+                            className={`px-3 py-1.5 rounded-lg text-[11px] font-black transition cursor-pointer ${
+                              active ? 'bg-[#C82A2B] text-white shadow-xs' : 'text-zinc-600 hover:text-zinc-900'
+                            }`}
+                          >
+                            {genderLabel(g)} ({count})
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
+
                   <div>
-                    <label className="text-[10px] font-black uppercase tracking-wider text-zinc-500 block mb-1">
-                      Rate / Meter (₹)
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      value={ratePerMeter}
-                      onChange={(e) => setRatePerMeter(Math.max(0, parseFloat(e.target.value || '0') || 0))}
-                      className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl font-bold"
-                    />
+                    <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400 block mb-1.5">
+                      People Count
+                    </span>
+                    <div className="inline-flex items-center gap-1.5 bg-zinc-50 border border-zinc-200 rounded-xl px-2.5 py-1">
+                      <Users size={13} className="text-[#C82A2B]" />
+                      <input
+                        type="number"
+                        min={1}
+                        value={membersCount}
+                        onChange={(e) => setMembersCount(Math.max(1, parseInt(e.target.value || '1', 10) || 1))}
+                        className="w-16 bg-transparent font-mono font-black text-zinc-900 text-center focus:outline-none"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
 
-              {/* Kit Components */}
-              <div className="p-4 rounded-2xl bg-zinc-50 border border-zinc-200 space-y-2.5">
+              {/* Step 2: Garments with Per-Garment Fabric, Additional Fabrics, Trims & Info Hover */}
+              <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-zinc-600">
-                    Garment Components per Person (Hidden on Quotation; Used in Cutting &amp; Packing)
+                  <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400">
+                    2. Garments, Fabrics &amp; Trims per Person
                   </span>
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      const defFab = fabrics[0];
                       setComponents((prev) => [
                         ...prev,
-                        { product_name: 'Pant', pieces_per_set: 1, meters_per_piece: 1.2 },
-                      ])
-                    }
+                        {
+                          product_name: 'Garment',
+                          pieces_per_set: 1,
+                          meters_per_piece: convertForWidth(1.2, defFab?.width),
+                          base_meters_58: 1.2,
+                          length_source: 'default',
+                          fabric_id: defFab ? String(defFab.id) : '',
+                          fabric_name: defFab ? formatFabricDisplayName(defFab) : '',
+                          rate_per_meter: getFabricRate(defFab),
+                          additional_fabrics: [],
+                          trims: [],
+                        },
+                      ]);
+                    }}
                     className="text-[10px] font-black uppercase text-[#C82A2B] hover:underline flex items-center gap-1 cursor-pointer"
                   >
                     <Plus size={12} /> Add Garment
                   </button>
                 </div>
 
-                <div className="grid grid-cols-12 gap-2 px-2 text-[9px] font-black uppercase tracking-wider text-zinc-400">
-                  <div className="col-span-5">Art Number / Garment</div>
-                  <div className="col-span-3 text-center">Pcs / Person</div>
-                  <div className="col-span-3 text-center">Meters / Pc</div>
-                  <div className="col-span-1" />
-                </div>
+                <div className="space-y-3">
+                  {components.map((comp, idx) => {
+                    const matchedProd = comp.product_id
+                      ? products.find((p) => String(p.id) === String(comp.product_id))
+                      : null;
+                    const compFab = fabrics.find((f) => String(f.id) === String(comp.fabric_id));
+                    const pcs = Math.max(1, Number(comp.pieces_per_set) || 1);
+                    const rowMainM = pcs * (Number(comp.meters_per_piece) || 0);
+                    const rowAddM = (comp.additional_fabrics || []).reduce(
+                      (s, af) => s + pcs * (Number(af.meters_per_piece) || 0),
+                      0
+                    );
+                    const rowTotalM = (rowMainM + rowAddM).toFixed(2);
+                    const prodCons = matchedProd ? resolveProductConsumption(matchedProd, currentDeptName) : null;
 
-                {components.map((comp, idx) => {
-                  const deptObj = departments.find((d) => String(d.id) === String(deptId));
-                  return (
-                  <div key={idx} className="grid grid-cols-12 gap-2 items-center bg-white p-2 rounded-xl border border-zinc-200">
-                    <div className="col-span-5">
-                      <select
-                        value={comp.product_id ? String(comp.product_id) : ''}
-                        onChange={(e) => {
-                          const pid = e.target.value;
-                          const matched = products.find((p) => String(p.id) === pid);
-                          if (!matched) {
-                            setComponents((prev) =>
-                              prev.map((row, rIdx) =>
-                                rIdx === idx ? { ...row, product_id: null, art_number: '' } : row
-                              )
-                            );
-                            return;
-                          }
-                          const resolvedMeters = resolveProductConsumption(matched, deptObj?.name);
-                          if (!fabricId && matched.fabric_id) {
-                            setFabricId(String(matched.fabric_id));
-                            const fab = fabrics.find((f) => String(f.id) === String(matched.fabric_id));
-                            if (fab) setRatePerMeter(getFabricRate(fab));
-                          }
-                          setComponents((prev) =>
-                            prev.map((row, rIdx) =>
-                              rIdx === idx
-                                ? {
-                                    ...row,
-                                    product_id: matched.id,
-                                    art_number: matched.art_number || '',
-                                    product_name: matched.name || 'Garment',
-                                    meters_per_piece: resolvedMeters,
+                    return (
+                      <div key={idx} className="p-3.5 rounded-2xl bg-zinc-50 border border-zinc-200 space-y-3">
+                        {/* Garment Selector + Info Hover Popover + Remove */}
+                        <div className="flex items-center gap-2 relative">
+                          <select
+                            value={comp.product_id ? String(comp.product_id) : ''}
+                            onChange={(e) => {
+                              const pid = e.target.value;
+                              const matched = products.find((p) => String(p.id) === pid);
+                              if (!matched) {
+                                setComponents((prev) =>
+                                  prev.map((row, rIdx) =>
+                                    rIdx === idx ? { ...row, product_id: null, art_number: '' } : row
+                                  )
+                                );
+                                return;
+                              }
+                              const resolved = resolveProductConsumption(matched, currentDeptName);
+                              const targetFab =
+                                fabrics.find((f) => String(f.id) === String(matched.fabric_id)) ||
+                                fabrics.find((f) => String(f.id) === String(comp.fabric_id)) ||
+                                fabrics[0];
+
+                              const autoAddFabs: AdditionalFabricRow[] = [];
+                              if (resolved.att1 > 0) {
+                                const f1 = fabrics.find((f) => String(f.id) === String(matched.attachment_fabric1_id));
+                                autoAddFabs.push({
+                                  fabric_id: f1 ? String(f1.id) : '',
+                                  fabric_name: f1 ? formatFabricDisplayName(f1) : 'Attachment Fabric 1',
+                                  base_meters_58: resolved.att1,
+                                  meters_per_piece: convertForWidth(resolved.att1, f1?.width),
+                                  rate_per_meter: getFabricRate(f1),
+                                  length_source: resolved.source,
+                                });
+                              }
+                              if (resolved.att2 > 0) {
+                                const f2 = fabrics.find((f) => String(f.id) === String(matched.attachment_fabric2_id));
+                                autoAddFabs.push({
+                                  fabric_id: f2 ? String(f2.id) : '',
+                                  fabric_name: f2 ? formatFabricDisplayName(f2) : 'Attachment Fabric 2',
+                                  base_meters_58: resolved.att2,
+                                  meters_per_piece: convertForWidth(resolved.att2, f2?.width),
+                                  rate_per_meter: getFabricRate(f2),
+                                  length_source: resolved.source,
+                                });
+                              }
+
+                              const autoTrims: TrimRow[] = Array.isArray(matched.trims)
+                                ? matched.trims.map((pt: any) => {
+                                    const catTrim = trimsCatalog.find(
+                                      (tc) =>
+                                        String(tc.id) === String(pt.id) ||
+                                        String(tc.name || '').toLowerCase() === String(pt.name || '').toLowerCase()
+                                    );
+                                    return {
+                                      trim_id: catTrim ? String(catTrim.id) : String(pt.id || ''),
+                                      trim_name: pt.name || catTrim?.name || pt.category || 'Trim',
+                                      category: pt.category || catTrim?.category?.name,
+                                      uom: pt.uom || catTrim?.uom || 'Pcs',
+                                      qty_per_piece: Number(pt.count || 1),
+                                      unit_price: Number(catTrim?.unit_price || 0),
+                                    };
+                                  })
+                                : [];
+
+                              setComponents((prev) =>
+                                prev.map((row, rIdx) =>
+                                  rIdx === idx
+                                    ? {
+                                        ...row,
+                                        product_id: matched.id,
+                                        art_number: matched.art_number || '',
+                                        product_name: matched.name || 'Garment',
+                                        fabric_id: targetFab ? String(targetFab.id) : row.fabric_id,
+                                        fabric_name: targetFab ? formatFabricDisplayName(targetFab) : row.fabric_name,
+                                        rate_per_meter: targetFab ? getFabricRate(targetFab) : row.rate_per_meter,
+                                        base_meters_58: resolved.meters,
+                                        meters_per_piece: convertForWidth(resolved.meters, targetFab?.width),
+                                        length_source: resolved.source,
+                                        additional_fabrics: autoAddFabs,
+                                        trims: autoTrims,
+                                      }
+                                    : row
+                                )
+                              );
+                            }}
+                            className="flex-1 px-3 py-2 bg-white border border-zinc-200 rounded-xl font-bold text-xs"
+                          >
+                            <option value="">Select Garment by Art No. ({genderLabel(gender)})...</option>
+                            {genderFilteredProducts.map((p) => (
+                              <option key={p.id} value={String(p.id)}>
+                                {p.name} ({p.art_number})
+                              </option>
+                            ))}
+                          </select>
+
+                          {/* Info Hover / Click Button */}
+                          {matchedProd && (
+                            <div
+                              className="relative"
+                              onMouseEnter={() => setHoveredInfoIdx(idx)}
+                              onMouseLeave={() => setHoveredInfoIdx((cur) => (cur === idx ? null : cur))}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => setHoveredInfoIdx((cur) => (cur === idx ? null : idx))}
+                                className="w-8 h-8 rounded-xl bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 flex items-center justify-center cursor-pointer"
+                                title="View garment description, fabric lengths & trims"
+                              >
+                                <Info size={14} />
+                              </button>
+
+                              {hoveredInfoIdx === idx && (
+                                <div className="absolute right-0 top-full mt-1.5 w-80 bg-white rounded-2xl shadow-2xl border border-zinc-200 p-3.5 z-[120] space-y-2 text-[11px]">
+                                  <div className="border-b border-zinc-100 pb-1.5">
+                                    <p className="font-black text-zinc-900">
+                                      {matchedProd.name} ({matchedProd.art_number})
+                                    </p>
+                                    <p className="text-[10px] text-zinc-500 mt-0.5 leading-snug">
+                                      {matchedProd.description || 'No description available.'}
+                                    </p>
+                                  </div>
+
+                                  <div className="space-y-1">
+                                    <p className="text-[9px] font-black uppercase tracking-wider text-zinc-400">
+                                      Fabric Consumption ({currentDeptName})
+                                    </p>
+                                    <p className="font-semibold text-zinc-800">
+                                      Main Fabric (58&quot;): <strong>{prodCons?.meters} m</strong>
+                                      {compFab?.width && String(compFab.width).replace(/[^0-9]/g, '') !== '58' && (
+                                        <span className="text-sky-700 ml-1">
+                                          → {convertForWidth(prodCons?.meters || 0, compFab.width)} m ({compFab.width})
+                                        </span>
+                                      )}
+                                    </p>
+                                    {prodCons && prodCons.att1 > 0 && (
+                                      <p className="text-zinc-600">Additional Fabric 1: <strong>{prodCons.att1} m</strong></p>
+                                    )}
+                                    {prodCons && prodCons.att2 > 0 && (
+                                      <p className="text-zinc-600">Additional Fabric 2: <strong>{prodCons.att2} m</strong></p>
+                                    )}
+                                  </div>
+
+                                  <div className="space-y-1 pt-1 border-t border-zinc-100">
+                                    <p className="text-[9px] font-black uppercase tracking-wider text-zinc-400">
+                                      Configured Trims &amp; Qty
+                                    </p>
+                                    {Array.isArray(matchedProd.trims) && matchedProd.trims.length > 0 ? (
+                                      <ul className="space-y-0.5">
+                                        {matchedProd.trims.map((tr: any, tIdx: number) => (
+                                          <li key={tIdx} className="flex justify-between text-zinc-700">
+                                            <span>{tr.name || tr.category}</span>
+                                            <span className="font-mono font-bold">
+                                              {tr.count} {tr.uom}
+                                            </span>
+                                          </li>
+                                        ))}
+                                      </ul>
+                                    ) : (
+                                      <p className="text-zinc-400 italic">No default trims configured.</p>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {components.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => setComponents((prev) => prev.filter((_, rIdx) => rIdx !== idx))}
+                              className="p-1.5 text-zinc-400 hover:text-rose-600 cursor-pointer"
+                              title="Remove Garment"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Assigned Main Fabric + Rate */}
+                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-center">
+                          <div className="sm:col-span-3">
+                            <span className="text-[9px] font-bold uppercase text-zinc-400 block mb-0.5">
+                              Assigned Main Fabric
+                            </span>
+                            <select
+                              value={comp.fabric_id || ''}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                const fab = fabrics.find((f) => String(f.id) === val);
+                                setComponents((prev) =>
+                                  prev.map((row, rIdx) => {
+                                    if (rIdx !== idx) return row;
+                                    const base58 =
+                                      row.base_meters_58 ??
+                                      (matchedProd
+                                        ? resolveProductConsumption(matchedProd, currentDeptName).meters
+                                        : row.meters_per_piece);
+                                    return {
+                                      ...row,
+                                      fabric_id: val,
+                                      fabric_name: fab ? formatFabricDisplayName(fab) : '',
+                                      rate_per_meter: getFabricRate(fab),
+                                      base_meters_58: base58,
+                                      meters_per_piece:
+                                        row.length_source === 'manual'
+                                          ? row.meters_per_piece
+                                          : convertForWidth(base58, fab?.width),
+                                    };
+                                  })
+                                );
+                              }}
+                              className="w-full px-2.5 py-1.5 bg-white border border-zinc-200 rounded-lg font-bold text-[11px]"
+                            >
+                              <option value="">Select Main Fabric...</option>
+                              {fabrics.map((f) => (
+                                <option key={f.id} value={String(f.id)}>
+                                  {formatFabricDisplayName(f)} ({f.code})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div>
+                            <span className="text-[9px] font-bold uppercase text-zinc-400 block mb-0.5">Rate / m</span>
+                            <div className="flex items-center bg-white border border-zinc-200 rounded-lg px-2 py-1.5">
+                              <span className="text-[10px] text-zinc-400 mr-1">₹</span>
+                              <input
+                                type="number"
+                                min={0}
+                                step="0.01"
+                                value={comp.rate_per_meter ?? 0}
+                                onChange={(e) =>
+                                  setComponents((prev) =>
+                                    prev.map((row, rIdx) =>
+                                      rIdx === idx
+                                        ? { ...row, rate_per_meter: Math.max(0, parseFloat(e.target.value || '0') || 0) }
+                                        : row
+                                    )
+                                  )
+                                }
+                                className="w-full font-mono font-bold text-right focus:outline-none text-[11px]"
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Qty / Person, Length / Pc, Per Person */}
+                        <div className="grid grid-cols-3 gap-2 items-center">
+                          <div>
+                            <span className="text-[9px] font-bold uppercase text-zinc-400 block mb-0.5">Qty / Person</span>
+                            <div className="flex items-center bg-white border border-zinc-200 rounded-lg px-2 py-1">
+                              <input
+                                type="number"
+                                min={1}
+                                value={comp.pieces_per_set}
+                                onChange={(e) =>
+                                  setComponents((prev) =>
+                                    prev.map((row, rIdx) =>
+                                      rIdx === idx
+                                        ? { ...row, pieces_per_set: Math.max(1, parseInt(e.target.value || '1', 10) || 1) }
+                                        : row
+                                    )
+                                  )
+                                }
+                                className="w-full font-mono font-bold text-center focus:outline-none"
+                              />
+                              <span className="text-[10px] text-zinc-400 ml-1">pcs</span>
+                            </div>
+                          </div>
+
+                          <div>
+                            <span className="text-[9px] font-bold uppercase text-zinc-400 flex items-center justify-between mb-0.5">
+                              <span>Length / Pc</span>
+                              <span className="flex items-center gap-1">
+                                {compFab?.width && String(compFab.width).replace(/[^0-9]/g, '') !== '58' && (
+                                  <span className="text-[8px] px-1 rounded bg-sky-50 text-sky-700 font-black">
+                                    58&quot;→{String(compFab.width).replace(/[^0-9]/g, '')}&quot;
+                                  </span>
+                                )}
+                                {comp.length_source && comp.product_id && comp.length_source !== 'manual' && (
+                                  <span className="text-[8px] px-1 rounded bg-emerald-50 text-emerald-700 font-black">
+                                    {comp.length_source === 'matrix' ? 'Matrix' : 'Default'}
+                                  </span>
+                                )}
+                              </span>
+                            </span>
+                            <div className="flex items-center bg-white border border-zinc-200 rounded-lg px-2 py-1">
+                              <input
+                                type="number"
+                                min={0.01}
+                                step="0.01"
+                                value={comp.meters_per_piece}
+                                onChange={(e) =>
+                                  setComponents((prev) =>
+                                    prev.map((row, rIdx) =>
+                                      rIdx === idx
+                                        ? {
+                                            ...row,
+                                            meters_per_piece: Math.max(0, parseFloat(e.target.value || '0') || 0),
+                                            length_source: 'manual',
+                                          }
+                                        : row
+                                    )
+                                  )
+                                }
+                                className="w-full font-mono font-bold text-center focus:outline-none"
+                              />
+                              <span className="text-[10px] text-zinc-400 ml-1">m</span>
+                            </div>
+                          </div>
+
+                          <div className="text-right">
+                            <span className="text-[9px] font-bold uppercase text-zinc-400 block mb-0.5">Per Person</span>
+                            <span className="inline-block px-2.5 py-1 rounded-lg bg-white border border-zinc-200 font-mono font-black text-zinc-800">
+                              {rowTotalM} m
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Additional Fabrics & Trims Buttons + Lists */}
+                        <div className="pt-2 border-t border-zinc-200/70 space-y-2">
+                          <div className="flex flex-wrap items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const defFab = fabrics[0];
+                                setComponents((prev) =>
+                                  prev.map((row, rIdx) =>
+                                    rIdx === idx
+                                      ? {
+                                          ...row,
+                                          additional_fabrics: [
+                                            ...(row.additional_fabrics || []),
+                                            {
+                                              fabric_id: defFab ? String(defFab.id) : '',
+                                              fabric_name: defFab ? formatFabricDisplayName(defFab) : '',
+                                              base_meters_58: 0.25,
+                                              meters_per_piece: convertForWidth(0.25, defFab?.width),
+                                              rate_per_meter: getFabricRate(defFab),
+                                              length_source: 'default',
+                                            },
+                                          ],
+                                        }
+                                      : row
+                                  )
+                                );
+                              }}
+                              className="inline-flex items-center gap-1 text-[10px] font-black uppercase text-sky-700 hover:underline cursor-pointer"
+                            >
+                              <Layers size={11} /> + Add Additional Fabric
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const defTrim = trimsCatalog[0];
+                                setComponents((prev) =>
+                                  prev.map((row, rIdx) =>
+                                    rIdx === idx
+                                      ? {
+                                          ...row,
+                                          trims: [
+                                            ...(row.trims || []),
+                                            {
+                                              trim_id: defTrim ? String(defTrim.id) : '',
+                                              trim_name: defTrim?.name || 'Trim',
+                                              category: defTrim?.category?.name,
+                                              uom: defTrim?.uom || 'Pcs',
+                                              qty_per_piece: 1,
+                                              unit_price: Number(defTrim?.unit_price || 0),
+                                            },
+                                          ],
+                                        }
+                                      : row
+                                  )
+                                );
+                              }}
+                              className="inline-flex items-center gap-1 text-[10px] font-black uppercase text-amber-700 hover:underline cursor-pointer"
+                            >
+                              <Tag size={11} /> + Add Trim
+                            </button>
+                          </div>
+
+                          {/* Additional Fabrics Rows */}
+                          {(comp.additional_fabrics || []).map((af, afIdx) => (
+                            <div key={afIdx} className="grid grid-cols-12 gap-1.5 items-center bg-white p-2 rounded-xl border border-sky-100">
+                              <select
+                                value={af.fabric_id}
+                                onChange={(e) => {
+                                  const fId = e.target.value;
+                                  const fab = fabrics.find((f) => String(f.id) === fId);
+                                  setComponents((prev) =>
+                                    prev.map((row, rIdx) =>
+                                      rIdx === idx
+                                        ? {
+                                            ...row,
+                                            additional_fabrics: (row.additional_fabrics || []).map((item, i) =>
+                                              i === afIdx
+                                                ? {
+                                                    ...item,
+                                                    fabric_id: fId,
+                                                    fabric_name: fab ? formatFabricDisplayName(fab) : '',
+                                                    rate_per_meter: getFabricRate(fab),
+                                                    meters_per_piece:
+                                                      item.length_source === 'manual'
+                                                        ? item.meters_per_piece
+                                                        : convertForWidth(item.base_meters_58 ?? item.meters_per_piece, fab?.width),
+                                                  }
+                                                : item
+                                            ),
+                                          }
+                                        : row
+                                    )
+                                  );
+                                }}
+                                className="col-span-6 px-2 py-1 bg-zinc-50 border border-zinc-200 rounded-lg text-[10px] font-bold"
+                              >
+                                <option value="">Select Additional Fabric...</option>
+                                {fabrics.map((f) => (
+                                  <option key={f.id} value={String(f.id)}>
+                                    {formatFabricDisplayName(f)} ({f.code})
+                                  </option>
+                                ))}
+                              </select>
+                              <div className="col-span-3 flex items-center bg-zinc-50 border border-zinc-200 rounded-lg px-1.5 py-1">
+                                <input
+                                  type="number"
+                                  min={0.01}
+                                  step="0.01"
+                                  value={af.meters_per_piece}
+                                  onChange={(e) =>
+                                    setComponents((prev) =>
+                                      prev.map((row, rIdx) =>
+                                        rIdx === idx
+                                          ? {
+                                              ...row,
+                                              additional_fabrics: (row.additional_fabrics || []).map((item, i) =>
+                                                i === afIdx
+                                                  ? {
+                                                      ...item,
+                                                      meters_per_piece: Math.max(0, parseFloat(e.target.value || '0') || 0),
+                                                      length_source: 'manual',
+                                                    }
+                                                  : item
+                                              ),
+                                            }
+                                          : row
+                                      )
+                                    )
                                   }
-                                : row
-                            )
-                          );
-                        }}
-                        className="w-full px-2.5 py-1.5 bg-zinc-50 border border-zinc-200 rounded-lg font-bold text-xs"
-                      >
-                        <option value="">Select Art No. ({gender})...</option>
-                        {genderFilteredProducts.map((p) => (
-                          <option key={p.id} value={String(p.id)}>
-                            {p.art_number} — {p.name} ({p.gender || 'Unisex'})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="col-span-3">
-                      <input
-                        type="number"
-                        min={1}
-                        value={comp.pieces_per_set}
-                        onChange={(e) =>
-                          setComponents((prev) =>
-                            prev.map((row, rIdx) =>
-                              rIdx === idx
-                                ? { ...row, pieces_per_set: Math.max(1, parseInt(e.target.value || '1', 10) || 1) }
-                                : row
-                            )
-                          )
-                        }
-                        placeholder="Pcs/Set"
-                        className="w-full px-2 py-1.5 bg-zinc-50 border border-zinc-200 rounded-lg font-bold text-center"
-                      />
-                    </div>
-                    <div className="col-span-3">
-                      <input
-                        type="number"
-                        min={0.01}
-                        step="0.01"
-                        value={comp.meters_per_piece}
-                        onChange={(e) =>
-                          setComponents((prev) =>
-                            prev.map((row, rIdx) =>
-                              rIdx === idx
-                                ? { ...row, meters_per_piece: Math.max(0, parseFloat(e.target.value || '0') || 0) }
-                                : row
-                            )
-                          )
-                        }
-                        placeholder="Mtrs/Pc"
-                        className="w-full px-2 py-1.5 bg-zinc-50 border border-zinc-200 rounded-lg font-bold text-center"
-                      />
-                    </div>
-                    <div className="col-span-1 text-right">
-                      {components.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setComponents((prev) => prev.filter((_, rIdx) => rIdx !== idx))
-                          }
-                          className="p-1 text-zinc-400 hover:text-rose-600 cursor-pointer"
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  );
-                })}
+                                  className="w-full font-mono font-bold text-center text-[10px] bg-transparent focus:outline-none"
+                                />
+                                <span className="text-[9px] text-zinc-400">m</span>
+                              </div>
+                              <div className="col-span-2 text-right font-mono text-[10px] font-bold text-zinc-600">
+                                ₹{Number(af.rate_per_meter || 0).toFixed(0)}/m
+                              </div>
+                              <div className="col-span-1 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setComponents((prev) =>
+                                      prev.map((row, rIdx) =>
+                                        rIdx === idx
+                                          ? {
+                                              ...row,
+                                              additional_fabrics: (row.additional_fabrics || []).filter((_, i) => i !== afIdx),
+                                            }
+                                          : row
+                                      )
+                                    )
+                                  }
+                                  className="p-1 text-zinc-400 hover:text-rose-600 cursor-pointer"
+                                >
+                                  <X size={12} />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+
+                          {/* Trims Rows */}
+                          {(comp.trims || []).map((tr, trIdx) => (
+                            <div key={trIdx} className="grid grid-cols-12 gap-1.5 items-center bg-white p-2 rounded-xl border border-amber-100">
+                              <select
+                                value={tr.trim_id}
+                                onChange={(e) => {
+                                  const tId = e.target.value;
+                                  const found = trimsCatalog.find((tc) => String(tc.id) === tId);
+                                  setComponents((prev) =>
+                                    prev.map((row, rIdx) =>
+                                      rIdx === idx
+                                        ? {
+                                            ...row,
+                                            trims: (row.trims || []).map((item, i) =>
+                                              i === trIdx
+                                                ? {
+                                                    ...item,
+                                                    trim_id: tId,
+                                                    trim_name: found?.name || 'Trim',
+                                                    category: found?.category?.name,
+                                                    uom: found?.uom || 'Pcs',
+                                                    unit_price: Number(found?.unit_price || 0),
+                                                  }
+                                                : item
+                                            ),
+                                          }
+                                        : row
+                                    )
+                                  );
+                                }}
+                                className="col-span-6 px-2 py-1 bg-zinc-50 border border-zinc-200 rounded-lg text-[10px] font-bold"
+                              >
+                                <option value="">Select Trim...</option>
+                                {trimsCatalog.map((tc) => (
+                                  <option key={tc.id} value={String(tc.id)}>
+                                    {tc.name} ({tc.uom})
+                                  </option>
+                                ))}
+                              </select>
+                              <div className="col-span-3 flex items-center bg-zinc-50 border border-zinc-200 rounded-lg px-1.5 py-1">
+                                <input
+                                  type="number"
+                                  min={0.1}
+                                  step="0.1"
+                                  value={tr.qty_per_piece}
+                                  onChange={(e) =>
+                                    setComponents((prev) =>
+                                      prev.map((row, rIdx) =>
+                                        rIdx === idx
+                                          ? {
+                                              ...row,
+                                              trims: (row.trims || []).map((item, i) =>
+                                                i === trIdx
+                                                  ? { ...item, qty_per_piece: Math.max(0, parseFloat(e.target.value || '0') || 0) }
+                                                  : item
+                                              ),
+                                            }
+                                          : row
+                                      )
+                                    )
+                                  }
+                                  className="w-full font-mono font-bold text-center text-[10px] bg-transparent focus:outline-none"
+                                />
+                                <span className="text-[9px] text-zinc-400 ml-0.5">{tr.uom}</span>
+                              </div>
+                              <div className="col-span-2 text-right font-mono text-[10px] font-bold text-zinc-600">
+                                ₹{Number(tr.unit_price || 0).toFixed(0)}
+                              </div>
+                              <div className="col-span-1 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setComponents((prev) =>
+                                      prev.map((row, rIdx) =>
+                                        rIdx === idx
+                                          ? { ...row, trims: (row.trims || []).filter((_, i) => i !== trIdx) }
+                                          : row
+                                      )
+                                    )
+                                  }
+                                  className="p-1 text-zinc-400 hover:text-rose-600 cursor-pointer"
+                                >
+                                  <X size={12} />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
 
-              {/* Summary Strip */}
+              {/* Live Plain-English Summary */}
               <div className="p-4 rounded-2xl bg-[#FFF1F1] border border-[#C82A2B]/20 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p className="text-[10px] font-black uppercase text-[#9E1B1D]">Calculated Summary</p>
-                  <p className="text-xs font-bold text-zinc-700">
-                    {metersPerSet.toFixed(2)} m/person × {membersCount} people
+                  <p className="text-[10px] font-black uppercase text-[#9E1B1D]">Total Calculation</p>
+                  <p className="text-xs font-bold text-zinc-800 mt-0.5">
+                    {membersCount} {gender} × {summaryStats.metersPerPerson.toFixed(2)} m/person ={' '}
+                    <strong>{summaryStats.totalMeters.toFixed(2)} m</strong>
                   </p>
-                  <p className="text-[11px] font-semibold text-zinc-500 mt-0.5">
-                    Fabric Rate: ₹{Number(ratePerMeter || 0).toFixed(2)}/m
-                  </p>
+                  {summaryStats.trimCostPerPerson > 0 && (
+                    <p className="text-[10px] font-semibold text-zinc-500 mt-0.5">
+                      Includes ₹{summaryStats.trimCostPerPerson.toLocaleString('en-IN', { maximumFractionDigits: 2 })} trims
+                    </p>
+                  )}
                 </div>
                 <div className="text-right">
-                  <p className="text-lg font-black font-mono text-[#C82A2B]">{totalMeters.toFixed(2)} m</p>
+                  <p className="text-lg font-black font-mono text-[#C82A2B]">{summaryStats.totalMeters.toFixed(2)} m</p>
                   <p className="text-xs font-black font-mono text-zinc-900">
-                    Total: ₹{(totalMeters * Number(ratePerMeter || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    ₹{summaryStats.totalValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </p>
                 </div>
               </div>
+            </div>
 
-              <div className="pt-2 flex items-center justify-end gap-2 border-t border-zinc-100">
+            {/* Footer */}
+            <div className="px-6 py-3.5 bg-zinc-50 border-t border-zinc-100 flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-zinc-600 hover:bg-zinc-200/60 cursor-pointer"
+              >
+                Cancel
+              </button>
+              {!editingDraft && getAvailableGenders(deptId).filter((g) => g !== 'All').length > 1 && (
                 <button
                   type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-zinc-600 hover:bg-zinc-100 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
                   disabled={isSaving}
-                  className="px-5 py-2 rounded-xl bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-xs font-black uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                  onClick={() => saveDraftInternal(true)}
+                  className="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-black uppercase tracking-wider cursor-pointer disabled:opacity-50"
                 >
-                  {isSaving ? 'Saving...' : 'Save Draft'}
+                  Save &amp; Switch Gender
                 </button>
-              </div>
-            </form>
+              )}
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={() => saveDraftInternal(false)}
+                className="px-5 py-2 rounded-xl bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-xs font-black uppercase tracking-wider cursor-pointer disabled:opacity-50"
+              >
+                {isSaving ? 'Saving...' : 'Save Draft'}
+              </button>
+            </div>
           </div>
         </div>
       )}

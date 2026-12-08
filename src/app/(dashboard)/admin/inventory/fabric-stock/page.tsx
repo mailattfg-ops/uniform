@@ -8,6 +8,7 @@ import { Loader2, SlidersHorizontal, X, Calendar } from 'lucide-react';
 import { DataTable, Column } from '@/components/ui/DataTable';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
 import { formatFabricDisplayName } from '@/lib/fabricFormatter';
+import { BranchSelectorBar, BranchOption } from '@/components/inventory/BranchSelectorBar';
 
 type StockStatus = 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
 const STATUS_META: Record<StockStatus, { label: string; pill: string; text: string; row: string; bar: string }> = {
@@ -31,10 +32,15 @@ interface Fabric {
   garment_category?: string | null;
   brand_type?: string | null;
   quality?: string | null;
+  global_quantity?: number;
+  branch_lump_count?: number;
+  branch_breakdown?: Array<{ branch_id: number; branch_name: string; branch_code: string; quantity: number }>;
 }
 
 export default function FabricStockPage() {
   const [fabrics, setFabrics] = useState<Fabric[]>([]);
+  const [branches, setBranches] = useState<BranchOption[]>([]);
+  const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
   const [isLoading, setIsLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState<'ALL' | 'LOW_STOCK' | 'OUT_OF_STOCK' | 'IN_STOCK'>('ALL');
 
@@ -80,11 +86,12 @@ export default function FabricStockPage() {
     setIsLoading(true);
     try {
       const [res, ptRes] = await Promise.all([
-        api.get('/inventory/stock'),
+        api.get('/inventory/stock', { params: { branch_id: selectedBranchId } }),
         api.get('/product-types').catch(() => ({ data: [] }))
       ]);
       const fabricsData = res.data?.fabrics || [];
       setFabrics(fabricsData);
+      if (Array.isArray(res.data?.branches)) setBranches(res.data.branches);
       if (Array.isArray(ptRes.data)) setProductTypes(ptRes.data);
     } catch (err: any) {
       console.error(err);
@@ -96,7 +103,7 @@ export default function FabricStockPage() {
 
   useEffect(() => {
     fetchStockData();
-  }, []);
+  }, [selectedBranchId]);
 
   const handleOpenFabricAdjust = (fabric: Fabric) => {
     setSelectedFabric(fabric);
@@ -178,16 +185,17 @@ export default function FabricStockPage() {
         updatedDesc = JSON.stringify(parsedDesc);
       }
 
-      // 1. Post to adjust API to update total quantity & trigger auto-POs
+      // 1. Post to adjust API to update branch & global quantity & trigger auto-POs
       await api.post('/inventory/stock/adjust', {
         fabric_id: selectedFabric.id,
+        branch_id: selectedBranchId !== 'all' ? Number(selectedBranchId) : undefined,
         quantity_delta: finalDelta,
         low_stock_threshold: newThreshold
       });
 
       // 2. Put to update fabric to persist the batch metadata in the description column
-      const currentQty = Number(selectedFabric.quantity) || 0;
-      const newTotalQty = Math.max(0, currentQty + finalDelta);
+      const currentGlobalQty = Number(selectedFabric.global_quantity ?? selectedFabric.quantity) || 0;
+      const newTotalQty = Math.max(0, currentGlobalQty + finalDelta);
       
       await api.put(`/inventory/fabrics/${selectedFabric.id}`, {
         code: selectedFabric.code,
@@ -319,6 +327,16 @@ export default function FabricStockPage() {
             <div className="w-16 h-1.5 bg-zinc-200/60 rounded-full overflow-hidden">
               <div className={`h-full rounded-full ${STATUS_META[i.status].bar}`} style={{ width: `${i.percentage}%` }} />
             </div>
+            {(f.branch_lump_count || 0) > 0 && (
+              <span className="text-[10px] font-bold text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded">
+                {f.branch_lump_count} lump(s)
+              </span>
+            )}
+            {selectedBranchId === 'all' && f.branch_breakdown && f.branch_breakdown.length > 0 && (
+              <div className="text-[10px] text-zinc-400 text-right max-w-[180px] truncate" title={f.branch_breakdown.map((b) => `${b.branch_name}: ${b.quantity}m`).join(', ')}>
+                {f.branch_breakdown.map((b) => `${b.branch_code || b.branch_name}: ${b.quantity}m`).join(' · ')}
+              </div>
+            )}
           </div>
         );
       },
@@ -360,6 +378,13 @@ export default function FabricStockPage() {
           Linear meter roll quantities, color shades & automated PO threshold levels
         </p>
       </div>
+
+      <BranchSelectorBar
+        branches={branches}
+        selectedBranchId={selectedBranchId}
+        onChange={setSelectedBranchId}
+        summaryLabel={`Total: ${fabrics.reduce((s, f) => s + (Number(f.quantity) || 0), 0).toFixed(2)} m`}
+      />
 
       <DataTable
         columns={columns}

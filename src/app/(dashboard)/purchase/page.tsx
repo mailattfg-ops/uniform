@@ -20,17 +20,20 @@ export default function PurchaseDashboardPage() {
 
   const [vendors, setVendors] = useState<any[]>([]);
   const [purchaseOrders, setPurchaseOrders] = useState<any[]>([]);
+  const [grns, setGrns] = useState<any[]>([]);
 
   const fetchPurchaseData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [venRes, poRes] = await Promise.allSettled([
+      const [venRes, poRes, grnRes] = await Promise.allSettled([
         api.get('/vendors'),
-        api.get('/inventory/purchase-orders')
+        api.get('/inventory/purchase-orders'),
+        api.get('/grns'),
       ]);
 
       if (venRes.status === 'fulfilled') setVendors(venRes.value.data || []);
       if (poRes.status === 'fulfilled') setPurchaseOrders(poRes.value.data || []);
+      if (grnRes.status === 'fulfilled') setGrns(grnRes.value.data || []);
     } catch (err) {
       console.error('Failed to load purchase telemetry', err);
     } finally {
@@ -123,6 +126,39 @@ export default function PurchaseDashboardPage() {
           label="Fulfilled & Received"
           value={isLoading ? '—' : receivedPOs}
           subValue="Materials delivered to warehouse"
+          icon={CheckCircle2}
+          variant="emerald"
+        />
+      </DashboardCardGroup>
+
+      {/* Group 3: GRN Entry (Goods Receipt Note) */}
+      <DashboardCardGroup
+        title="GRN Entry (Goods Receipt Note)"
+        description="Log incoming fabrics, trims (packets/rolls), and accessories per branch for Accounts verification."
+        icon={FileText}
+        targetHref="/purchase/grn"
+        targetLabel="Open GRN Entry"
+        columns="3"
+        badge="Inward Receiving"
+      >
+        <DashboardStatCard
+          label="Total GRN Entries"
+          value={isLoading ? '—' : grns.length}
+          subValue="All inward goods receipt notes"
+          icon={FileText}
+          variant="default"
+        />
+        <DashboardStatCard
+          label="Pending Accounts Approval"
+          value={isLoading ? '—' : grns.filter((g: any) => g.status === 'Pending Accounts Approval').length}
+          subValue="Awaiting vendor bill cross-check"
+          icon={Clock}
+          variant="amber"
+        />
+        <DashboardStatCard
+          label="Approved & Stock Posted"
+          value={isLoading ? '—' : grns.filter((g: any) => g.status === 'Approved').length}
+          subValue="Verified and credited to branch stock"
           icon={CheckCircle2}
           variant="emerald"
         />

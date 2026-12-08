@@ -6,6 +6,7 @@ import { FileUp, FileSpreadsheet, CheckCircle2, AlertCircle, X, ArrowRight, Load
 import { Button } from '@/components/ui/Button';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
+import { fetchArtGenders, matchesGenderValue } from '@/lib/artGenders';
 
 interface BulkUploadProps {
   onComplete?: () => void;
@@ -57,6 +58,8 @@ export const BulkUpload: React.FC<BulkUploadProps> = ({ onComplete }) => {
     const loadingToast = toast.loading(`Importing ${data.length} records...`);
 
     try {
+      const artGenders = await fetchArtGenders();
+      const defaultGender = artGenders[0]?.name || 'Male';
       const payload = data.map(item => {
         const findVal = (keys: string[]) => {
           for (const k of keys) {
@@ -80,7 +83,12 @@ export const BulkUpload: React.FC<BulkUploadProps> = ({ onComplete }) => {
           organization_id: findVal(['Organization Name / ID (Optional)', 'Organization ID', 'Organization', 'Organization Name', 'School ID', 'School', 'organization_id', 'school_id', 'org_id']) || '',
           department_id: findVal(['Department / Class', 'Department/Class', 'Department', 'Class', 'Grade', 'Standard', 'Section', 'Division', 'Department ID', 'Class ID', 'department_id', 'class_id']) || '',
           contact_mobile: String(findVal(['Mobile (Optional)', 'Mobile', 'Mobile Number', 'Phone', 'Phone Number', 'contact_mobile', 'Contact', 'Mobile No', 'contact_number']) || ''),
-          gender: findVal(['Gender', 'gender', 'Sex']) || 'Male'
+          gender: (() => {
+            const rawG = findVal(['Gender', 'gender', 'Sex']);
+            if (!rawG) return defaultGender;
+            const matched = artGenders.find((ag) => matchesGenderValue(String(rawG), ag.name));
+            return matched ? matched.name : String(rawG);
+          })()
         };
       });
 
