@@ -13,6 +13,7 @@ import { formatQuantity } from '@/lib/formatters';
 import { parseImageGallery } from '@/components/ui/ZoomableImageLightbox';
 import { DataTable, Column } from '@/components/ui/DataTable';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import { BranchSelectorBar, BranchOption } from '@/components/inventory/BranchSelectorBar';
 
 interface TrimCategory {
   id: string;
@@ -41,6 +42,8 @@ interface TrimStockItem {
   low_stock_threshold: number;
   unit_price: number | null;
   category?: TrimCategory;
+  branch_batch_count?: number;
+  branch_breakdown?: Array<{ branch_id: number; branch_name: string; branch_code: string; quantity: number }>;
 }
 
 // Descriptive fields used by the Trims Items naming and filters
@@ -118,6 +121,8 @@ export default function TrimsStockPage() {
   const [filterColour, setFilterColour] = useState<string>('ALL');
   const [filterShade, setFilterShade] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'LOW_STOCK' | 'OUT_OF_STOCK' | 'IN_STOCK'>('ALL');
+  const [branches, setBranches] = useState<BranchOption[]>([]);
+  const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
 
   // Adjustment Modal
   const [selectedTrim, setSelectedTrim] = useState<TrimStockItem | null>(null);
@@ -131,10 +136,11 @@ export default function TrimsStockPage() {
     setIsLoading(true);
     try {
       const [stockRes, catRes] = await Promise.all([
-        api.get('/inventory/stock'),
+        api.get('/inventory/stock', { params: { branch_id: selectedBranchId } }),
         api.get('/inventory/trim-categories').catch(() => ({ data: [] }))
       ]);
 
+      if (Array.isArray(stockRes.data?.branches)) setBranches(stockRes.data.branches);
       const availableCats: TrimCategory[] = catRes.data || [];
       const trimsList: TrimStockItem[] = [];
 
@@ -152,6 +158,8 @@ export default function TrimsStockPage() {
             quantity: Number(t.quantity) || 0,
             low_stock_threshold: Number(t.low_stock_threshold) || 10,
             unit_price: t.unit_price,
+            branch_batch_count: t.branch_batch_count || 0,
+            branch_breakdown: t.branch_breakdown || [],
             ...pickDetails(t),
             category: t.category || { id: 'trim', name: 'Trim', code_prefix: 'TRM', default_uom: 'Pcs' }
           });
@@ -223,7 +231,7 @@ export default function TrimsStockPage() {
 
   useEffect(() => {
     fetchStockData();
-  }, []);
+  }, [selectedBranchId]);
 
   const statusCounts = useMemo(() => {
     const c = { IN_STOCK: 0, LOW_STOCK: 0, OUT_OF_STOCK: 0 };
@@ -368,7 +376,8 @@ export default function TrimsStockPage() {
     try {
       const payload: any = {
         quantity_delta: finalDelta,
-        low_stock_threshold: newThreshold
+        low_stock_threshold: newThreshold,
+        branch_id: selectedBranchId !== 'all' ? Number(selectedBranchId) : undefined,
       };
 
       if (selectedTrim.origin === 'button') {
@@ -427,7 +436,7 @@ export default function TrimsStockPage() {
         const status = getStatus(r.item);
         return (
           <span className={`font-mono text-xs font-black whitespace-nowrap ${STATUS_META[status].text}`}>
-            {formatQuantity(Number(r.quantity) || 0)} <span className="text-[10px] font-bold text-zinc-400">{r.uom}</span>
+            {Number(r.quantity || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })} <span className="text-[10px] font-bold text-zinc-400">{r.uom}</span>
           </span>
         );
       },
@@ -469,6 +478,13 @@ export default function TrimsStockPage() {
           Thread spools, buttons, zippers, labels & finishing trim stock balances
         </p>
       </div>
+
+      <BranchSelectorBar
+        branches={branches}
+        selectedBranchId={selectedBranchId}
+        onChange={setSelectedBranchId}
+        summaryLabel={`Items: ${trims.length}`}
+      />
 
       <DataTable
         columns={columns}
@@ -595,7 +611,7 @@ export default function TrimsStockPage() {
                   {selectedTrim.category?.name || 'Trim'}
                 </span>
                 <span className="text-xs font-bold text-zinc-500">
-                  Current: <strong className="text-zinc-900">{formatQuantity(selectedTrim.quantity)} {selectedTrim.uom}</strong>
+                  Current: <strong className="text-zinc-900">{Number(selectedTrim.quantity || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })} {selectedTrim.uom}</strong>
                 </span>
               </div>
             </div>

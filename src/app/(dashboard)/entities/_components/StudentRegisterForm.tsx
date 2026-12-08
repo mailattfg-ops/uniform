@@ -7,6 +7,7 @@ import api from '@/lib/api';
 import toast from '@/components/ui/toast';
 import { Clipboard, Check, UserCheck, Key, LogIn, ArrowRight, Ruler } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { useArtGenders } from '@/lib/artGenders';
 
 interface StudentRegisterFormProps {
   onCancel?: () => void;
@@ -15,6 +16,7 @@ interface StudentRegisterFormProps {
 
 export const StudentRegisterForm: React.FC<StudentRegisterFormProps> = ({ onCancel, initialData }) => {
   const router = useRouter();
+  const { genders: artGenders } = useArtGenders();
   const [organizations, setOrganizations] = useState<any[]>([]);
   const [departments, setDepartments] = useState<any[]>([]);
   const [selectedOrg, setSelectedOrg] = useState<string>(initialData?.organization_id || initialData?.school_id || '');
@@ -77,13 +79,9 @@ export const StudentRegisterForm: React.FC<StudentRegisterFormProps> = ({ onCanc
     },
     {
       name: 'gender', label: 'Gender', type: 'select',
-      options: [
-        { label: 'Male', value: 'Male' },
-        { label: 'Female', value: 'Female' },
-        { label: 'Other', value: 'Other' }
-      ],
+      options: artGenders.map((g) => ({ label: g.name, value: g.name })),
       required: true,
-      defaultValue: initialData?.gender || 'Male'
+      defaultValue: initialData?.gender || artGenders[0]?.name || ''
     },
     { 
       name: 'school_id', label: 'Organization', type: 'select', 

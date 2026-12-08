@@ -473,6 +473,8 @@ interface WizardStep2Props {
   hsnList?: any[];
   isTaxInclusive?: boolean;
   setIsTaxInclusive?: (val: boolean) => void;
+  onOpenSetFabricDraftsModal?: () => void;
+  setFabricDraftsCount?: number;
 }
 
 export default function WizardStep2({
@@ -507,6 +509,8 @@ export default function WizardStep2({
   hsnList = [],
   isTaxInclusive = false,
   setIsTaxInclusive,
+  onOpenSetFabricDraftsModal,
+  setFabricDraftsCount = 0,
 }: WizardStep2Props) {
 
   // Master Items (Garment Items & Specifications from Art Number Hub)
@@ -1838,7 +1842,8 @@ export default function WizardStep2({
   const getDefaultFabricRate = (fabricId: string, itemBrandTier?: string): string => {
     const fabric = fabricsList.find((f: any) => String(f.id) === String(fabricId));
     if (!fabric) return '';
-    const calculatedRate = calculateFabricCost(fabric.id, '1', '6.777', '', itemBrandTier);
+    const samVal = Number(fabric.latest_sam) > 0 ? String(fabric.latest_sam) : '6.777';
+    const calculatedRate = calculateFabricCost(fabric.id, '1', samVal, '', itemBrandTier);
     return calculatedRate > 0 ? calculatedRate.toFixed(2) : (parseFloat(fabric.cost_per_meter) || 0).toFixed(2);
   };
 
@@ -3617,7 +3622,31 @@ export default function WizardStep2({
   );
 
   const renderItemLines = () => (
-    <ItemLinesTable
+    <div className="space-y-3">
+      {onOpenSetFabricDraftsModal && selectedOrgId && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-amber-50/70 border border-amber-200/80">
+          <div className="text-xs font-bold text-amber-900">
+            Have calculated Set Fabric Drafts for this customer?
+            <span className="ml-1.5 font-normal text-amber-700">
+              Import them as Fabric Item Lines and continue adding other garments or details.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenSetFabricDraftsModal}
+            className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+          >
+            <Layers size={13} />
+            Fetch Set Fabric Drafts
+            {setFabricDraftsCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-white text-amber-800">
+                {setFabricDraftsCount}
+              </span>
+            )}
+          </button>
+        </div>
+      )}
+      <ItemLinesTable
       lines={manualItems
         .map((it, i) => ({ it, i }))
         .filter(({ it }) => !(modalLine?.isNew && it.id === modalLine.id))
@@ -3636,6 +3665,7 @@ export default function WizardStep2({
       isTaxInclusive={isTaxInclusive}
       setIsTaxInclusive={setIsTaxInclusive}
     />
+    </div>
   );
 
   const renderItemModal = () => {

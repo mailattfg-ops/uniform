@@ -29,8 +29,10 @@ interface BranchInventoryItem {
 export default function BranchInventoryPage() {
   const [branches, setBranches] = useState<Branch[]>([]);
   const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
-  const [activeCategory, setActiveCategory] = useState<'all' | 'product' | 'fabric' | 'button' | 'thread'>('all');
+  const [activeCategory, setActiveCategory] = useState<'all' | 'product' | 'fabric' | 'trim' | 'accessory' | 'button' | 'thread'>('all');
+  const [viewMode, setViewMode] = useState<'summary' | 'batches'>('summary');
   const [inventory, setInventory] = useState<BranchInventoryItem[]>([]);
+  const [batches, setBatches] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentUser, setCurrentUser] = useState<any>(null);
 
@@ -82,10 +84,20 @@ export default function BranchInventoryPage() {
         ? '/branches/inventory/all'
         : `/branches/inventory/${targetId}`;
 
-      const res = await api.get(url, {
-        params: activeCategory !== 'all' ? { item_type: activeCategory } : {}
-      });
-      setInventory(res.data || []);
+      const [invRes, batchRes] = await Promise.allSettled([
+        api.get(url, {
+          params: activeCategory !== 'all' ? { item_type: activeCategory } : {}
+        }),
+        api.get('/grns/branch-batches', {
+          params: {
+            branch_id: targetId,
+            item_type: activeCategory !== 'all' ? activeCategory : undefined,
+          }
+        })
+      ]);
+
+      if (invRes.status === 'fulfilled') setInventory(invRes.value.data || []);
+      if (batchRes.status === 'fulfilled') setBatches(batchRes.value.data || []);
     } catch (err: any) {
       toast.error('Failed to load branch inventory');
     } finally {
@@ -140,7 +152,14 @@ export default function BranchInventoryPage() {
     return true;
   });
 
-  const totalUnits = filteredInventory.reduce((acc, i) => acc + (Number(i.quantity) || 0), 0);
+  const totalByUom = filteredInventory.reduce<Record<string, number>>((acc, i) => {
+    const u = (i.unit || 'units').trim();
+    acc[u] = (acc[u] || 0) + (Number(i.quantity) || 0);
+    return acc;
+  }, {});
+  const totalSummaryLabel = Object.entries(totalByUom)
+    .map(([u, q]) => `${Number(q.toFixed(2))} ${u}`)
+    .join(' · ') || '0 units';
 
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
@@ -202,10 +221,10 @@ export default function BranchInventoryPage() {
         <div className="flex flex-wrap gap-2">
           {[
             { id: 'all', label: 'All Items', icon: Package },
-            { id: 'product', label: 'Ready Uniform Stock', icon: Package },
-            { id: 'fabric', label: 'Fabric Rolls', icon: Scissors },
-            { id: 'button', label: 'Button Stock', icon: Disc },
-            { id: 'thread', label: 'Thread Spools', icon: Layers },
+            { id: 'fabric', label: 'Fabrics', icon: Scissors },
+            { id: 'trim', label: 'Trims', icon: Layers },
+            { id: 'accessory', label: 'Accessories', icon: Disc },
+            { id: 'product', label: 'Ready Uniforms', icon: Package },
           ].map(cat => {
             const Icon = cat.icon;
             const active = activeCategory === cat.id;
@@ -226,12 +245,106 @@ export default function BranchInventoryPage() {
           })}
         </div>
 
-        <div className="text-xs font-semibold text-slate-600 bg-slate-50 px-4 py-2 rounded-xl border border-slate-200">
-          Filtered Stock Volume: <span className="font-bold text-slate-900 text-sm">{totalUnits.toLocaleString()}</span> units
+        <div className="flex items-center gap-3">
+          <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+            <button
+              onClick={() => setViewMode('summary')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                viewMode === 'summary' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Summary Stock
+            </button>
+            <button
+              onClick={() => setViewMode('batches')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                viewMode === 'batches' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Lump / Pack Batches ({batches.length})
+            </button>
+          </div>
+          <div className="text-xs font-semibold text-slate-600 bg-slate-50 px-4 py-2 rounded-xl border border-slate-200">
+            Filtered Stock: <span className="font-bold text-slate-900 text-sm">{totalSummaryLabel}</span>
+          </div>
         </div>
       </div>
 
-      {/* Inventory Table */}
+      {/* Inventory Table or Lump-Wise Batches Table */}
+      {viewMode === 'batches' ? (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+            <h2 className="font-bold text-slate-800 text-base flex items-center gap-2">
+              <Layers className="w-4 h-4 text-teal-600" />
+              Branch Lump / Packet / Roll-Wise Stock ({batches.length})
+            </h2>
+            <button onClick={fetchInventory} className="text-slate-500 hover:text-indigo-600 p-1">
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-slate-100/70 text-slate-600 font-semibold uppercase text-xs">
+                <tr>
+                  <th className="px-4 py-3">Branch</th>
+                  <th className="px-4 py-3">Category</th>
+                  <th className="px-4 py-3">Product Name & Alias</th>
+                  <th className="px-4 py-3">Company Batch No</th>
+                  <th className="px-4 py-3">Lump / Pack No</th>
+                  <th className="px-4 py-3 text-right">Remaining / Initial</th>
+                  <th className="px-4 py-3 text-right">Rate</th>
+                  <th className="px-4 py-3">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700">
+                {batches.map((b) => (
+                  <tr key={b.id} className="hover:bg-slate-50/80">
+                    <td className="px-4 py-3 text-xs font-medium text-slate-700">
+                      {b.branches?.name || `Branch #${b.branch_id}`}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="px-2 py-0.5 rounded-full text-xs font-bold capitalize bg-slate-100 text-slate-700">
+                        {b.item_type}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="font-semibold text-slate-900">{b.item_name}</div>
+                      {b.invoice_alias && (
+                        <div className="text-xs text-slate-500">Invoice Alias: {b.invoice_alias}</div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs text-indigo-700 font-semibold">
+                      {b.batch_no}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-800">
+                      {b.lump_no} <span className="text-[11px] font-normal text-slate-400 capitalize">({b.pack_mode})</span>
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono font-bold text-slate-900">
+                      {b.remaining_qty} / {b.initial_qty}{' '}
+                      <span className="text-xs font-normal text-slate-500">{b.uom}</span>
+                    </td>
+                    <td className="px-4 py-3 text-right text-xs text-slate-600">
+                      ₹{Number(b.unit_price || 0).toFixed(2)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        {b.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+                {batches.length === 0 && !loading && (
+                  <tr>
+                    <td colSpan={8} className="px-6 py-8 text-center text-slate-400">
+                      No lump/packet/roll batches found. Batches appear automatically once Accounts approves a GRN.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
           <h2 className="font-bold text-slate-800 text-base flex items-center gap-2">
@@ -305,6 +418,7 @@ export default function BranchInventoryPage() {
           </table>
         </div>
       </div>
+      )}
 
       {/* Adjust Stock Modal */}
       {showAdjustModal && (

@@ -10,6 +10,7 @@ import api from '@/lib/api';
 import toast from '@/components/ui/toast';
 import { extractGarmentDisplayMetrics, formatDate } from '@/lib/formatters';
 import { LabelConfigModal } from '../_components/LabelConfigModal';
+import { matchesGenderValue } from '@/lib/artGenders';
 import { AdHocFieldModal } from '../_components/AdHocFieldModal';
 import { useRouter, useSearchParams } from 'next/navigation';
 
@@ -253,7 +254,7 @@ function MeasurementEntryContent() {
     const recorded_by = currentUser?.id || undefined;
     
     // Group measurements product-wise
-    const config = selectedMember.gender === 'Female' ? selectedTemplate.girls_config : selectedTemplate.boys_config;
+    const config = matchesGenderValue(selectedMember.gender, 'Female') ? selectedTemplate.girls_config : selectedTemplate.boys_config;
     const dynamic_data: any = {};
     
     config?.forEach((item: any) => {
@@ -434,7 +435,7 @@ function MeasurementEntryContent() {
                   </div>
                   <div className="flex flex-col items-end gap-2">
                     <div className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest shadow-sm ${
-                      m.gender === 'Female' ? 'bg-pink-100 text-pink-600' : 'bg-blue-100 text-blue-600'
+                      matchesGenderValue(m.gender, 'Female') ? 'bg-pink-100 text-pink-600' : 'bg-blue-100 text-blue-600'
                     }`}>
                       {m.gender || 'Not Set'}
                     </div>
@@ -538,7 +539,7 @@ function MeasurementEntryContent() {
                         <div>
                            <p className="font-black text-xs text-[#C82A2B]">{selectedTemplate?.name}</p>
                            <p className="text-[9px] font-bold text-zinc-400 uppercase tracking-widest mt-1">
-                              {selectedMember.gender === 'Female' ? selectedTemplate?.girls_config?.length : selectedTemplate?.boys_config?.length} Products Assigned
+                              {matchesGenderValue(selectedMember.gender, 'Female') ? selectedTemplate?.girls_config?.length : selectedTemplate?.boys_config?.length} Products Assigned
                            </p>
                         </div>
                         <div className="w-6 h-6 rounded-full bg-[#C82A2B] flex items-center justify-center text-white">
@@ -566,7 +567,7 @@ function MeasurementEntryContent() {
                      <div className="space-y-2.5 pt-1">
                         {availableTemplates.map(t => {
                            const isSelected = selectedTemplate?.id === t.id;
-                           const prodCount = selectedMember.gender === 'Female' ? t.girls_config?.length : t.boys_config?.length;
+                           const prodCount = matchesGenderValue(selectedMember.gender, 'Female') ? t.girls_config?.length : t.boys_config?.length;
                            return (
                               <button 
                                  key={t.id}
@@ -793,7 +794,7 @@ function MeasurementEntryContent() {
                       
                       {selectedTemplate && (
                         <div className="flex flex-wrap gap-2 md:justify-end max-w-md">
-                           {(selectedMember.gender === 'Female' ? selectedTemplate.girls_config : selectedTemplate.boys_config)?.map((item: any) => {
+                           {(matchesGenderValue(selectedMember.gender, 'Female') ? selectedTemplate.girls_config : selectedTemplate.boys_config)?.map((item: any) => {
                               const prod = products.find(p => p.id === item.product_id);
                               return (
                                  <div key={item.product_id} className="px-3 py-1.5 bg-[#C82A2B]/5 border border-[#C82A2B]/10 rounded-xl flex items-center gap-2">
@@ -820,7 +821,7 @@ function MeasurementEntryContent() {
                           >
                             {availableTemplates.map(t => (
                               <option key={t.id} value={t.id}>
-                                {t.name} ({selectedMember.gender === 'Female' ? t.girls_config?.length : t.boys_config?.length} items)
+                                {t.name} ({matchesGenderValue(selectedMember.gender, 'Female') ? t.girls_config?.length : t.boys_config?.length} items)
                               </option>
                             ))}
                           </Select>
@@ -857,7 +858,7 @@ function MeasurementEntryContent() {
                        </div>
                     ) : (
                        <div className="space-y-12">
-                          {(selectedMember.gender === 'Female' ? selectedTemplate.girls_config : selectedTemplate.boys_config)?.map((item: any) => {
+                          {(matchesGenderValue(selectedMember.gender, 'Female') ? selectedTemplate.girls_config : selectedTemplate.boys_config)?.map((item: any) => {
                              const prod = products.find(p => p.id === item.product_id);
                              if (!prod) return null;
 

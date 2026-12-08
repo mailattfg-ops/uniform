@@ -64,6 +64,7 @@ import {
   Loader2
 } from 'lucide-react';
 import { DepartmentSetFabricSection } from './_components/DepartmentSetFabricSection';
+import { useArtGenders, matchesGenderValue, matchesHubGender } from '@/lib/artGenders';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
 import { DynamicForm, FormField } from '@/components/ui/DynamicForm';
 import api from '@/lib/api';
@@ -813,6 +814,7 @@ function OrganizationDetailsPageContent() {
   const [entities, setEntities] = useState<any[]>([]);
   const [selectedDeptFilter, setSelectedDeptFilter] = useState<string>('');
   const [entitySearchQuery, setEntitySearchQuery] = useState('');
+  const { genders: artGenders } = useArtGenders();
   const [entityGenderFilter, setEntityGenderFilter] = useState<string>('ALL');
   const [entitySectionFilter, setEntitySectionFilter] = useState<string>('ALL');
   const [isLoadingEntities, setIsLoadingEntities] = useState(false);
@@ -887,8 +889,7 @@ function OrganizationDetailsPageContent() {
     return deptMembers.filter(e => {
       // Gender filter
       if (entityGenderFilter !== 'ALL') {
-        const g = (e.gender || 'Male').toLowerCase();
-        if (g !== entityGenderFilter.toLowerCase()) return false;
+        if (!matchesHubGender(e.gender, entityGenderFilter, artGenders.map((g) => g.name))) return false;
       }
 
       // Section filter
@@ -1750,13 +1751,9 @@ function OrganizationDetailsPageContent() {
     },
     {
       name: 'gender', label: 'Gender', type: 'select',
-      options: [
-        { label: 'Male', value: 'Male' },
-        { label: 'Female', value: 'Female' },
-        { label: 'Other', value: 'Other' }
-      ],
+      options: artGenders.map((g) => ({ label: g.name, value: g.name })),
       required: true,
-      defaultValue: editingEntity?.gender || 'Male'
+      defaultValue: editingEntity?.gender || artGenders[0]?.name || ''
     },
     {
       name: 'section',
@@ -3859,11 +3856,11 @@ function OrganizationDetailsPageContent() {
                       allBadge={deptMembers.length}
                       value={entityGenderFilter}
                       onChange={(val) => setEntityGenderFilter(val)}
-                      options={[
-                        { label: 'Male', value: 'Male', badge: deptMembers.filter(e => (e.gender || 'Male').toLowerCase() === 'male').length },
-                        { label: 'Female', value: 'Female', badge: deptMembers.filter(e => (e.gender || '').toLowerCase() === 'female').length },
-                        { label: 'Other', value: 'Other', badge: deptMembers.filter(e => (e.gender || '').toLowerCase() === 'other').length },
-                      ]}
+                      options={artGenders.map((g) => ({
+                        label: g.name,
+                        value: g.name,
+                        badge: deptMembers.filter((e) => matchesHubGender(e.gender, g.name, artGenders.map((ag) => ag.name))).length,
+                      }))}
                     />
 
                     {/* Section Filter */}
@@ -4072,7 +4069,22 @@ function OrganizationDetailsPageContent() {
                   ...(!isClientUser ? [{
                     header: 'Actions',
                     accessor: (d: any) => (
-                      <div className="relative flex items-center justify-end" data-prevent-row-click="true" onClick={(e) => e.stopPropagation()}>
+                      <div className="relative flex items-center justify-end gap-1.5" data-prevent-row-click="true" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSetFabricTrigger({
+                              deptId: String(d.id),
+                              nonce: Date.now(),
+                            });
+                          }}
+                          className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 text-[10px] font-black uppercase tracking-wider transition-all shadow-xs cursor-pointer"
+                          title="Calculate Set Fabric for this department"
+                        >
+                          <Layers size={12} />
+                          <span>Set Fabric</span>
+                        </button>
                         <button
                           type="button"
                           onClick={(e) => {
