@@ -2438,7 +2438,7 @@ export default function ProductManagement() {
 
     data.button_count = btnTrim ? parseInt(btnTrim.count, 10) : 0;
     data.button_id = selectedButtonId || null;
-    data.thread_count = thrTrim ? parseInt(thrTrim.count, 10) : 0;
+    data.thread_count = thrTrim ? (parseFloat(thrTrim.count) || 0) : 0;
     data.thread_id = selectedThreadId || null;
 
     if (!data.product_type_id || data.product_type_id === '') data.product_type_id = null;
@@ -3628,6 +3628,40 @@ export default function ProductManagement() {
                                   </tr>
                                 );
                               })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Readymade size-wise trims (size_matrix) */}
+                  {Array.isArray((selectedProductForDetails as any).size_matrix) && (selectedProductForDetails as any).size_matrix.length > 0 && (
+                    <div className="space-y-2 mt-3">
+                      <p className="text-[10px] font-black uppercase tracking-wider text-zinc-400">
+                        Size-wise Trims (Readymade)
+                      </p>
+                      <div className="border border-zinc-200 rounded-2xl overflow-x-auto bg-white">
+                        <table className="w-full text-xs text-left">
+                          <thead className="bg-zinc-50 border-b border-zinc-200 text-[10px] font-black uppercase text-zinc-400">
+                            <tr>
+                              <th className="p-2.5 text-center">Size</th>
+                              <th className="p-2.5 text-center">Button Count</th>
+                              <th className="p-2.5 text-center">Thread (Cones)</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-zinc-100 font-medium">
+                            {(selectedProductForDetails as any).size_matrix.map((row: any) => (
+                              <tr key={row.size} className="hover:bg-zinc-50/60">
+                                <td className="p-2.5 font-bold text-zinc-900">
+                                  {row.size}
+                                  {row.size === selectedProductForDetails.base_size && (
+                                    <span className="ml-1.5 text-[9px] font-black uppercase text-[#C82A2B]">Base</span>
+                                  )}
+                                </td>
+                                <td className="p-2.5">{row.button_count ?? '—'}</td>
+                                <td className="p-2.5">{row.thread_count ?? '—'}</td>
+                              </tr>
+                            ))}
                           </tbody>
                         </table>
                       </div>

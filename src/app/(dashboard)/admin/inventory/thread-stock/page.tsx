@@ -166,7 +166,7 @@ export default function ThreadStockPage() {
             <h1 className="text-4xl font-black italic tracking-tighter text-zinc-900">Thread Stock</h1>
           </div>
           <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#C82A2B] mt-2 opacity-80">
-            Spools, nylon, polyester thread levels & custom stock alerts
+            Cones, nylon, polyester thread levels & custom stock alerts
           </p>
         </div>
       </div>
@@ -208,7 +208,7 @@ export default function ThreadStockPage() {
             <XCircle size={20} />
           </div>
           <div>
-            <p className="text-[9px] font-black uppercase tracking-widest text-red-600/70">Depleted Spools</p>
+            <p className="text-[9px] font-black uppercase tracking-widest text-red-600/70">Depleted Cones</p>
             <h3 className="text-2xl font-black italic tracking-tight text-red-600 mt-0.5">{stats.outOfStockCount}</h3>
           </div>
           <div className="absolute right-0 bottom-0 translate-x-3 translate-y-3 opacity-5 text-red-500 scale-125 group-hover:scale-150 transition-transform duration-500">
@@ -347,12 +347,12 @@ export default function ThreadStockPage() {
                   <div className="mt-5 space-y-2">
                     <div className="flex justify-between items-end text-xs">
                       <div>
-                        <p className="text-[8px] font-black uppercase tracking-wider text-zinc-400">Spools Available</p>
-                        <p className="text-xl font-black text-zinc-900 italic tracking-tight">{qty.toFixed(0)} <span className="text-xs font-bold not-italic text-zinc-500">spools</span></p>
+                        <p className="text-[8px] font-black uppercase tracking-wider text-zinc-400">Cones Available</p>
+                        <p className="text-xl font-black text-zinc-900 italic tracking-tight">{qty.toFixed(0)} <span className="text-xs font-bold not-italic text-zinc-500">cones</span></p>
                       </div>
                       <div className="text-right">
                         <p className="text-[8px] font-black uppercase tracking-wider text-zinc-400">Low Stock Limit</p>
-                        <p className="text-xs font-extrabold text-zinc-600">≤ {threshold.toFixed(0)} spools</p>
+                        <p className="text-xs font-extrabold text-zinc-600">≤ {threshold.toFixed(0)} cones</p>
                       </div>
                     </div>
 
@@ -422,11 +422,11 @@ export default function ThreadStockPage() {
                   <div className="bg-zinc-50 rounded-2xl p-4 border border-zinc-100 grid grid-cols-2 gap-3 text-center">
                     <div>
                       <p className="text-[8px] font-black uppercase tracking-widest text-zinc-400">Current Thread Stock</p>
-                      <p className="text-base font-black text-zinc-900 mt-1">{currentQty.toFixed(0)} spools</p>
+                      <p className="text-base font-black text-zinc-900 mt-1">{currentQty.toFixed(0)} cones</p>
                     </div>
                     <div>
                       <p className="text-[8px] font-black uppercase tracking-widest text-zinc-400">Threshold limit</p>
-                      <p className="text-base font-black text-[#C82A2B] mt-1">{lowThreshold.toFixed(0)} spools</p>
+                      <p className="text-base font-black text-[#C82A2B] mt-1">{lowThreshold.toFixed(0)} cones</p>
                     </div>
                   </div>
                 );
@@ -437,7 +437,7 @@ export default function ThreadStockPage() {
                 <div className="flex justify-between text-[10px] font-black uppercase tracking-widest text-zinc-900">
                   <label>Physical Inventory Change</label>
                   <span className={`text-[9px] font-extrabold ${physicalDelta > 0 ? 'text-emerald-500' : physicalDelta < 0 ? 'text-red-500' : 'text-zinc-400'}`}>
-                    {physicalDelta > 0 ? `+${physicalDelta} spools` : physicalDelta < 0 ? `${physicalDelta} spools` : 'No physical adjustment'}
+                    {physicalDelta > 0 ? `+${physicalDelta} cones` : physicalDelta < 0 ? `${physicalDelta} cones` : 'No physical adjustment'}
                   </span>
                 </div>
                 
@@ -491,7 +491,7 @@ export default function ThreadStockPage() {
                     Low Stock Threshold Limit
                   </label>
                   <span className="text-[10px] font-black text-[#C82A2B] bg-[#C82A2B]/5 px-2 py-0.5 rounded">
-                    Current limit: {newThreshold} spools
+                    Current limit: {newThreshold} cones
                   </span>
                 </div>
                 <div className="flex items-center gap-3">
@@ -514,7 +514,7 @@ export default function ThreadStockPage() {
                   />
                 </div>
                 <p className="text-[9px] text-zinc-400 font-bold">
-                  When available spool physical count falls below this limit, it flags an alert.
+                  When available cone physical count falls below this limit, it flags an alert.
                 </p>
               </div>
 

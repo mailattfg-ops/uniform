@@ -1400,7 +1400,7 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
                           <div className="p-3.5 bg-zinc-50 rounded-2xl border border-zinc-200">
                             <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400 block">Current Stock</span>
                             <span className="text-sm font-black text-emerald-600 font-mono mt-0.5 block">
-                              {selectedItemForDetails.quantity ?? 0} {type === 'threads' ? 'spools' : 'pieces'}
+                              {selectedItemForDetails.quantity ?? 0} {type === 'threads' ? 'cones' : 'pieces'}
                             </span>
                           </div>
                           {selectedItemForDetails.type && (

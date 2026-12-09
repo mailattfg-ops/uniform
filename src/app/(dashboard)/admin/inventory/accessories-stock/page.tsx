@@ -7,6 +7,7 @@ import { ChevronRight, RotateCcw, X } from 'lucide-react';
 import { DataTable, Column } from '@/components/ui/DataTable';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
 import { BranchSelectorBar, BranchOption } from '@/components/inventory/BranchSelectorBar';
+import { StockDetailsModal } from '@/components/inventory/StockDetailsModal';
 
 type StockStatus = 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
 const STATUS_META: Record<StockStatus, { label: string; pill: string; text: string; row: string }> = {
@@ -129,6 +130,7 @@ export default function AccessoriesStockPage() {
 
   // Adjustment Modal
   const [selectedAccessory, setSelectedAccessory] = useState<Product | null>(null);
+  const [detailsRow, setDetailsRow] = useState<StockRow | null>(null);
   const [isAdjustModalOpen, setIsAdjustModalOpen] = useState(false);
   const [adjustingSize, setAdjustingSize] = useState<string>('Free Size');
   const [adjustmentAction, setAdjustmentAction] = useState<'REPLENISH' | 'CONSUME'>('REPLENISH');
@@ -476,6 +478,7 @@ export default function AccessoriesStockPage() {
         searchPlaceholder="Search"
         emptyMessage="No accessory stock records. Register ties, belts, socks, and badges in the Accessories Catalog to track their physical stock here."
         rowClassName={(r) => STATUS_META[r.status].row}
+        onRowClick={(r) => setDetailsRow(r)}
         headerAction={
           <div className="flex items-center gap-2 flex-wrap">
             <FilterDropdown
@@ -579,6 +582,16 @@ export default function AccessoriesStockPage() {
       />
 
       {/* Adjust Stock Modal */}
+      <StockDetailsModal
+        isOpen={Boolean(detailsRow)}
+        onClose={() => setDetailsRow(null)}
+        itemType="accessory"
+        item={detailsRow?.product || null}
+        selectedBranchId={selectedBranchId}
+        selectedSize={detailsRow?.size}
+        onOpenAdjust={() => detailsRow && handleOpenAdjust(detailsRow.product, detailsRow.size)}
+      />
+
       {isAdjustModalOpen && selectedAccessory && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-300">
           <div className="w-full max-w-md bg-white rounded-[2.5rem] border border-zinc-200/80 p-8 shadow-2xl relative overflow-hidden animate-in slide-in-from-bottom-6 duration-400">

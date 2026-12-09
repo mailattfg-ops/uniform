@@ -384,7 +384,7 @@ export function compileJobCardHTML(jc: JobCardPrintData): string {
   const threadCountPerPc = parseFloat(String(threadObj?.count !== undefined && threadObj?.count !== null ? threadObj.count : (sb.thread_count || 0))) || 0;
   const totalThreadUnits = threadCountPerPc > 0
     ? `${Math.max(1, Math.ceil(jc.quantity * threadCountPerPc))} units`
-    : `${Math.max(1, Math.ceil(jc.quantity * 0.05))} spools (est.)`;
+    : `${Math.max(1, Math.ceil(jc.quantity * 0.05))} cones (est.)`;
 
   const fabricRowsList: Array<{
     role: string;

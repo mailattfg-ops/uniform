@@ -1,9 +1,10 @@
 'use client';
 import { Select } from '@/components/ui/Select';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import api from '@/lib/api';
-import { ArrowLeftRight, Plus, CheckCircle2, Clock, Truck, RefreshCw, Building2, Package } from 'lucide-react';
+import { formatFabricDisplayName } from '@/lib/fabricFormatter';
+import { ArrowLeftRight, Plus, RefreshCw, Truck, Layers, CheckSquare, Square } from 'lucide-react';
 import toast from '@/components/ui/toast';
 
 interface Branch {
@@ -18,8 +19,12 @@ interface StockTransfer {
   from_branch_id: number;
   to_branch_id: number;
   item_type: string;
+  item_id?: string | null;
   item_name: string;
+  size?: string | null;
+  uom?: string | null;
   quantity: number;
+  batch_details?: Array<{ batch_id?: number; batch_no?: string; lump_no?: string; qty: number; uom?: string }>;
   status: 'Pending' | 'Dispatched' | 'Received' | 'Cancelled';
   notes: string;
   created_at: string;
@@ -35,11 +40,18 @@ export default function BranchTransfersPage() {
 
   const [showCreateModal, setShowCreateModal] = useState(false);
 
+  // Source branch stock & batches
+  const [sourceStockData, setSourceStockData] = useState<any>({ fabrics: [], trims: [], products: [] });
+  const [sourceBatches, setSourceBatches] = useState<any[]>([]);
+  const [loadingSource, setLoadingSource] = useState(false);
+
   // Form State
   const [fromBranchId, setFromBranchId] = useState<string>('');
   const [toBranchId, setToBranchId] = useState<string>('');
-  const [itemType, setItemType] = useState('product');
-  const [itemName, setItemName] = useState('');
+  const [itemType, setItemType] = useState<'fabric' | 'trim' | 'accessory' | 'product'>('fabric');
+  const [selectedItemId, setSelectedItemId] = useState<string>('');
+  const [selectedSize, setSelectedSize] = useState<string>('');
+  const [selectedBatchQtys, setSelectedBatchQtys] = useState<Record<number, string>>({});
   const [quantity, setQuantity] = useState('');
   const [notes, setNotes] = useState('');
 
@@ -69,11 +81,11 @@ export default function BranchTransfersPage() {
       setBranches(resBranches.data || []);
 
       if (resBranches.data && resBranches.data.length >= 2 && !currentUser?.branchId) {
-        setFromBranchId(String(resBranches.data[0].id));
-        setToBranchId(String(resBranches.data[1].id));
+        setFromBranchId((prev) => prev || String(resBranches.data[0].id));
+        setToBranchId((prev) => prev || String(resBranches.data[1].id));
       } else if (resBranches.data && resBranches.data.length > 0) {
         const otherBranch = resBranches.data.find((b: any) => String(b.id) !== String(currentUser?.branchId));
-        if (otherBranch) setToBranchId(String(otherBranch.id));
+        if (otherBranch) setToBranchId((prev) => prev || String(otherBranch.id));
       }
     } catch (err: any) {
       toast.error('Failed to load transfer records');
@@ -86,6 +98,85 @@ export default function BranchTransfersPage() {
     fetchData();
   }, []);
 
+  // Load source branch stock & batches whenever fromBranchId changes
+  useEffect(() => {
+    const effFrom = !isAdmin && currentUser?.branchId ? String(currentUser.branchId) : fromBranchId;
+    if (!effFrom) return;
+    setLoadingSource(true);
+    Promise.allSettled([
+      api.get('/inventory/stock', { params: { branch_id: effFrom } }),
+      api.get('/grns/branch-batches', { params: { branch_id: effFrom } }),
+    ])
+      .then(([stRes, batRes]) => {
+        if (stRes.status === 'fulfilled') setSourceStockData(stRes.value.data || { fabrics: [], trims: [], products: [] });
+        if (batRes.status === 'fulfilled') {
+          setSourceBatches((batRes.value.data || []).filter((b: any) => Number(b.remaining_qty || 0) > 0));
+        }
+      })
+      .finally(() => setLoadingSource(false));
+  }, [fromBranchId, currentUser, isAdmin]);
+
+  const availableItems = useMemo(() => {
+    if (itemType === 'fabric') {
+      return (sourceStockData.fabrics || [])
+        .filter((f: any) => Number(f.quantity || 0) > 0)
+        .map((f: any) => ({
+          id: String(f.id),
+          name: formatFabricDisplayName(f) || f.name,
+          code: f.code,
+          qty: Number(f.quantity || 0),
+          uom: 'Meters',
+          sizes: [],
+        }));
+    }
+    if (itemType === 'trim') {
+      return (sourceStockData.trims || [])
+        .filter((t: any) => Number(t.quantity || 0) > 0)
+        .map((t: any) => ({
+          id: String(t.id),
+          name: t.name,
+          code: t.code,
+          qty: Number(t.quantity || 0),
+          uom: t.uom || 'Pcs',
+          sizes: [],
+        }));
+    }
+    const wantAcc = itemType === 'accessory';
+    return (sourceStockData.products || [])
+      .filter((p: any) => {
+        const pt = String(p.product_type || '').toLowerCase();
+        const cat = String(p.category || '').toLowerCase();
+        const mat = String(p.materials || '').toLowerCase();
+        const isAcc = pt === 'accessory' || pt === 'accessories' || cat === 'accessories' || mat.includes('[producttype: accessories]');
+        const total = (p.stocks || []).reduce((s: number, st: any) => s + Number(st.quantity || 0), 0);
+        return (wantAcc ? isAcc : !isAcc) && total > 0;
+      })
+      .map((p: any) => ({
+        id: String(p.id),
+        name: p.name,
+        code: p.art_number,
+        qty: (p.stocks || []).reduce((s: number, st: any) => s + Number(st.quantity || 0), 0),
+        uom: 'Pcs',
+        sizes: (p.stocks || []).filter((st: any) => Number(st.quantity || 0) > 0),
+      }));
+  }, [itemType, sourceStockData]);
+
+  const selectedItemObj = useMemo(
+    () => availableItems.find((it: any) => it.id === selectedItemId) || null,
+    [availableItems, selectedItemId]
+  );
+
+  const itemBatches = useMemo(() => {
+    if (!selectedItemId) return [];
+    return sourceBatches.filter(
+      (b) => b.item_type === itemType && String(b.item_id) === String(selectedItemId)
+    );
+  }, [sourceBatches, itemType, selectedItemId]);
+
+  const batchTransferTotal = useMemo(() => {
+    return Object.entries(selectedBatchQtys).reduce((s, [, q]) => s + (parseFloat(q || '0') || 0), 0);
+  }, [selectedBatchQtys]);
+
   const handleCreateTransfer = async (e: React.FormEvent) => {
     e.preventDefault();
     const sourceId = !isAdmin && currentUser?.branchId ? String(currentUser.branchId) : fromBranchId;
@@ -94,19 +185,50 @@ export default function BranchTransfersPage() {
       toast.error('Source branch and destination branch must be different.');
       return;
     }
+    if (!selectedItemObj) {
+      toast.error('Please select an item available in the source branch.');
+      return;
+    }
+
+    const batchDetailsPayload = Object.entries(selectedBatchQtys)
+      .map(([bId, qtyStr]) => {
+        const b = itemBatches.find((x) => String(x.id) === String(bId));
+        const q = parseFloat(qtyStr || '0') || 0;
+        if (!b || q <= 0) return null;
+        return {
+          batch_id: b.id,
+          batch_no: b.batch_no,
+          lump_no: b.lump_no,
+          qty: q,
+          uom: b.uom || selectedItemObj.uom,
+        };
+      })
+      .filter(Boolean);
+
+    const finalQty = batchDetailsPayload.length > 0 ? batchTransferTotal : parseFloat(quantity || '0') || 0;
+    if (!(finalQty > 0)) {
+      toast.error('Select at least one lump/unit or enter a valid transfer quantity.');
+      return;
+    }
 
     try {
       await api.post('/branches/transfers', {
         from_branch_id: Number(sourceId),
         to_branch_id: Number(toBranchId),
         item_type: itemType,
-        item_name: itemName,
-        quantity: parseFloat(quantity),
-        notes
+        item_id: selectedItemObj.id,
+        item_name: selectedItemObj.name,
+        size: selectedSize || null,
+        uom: selectedItemObj.uom,
+        quantity: finalQty,
+        batch_details: batchDetailsPayload,
+        notes,
       });
       toast.success('Inter-branch transfer dispatched successfully!');
       setShowCreateModal(false);
-      setItemName('');
+      setSelectedItemId('');
+      setSelectedSize('');
+      setSelectedBatchQtys({});
       setQuantity('');
       setNotes('');
       fetchData();
@@ -118,7 +240,7 @@ export default function BranchTransfersPage() {
   const handleUpdateStatus = async (id: number, status: 'Received' | 'Cancelled') => {
     try {
       await api.put(`/branches/transfers/${id}/status`, { status });
-      toast.success(`Transfer marked as ${status}!`);
+      toast.success(`Transfer marked as ${status} — branch & batch stock updated!`);
       fetchData();
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Failed to update status');
@@ -137,7 +259,7 @@ export default function BranchTransfersPage() {
             </h1>
           </div>
           <p className="text-slate-400 text-sm mt-1">
-            Dispatch, track, and acknowledge inventory movements between retail branches and factory hubs.
+            Dispatch, track, and receive branch-wise &amp; lump-wise stock movements between branches and factory hubs.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -170,13 +292,13 @@ export default function BranchTransfersPage() {
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-100/70 text-slate-600 font-semibold uppercase text-xs">
               <tr>
-                <th className="px-6 py-3 text-center">Transfer No</th>
-                <th className="px-6 py-3 text-center">Source Branch (From)</th>
-                <th className="px-6 py-3 text-center">Destination Branch (To)</th>
-                <th className="px-6 py-3 text-center">Item Details</th>
-                <th className="px-6 py-3 text-center">Quantity</th>
-                <th className="px-6 py-3 text-center">Status</th>
-                <th className="px-6 py-3 text-center">Actions</th>
+                <th className="px-6 py-3">Transfer No</th>
+                <th className="px-6 py-3">Source Branch</th>
+                <th className="px-6 py-3">Destination Branch</th>
+                <th className="px-6 py-3">Item &amp; Batches</th>
+                <th className="px-6 py-3 text-right">Quantity</th>
+                <th className="px-6 py-3">Status</th>
+                <th className="px-6 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -190,10 +312,20 @@ export default function BranchTransfersPage() {
                     <span className="font-semibold text-slate-800">{trf.to_branch?.name || `Branch #${trf.to_branch_id}`}</span>
                   </td>
                   <td className="px-6 py-4">
-                    <p className="font-bold text-slate-900">{trf.item_name}</p>
+                    <p className="font-bold text-slate-900">
+                      {trf.item_name}
+                      {trf.size ? <span className="ml-1.5 text-xs text-[#C82A2B]">({trf.size})</span> : null}
+                    </p>
                     <span className="text-[11px] font-semibold text-slate-400 capitalize">{trf.item_type}</span>
+                    {Array.isArray(trf.batch_details) && trf.batch_details.length > 0 && (
+                      <div className="text-[11px] font-mono text-indigo-600 mt-0.5">
+                        {trf.batch_details.map((b) => `${b.lump_no}: ${b.qty}${b.uom || ''}`).join(', ')}
+                      </div>
+                    )}
                   </td>
-                  <td className="px-6 py-4 font-mono font-bold text-base text-slate-900">{trf.quantity}</td>
+                  <td className="px-6 py-4 text-right font-mono font-bold text-base text-slate-900">
+                    {trf.quantity} <span className="text-xs font-normal text-slate-500">{trf.uom || ''}</span>
+                  </td>
                   <td className="px-6 py-4">
                     <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
                       trf.status === 'Received' ? 'bg-emerald-100 text-emerald-700' :
@@ -203,14 +335,22 @@ export default function BranchTransfersPage() {
                       {trf.status}
                     </span>
                   </td>
-                  <td className="px-6 py-4 text-right">
+                  <td className="px-6 py-4 text-right space-x-2">
                     {trf.status === 'Dispatched' && (
-                      <button
-                        onClick={() => handleUpdateStatus(trf.id, 'Received')}
-                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg shadow-sm transition"
-                      >
-                        Acknowledge & Receive
-                      </button>
+                      <>
+                        <button
+                          onClick={() => handleUpdateStatus(trf.id, 'Received')}
+                          className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg shadow-sm transition cursor-pointer"
+                        >
+                          Acknowledge &amp; Receive
+                        </button>
+                        <button
+                          onClick={() => handleUpdateStatus(trf.id, 'Cancelled')}
+                          className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold rounded-lg border border-rose-200 transition cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </>
                     )}
                   </td>
                 </tr>
@@ -219,7 +359,7 @@ export default function BranchTransfersPage() {
               {transfers.length === 0 && !loading && (
                 <tr>
                   <td colSpan={7} className="px-6 py-8 text-center text-slate-400">
-                    No stock transfers recorded for your branch yet. Click "New Stock Transfer Dispatch" to dispatch items.
+                    No stock transfers recorded yet. Click &ldquo;New Stock Transfer Dispatch&rdquo; to dispatch items.
                   </td>
                 </tr>
               )}
@@ -230,8 +370,8 @@ export default function BranchTransfersPage() {
 
       {/* New Transfer Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-[120] overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 my-4">
             <h3 className="text-xl font-bold text-slate-900 flex items-center gap-2">
               <Truck className="w-6 h-6 text-indigo-600" />
               Dispatch Inter-Branch Stock Transfer
@@ -244,7 +384,12 @@ export default function BranchTransfersPage() {
                   {isAdmin ? (
                     <Select
                       value={fromBranchId}
-                      onChange={e => setFromBranchId(e.target.value)}
+                      onChange={e => {
+                        setFromBranchId(e.target.value);
+                        setSelectedItemId('');
+                        setSelectedSize('');
+                        setSelectedBatchQtys({});
+                      }}
                       className="w-full px-3 py-2 border rounded-xl text-sm bg-white"
                     >
                       {branches.map(b => (
@@ -280,19 +425,137 @@ export default function BranchTransfersPage() {
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Item Category</label>
                   <Select
                     value={itemType}
-                    onChange={e => setItemType(e.target.value)}
+                    onChange={e => {
+                      setItemType(e.target.value as any);
+                      setSelectedItemId('');
+                      setSelectedSize('');
+                      setSelectedBatchQtys({});
+                      setQuantity('');
+                    }}
                     className="w-full px-3 py-2 border rounded-xl text-sm bg-white capitalize"
                   >
-                    <option value="product">Ready Uniform Product</option>
-                    <option value="fabric">Fabric Roll</option>
-                    <option value="button">Buttons</option>
-                    <option value="thread">Threads</option>
+                    <option value="fabric">Fabric</option>
+                    <option value="trim">Trim</option>
+                    <option value="accessory">Accessory</option>
+                    <option value="product">Readymade</option>
                   </Select>
                 </div>
+
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Quantity</label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Select Item in Source Branch {loadingSource ? '(Loading...)' : ''}
+                  </label>
+                  <Select
+                    value={selectedItemId}
+                    onChange={e => {
+                      const val = e.target.value;
+                      setSelectedItemId(val);
+                      setSelectedBatchQtys({});
+                      const found = availableItems.find((it: any) => it.id === val);
+                      setSelectedSize(found?.sizes?.[0]?.size || '');
+                    }}
+                    className="w-full px-3 py-2 border rounded-xl text-sm bg-white"
+                  >
+                    <option value="">-- Select Available Item --</option>
+                    {availableItems.map((it: any) => (
+                      <option key={it.id} value={it.id}>
+                        {it.code ? `[${it.code}] ` : ''}{it.name} ({it.qty} {it.uom})
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              </div>
+
+              {selectedItemObj && selectedItemObj.sizes.length > 0 && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Size</label>
+                  <Select
+                    value={selectedSize}
+                    onChange={e => setSelectedSize(e.target.value)}
+                    className="w-full px-3 py-2 border rounded-xl text-sm bg-white"
+                  >
+                    {selectedItemObj.sizes.map((st: any) => (
+                      <option key={st.size} value={st.size}>
+                        {st.size} (Available: {st.quantity} Pcs)
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              )}
+
+              {/* Lump / Batch Picker when source branch has batch_stock_batches */}
+              {selectedItemObj && itemBatches.length > 0 ? (
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                      <Layers className="w-3.5 h-3.5 text-indigo-600" />
+                      Select Lumps / Packs / Rolls to Transfer ({itemBatches.length} available)
+                    </span>
+                    <span className="text-xs font-mono font-black text-indigo-700">
+                      Total: {batchTransferTotal.toFixed(2)} {selectedItemObj.uom}
+                    </span>
+                  </div>
+                  <div className="max-h-48 overflow-y-auto space-y-1.5">
+                    {itemBatches.map((b) => {
+                      const isChecked = selectedBatchQtys[b.id] !== undefined;
+                      return (
+                        <div
+                          key={b.id}
+                          className={`flex items-center justify-between gap-2 p-2 rounded-lg border text-xs ${
+                            isChecked ? 'bg-indigo-50/70 border-indigo-200' : 'bg-white border-slate-200'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedBatchQtys((prev) => {
+                                const next = { ...prev };
+                                if (next[b.id] !== undefined) delete next[b.id];
+                                else next[b.id] = String(b.remaining_qty);
+                                return next;
+                              });
+                            }}
+                            className="flex items-center gap-2 text-left flex-1 cursor-pointer"
+                          >
+                            {isChecked ? (
+                              <CheckSquare className="w-4 h-4 text-indigo-600 shrink-0" />
+                            ) : (
+                              <Square className="w-4 h-4 text-slate-400 shrink-0" />
+                            )}
+                            <span className="font-mono font-bold text-slate-900">{b.lump_no}</span>
+                            <span className="text-slate-500">
+                              (Avail: {b.remaining_qty} {b.uom})
+                            </span>
+                          </button>
+                          {isChecked && (
+                            <input
+                              type="number"
+                              min="0.01"
+                              max={b.remaining_qty}
+                              step="0.01"
+                              value={selectedBatchQtys[b.id]}
+                              onChange={(e) =>
+                                setSelectedBatchQtys((prev) => ({
+                                  ...prev,
+                                  [b.id]: e.target.value,
+                                }))
+                              }
+                              className="w-24 px-2 py-1 text-right font-mono font-bold border border-indigo-300 rounded bg-white"
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Quantity {selectedItemObj ? `(${selectedItemObj.uom})` : ''}
+                  </label>
                   <input
                     type="number"
+                    min="0.01"
                     step="0.01"
                     required
                     placeholder="e.g. 25"
@@ -301,19 +564,7 @@ export default function BranchTransfersPage() {
                     className="w-full px-3 py-2 border rounded-xl text-sm"
                   />
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Item Name</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Navy Blue Blazers (Size M)"
-                  value={itemName}
-                  onChange={e => setItemName(e.target.value)}
-                  className="w-full px-3 py-2 border rounded-xl text-sm"
-                />
-              </div>
+              )}
 
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">Transfer Notes / Vehicle Details</label>
@@ -336,7 +587,7 @@ export default function BranchTransfersPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-[#C82A2B] hover:bg-[#A81D1E] text-white rounded-xl text-sm font-semibold shadow-md shadow-[#C82A2B]/25"
+                  className="px-5 py-2 bg-[#C82A2B] hover:bg-[#A81D1E] text-white rounded-xl text-sm font-semibold shadow-md shadow-[#C82A2B]/25 cursor-pointer"
                 >
                   Dispatch Transfer
                 </button>

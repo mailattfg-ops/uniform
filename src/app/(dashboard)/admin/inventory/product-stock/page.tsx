@@ -7,6 +7,7 @@ import { Loader2, SlidersHorizontal } from 'lucide-react';
 import { DataTable, Column } from '@/components/ui/DataTable';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
 import { BranchSelectorBar, BranchOption } from '@/components/inventory/BranchSelectorBar';
+import { StockDetailsModal } from '@/components/inventory/StockDetailsModal';
 // Shared with the Readymades Items table (/admin/products) so names and type resolution match exactly
 import { getProductDisplayName, parseMaterialsField as parseProductMaterials } from '@/app/(dashboard)/admin/products/page';
 import { getGarmentDimensions, normalizeSize } from '@/lib/sizing';
@@ -100,6 +101,7 @@ export default function ProductStockPage() {
 
   // Modal states
   const [matrixProduct, setMatrixProduct] = useState<Product | null>(null);
+  const [detailsProduct, setDetailsProduct] = useState<Product | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isAdjustModalOpen, setIsAdjustModalOpen] = useState(false);
   const [adjustingSize, setAdjustingSize] = useState<string>('M');
@@ -462,7 +464,7 @@ export default function ProductStockPage() {
         searchPlaceholder="Search"
         emptyMessage='No readymade stock. Register articles as "Readymade (Trade)" in Products to manage them here.'
         rowClassName={(p) => STATUS_META[getStockInfo(p).status].row}
-        onRowClick={(p) => setMatrixProduct(p)}
+        onRowClick={(p) => setDetailsProduct(p)}
         headerAction={
           <div className="flex flex-wrap items-center gap-2">
             <FilterDropdown
@@ -508,6 +510,15 @@ export default function ProductStockPage() {
       />
 
       {/* 2D Size Matrix Stock Modal */}
+      <StockDetailsModal
+        isOpen={Boolean(detailsProduct)}
+        onClose={() => setDetailsProduct(null)}
+        itemType="readymade"
+        item={detailsProduct}
+        selectedBranchId={selectedBranchId}
+        onOpenSizeMatrix={() => detailsProduct && setMatrixProduct(detailsProduct)}
+      />
+
       {matrixProduct && (
         <ProductSizeMatrixModal
           product={matrixProduct}

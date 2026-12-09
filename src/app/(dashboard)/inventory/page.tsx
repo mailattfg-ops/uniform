@@ -142,7 +142,7 @@ export default function InventoryDashboardPage() {
       {/* Group 2: Raw Materials & Trims Inventory */}
       <DashboardCardGroup
         title="Raw Fabrics & Trims Inventory"
-        description="Warehouse textile rolls, thread spools, buttons, zippers, and trade accessories."
+        description="Warehouse textile rolls, thread cones, buttons, zippers, and trade accessories."
         icon={Layers}
         targetHref="/admin/inventory/fabric-stock"
         targetLabel="Manage Raw Stock"

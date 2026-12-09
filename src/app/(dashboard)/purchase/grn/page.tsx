@@ -61,20 +61,18 @@ const STATUS_BADGE: Record<string, string> = {
   Rejected: 'bg-rose-50 text-rose-700 border-rose-200',
 };
 
-const getPackPrefix = (mode: PackMode) => {
-  if (mode === 'packet') return 'PKT';
-  if (mode === 'roll') return 'ROLL';
-  if (mode === 'unit') return 'UNIT';
-  return 'L';
+const formatBatchLumpNo = (batchNo: string, index: number) => {
+  const seq = String(index + 1).padStart(2, '0');
+  const cleanBatch = String(batchNo || '').trim();
+  return cleanBatch ? `${cleanBatch}/${seq}` : seq;
 };
 
-const buildLumpsFromQuickFill = (mode: PackMode, countStr: string, perUnitStr: string, uom: string): LumpDetail[] => {
+const buildLumpsFromQuickFill = (batchNo: string, countStr: string, perUnitStr: string, uom: string): LumpDetail[] => {
   const count = Math.max(0, Math.min(200, parseInt(countStr || '0', 10)));
   const qty = parseFloat(perUnitStr || '0');
   if (!count || count <= 0) return [];
-  const prefix = getPackPrefix(mode);
   return Array.from({ length: count }, (_, idx) => ({
-    lump_no: `${prefix}-${idx + 1}`,
+    lump_no: formatBatchLumpNo(batchNo, idx),
     qty: qty > 0 ? String(qty) : '',
     uom,
     label: '',
@@ -95,7 +93,7 @@ const createEmptyLine = (defaultBatchNo = ''): GrnLineForm => ({
   unit_count: '1',
   default_unit_qty: '',
   unit_price: '',
-  lump_details: [{ lump_no: 'L-1', qty: '', uom: 'Meters', label: '' }],
+  lump_details: [{ lump_no: formatBatchLumpNo(defaultBatchNo, 0), qty: '', uom: 'Meters', label: '' }],
 });
 
 export default function PurchaseGrnEntryPage() {
@@ -282,10 +280,17 @@ export default function PurchaseGrnEntryPage() {
     const prev = vendorInvoiceNo;
     setVendorInvoiceNo(val);
     setLines((curr) =>
-      curr.map((ln) => ({
-        ...ln,
-        batch_no: !ln.batch_no || ln.batch_no === prev ? val : ln.batch_no,
-      }))
+      curr.map((ln) => {
+        const nextBatch = !ln.batch_no || ln.batch_no === prev ? val : ln.batch_no;
+        return {
+          ...ln,
+          batch_no: nextBatch,
+          lump_details: ln.lump_details.map((l, i) => ({
+            ...l,
+            lump_no: formatBatchLumpNo(nextBatch, i),
+          })),
+        };
+      })
     );
   };
 
@@ -296,7 +301,8 @@ export default function PurchaseGrnEntryPage() {
   const handleItemTypeChange = (key: string, newType: ItemType) => {
     const defaultPack: PackMode = newType === 'fabric' ? 'lump' : newType === 'trim' ? 'packet' : 'unit';
     const defaultUom = newType === 'fabric' ? 'Meters' : 'Pcs';
-    const prefix = getPackPrefix(defaultPack);
+    const curLine = lines.find((x) => x.key === key);
+    const effBatch = curLine?.batch_no || vendorInvoiceNo;
     updateLine(key, {
       item_type: newType,
       item_id: '',
@@ -306,11 +312,13 @@ export default function PurchaseGrnEntryPage() {
       uom: defaultUom,
       unit_count: '1',
       default_unit_qty: '',
-      lump_details: [{ lump_no: `${prefix}-1`, qty: '', uom: defaultUom, label: '' }],
+      lump_details: [{ lump_no: formatBatchLumpNo(effBatch, 0), qty: '', uom: defaultUom, label: '' }],
     });
   };
 
   const handleProductSelect = (key: string, itemType: ItemType, selectedId: string) => {
+    const curLine = lines.find((x) => x.key === key);
+    const effBatch = curLine?.batch_no || vendorInvoiceNo;
     if (itemType === 'fabric') {
       const f = fabrics.find((x) => String(x.id) === selectedId);
       if (!f) return;
@@ -326,7 +334,6 @@ export default function PurchaseGrnEntryPage() {
       const uom = t.uom || 'Pcs';
       const isRollLike = ['meters', 'yards', 'cones', 'rolls'].includes(uom.toLowerCase());
       const mode: PackMode = isRollLike ? 'roll' : 'packet';
-      const prefix = getPackPrefix(mode);
       updateLine(key, {
         item_id: String(t.id),
         item_code: t.code || '',
@@ -334,7 +341,7 @@ export default function PurchaseGrnEntryPage() {
         uom,
         pack_mode: mode,
         unit_price: t.unit_price ? String(t.unit_price) : '',
-        lump_details: [{ lump_no: `${prefix}-1`, qty: '', uom, label: '' }],
+        lump_details: [{ lump_no: formatBatchLumpNo(effBatch, 0), qty: '', uom, label: '' }],
       });
     } else {
       const a = accessories.find((x) => String(x.id) === selectedId);
@@ -349,8 +356,8 @@ export default function PurchaseGrnEntryPage() {
     }
   };
 
-  const applyQuickFill = (key: string, mode: PackMode, countStr: string, perUnitStr: string, uom: string) => {
-    const generated = buildLumpsFromQuickFill(mode, countStr, perUnitStr, uom);
+  const applyQuickFill = (key: string, batchNo: string, countStr: string, perUnitStr: string, uom: string) => {
+    const generated = buildLumpsFromQuickFill(batchNo, countStr, perUnitStr, uom);
     if (generated.length > 0) {
       updateLine(key, {
         unit_count: countStr,
@@ -939,7 +946,16 @@ export default function PurchaseGrnEntryPage() {
                             type="text"
                             disabled={viewOnly}
                             value={ln.batch_no}
-                            onChange={(e) => updateLine(ln.key, { batch_no: e.target.value })}
+                            onChange={(e) => {
+                              const nextBatch = e.target.value;
+                              updateLine(ln.key, {
+                                batch_no: nextBatch,
+                                lump_details: ln.lump_details.map((l, i) => ({
+                                  ...l,
+                                  lump_no: formatBatchLumpNo(nextBatch || vendorInvoiceNo, i),
+                                })),
+                              });
+                            }}
                             placeholder={vendorInvoiceNo || 'From Vendor Invoice No'}
                             className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-xl"
                           />
@@ -961,13 +977,12 @@ export default function PurchaseGrnEntryPage() {
                                 mode === 'lump' || mode === 'roll'
                                   ? 'Meters'
                                   : ln.uom || 'Pcs';
-                              const prefix = getPackPrefix(mode);
                               updateLine(ln.key, {
                                 pack_mode: mode,
                                 uom,
                                 lump_details: ln.lump_details.map((l, i) => ({
                                   ...l,
-                                  lump_no: `${prefix}-${i + 1}`,
+                                  lump_no: formatBatchLumpNo(ln.batch_no || vendorInvoiceNo, i),
                                   uom,
                                 })),
                               });
@@ -1008,7 +1023,7 @@ export default function PurchaseGrnEntryPage() {
                             onChange={(e) => {
                               const val = e.target.value;
                               updateLine(ln.key, { default_unit_qty: val });
-                              applyQuickFill(ln.key, ln.pack_mode, ln.unit_count, val, ln.uom);
+                              applyQuickFill(ln.key, ln.batch_no || vendorInvoiceNo, ln.unit_count, val, ln.uom);
                             }}
                             placeholder="e.g. 40"
                             className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
@@ -1034,7 +1049,7 @@ export default function PurchaseGrnEntryPage() {
                             onChange={(e) => {
                               const val = e.target.value;
                               updateLine(ln.key, { unit_count: val });
-                              applyQuickFill(ln.key, ln.pack_mode, val, ln.default_unit_qty, ln.uom);
+                              applyQuickFill(ln.key, ln.batch_no || vendorInvoiceNo, val, ln.default_unit_qty, ln.uom);
                             }}
                             className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
                           />
@@ -1106,14 +1121,13 @@ export default function PurchaseGrnEntryPage() {
                             <button
                               type="button"
                               onClick={() => {
-                                const prefix = getPackPrefix(ln.pack_mode);
                                 const nextIdx = ln.lump_details.length + 1;
                                 updateLine(ln.key, {
                                   unit_count: String(nextIdx),
                                   lump_details: [
                                     ...ln.lump_details,
                                     {
-                                      lump_no: `${prefix}-${nextIdx}`,
+                                      lump_no: formatBatchLumpNo(ln.batch_no || vendorInvoiceNo, nextIdx - 1),
                                       qty: ln.default_unit_qty || '',
                                       uom: ln.uom,
                                       label: '',

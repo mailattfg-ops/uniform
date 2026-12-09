@@ -14,6 +14,7 @@ import { parseImageGallery } from '@/components/ui/ZoomableImageLightbox';
 import { DataTable, Column } from '@/components/ui/DataTable';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
 import { BranchSelectorBar, BranchOption } from '@/components/inventory/BranchSelectorBar';
+import { StockDetailsModal } from '@/components/inventory/StockDetailsModal';
 
 interface TrimCategory {
   id: string;
@@ -126,6 +127,7 @@ export default function TrimsStockPage() {
 
   // Adjustment Modal
   const [selectedTrim, setSelectedTrim] = useState<TrimStockItem | null>(null);
+  const [detailsTrim, setDetailsTrim] = useState<TrimStockItem | null>(null);
   const [isAdjustModalOpen, setIsAdjustModalOpen] = useState(false);
   const [adjustmentAction, setAdjustmentAction] = useState<'REPLENISH' | 'CONSUME'>('REPLENISH');
   const [inputDelta, setInputDelta] = useState<string>('10');
@@ -199,12 +201,12 @@ export default function TrimsStockPage() {
               code: th.code,
               name: th.name,
               type: th.type || 'Sewing Thread',
-              uom: 'Spools',
+              uom: 'Cones',
               quantity: Number(th.quantity) || 0,
               low_stock_threshold: Number(th.low_stock_threshold) || 10,
               unit_price: th.unit_price,
               ...pickDetails(th),
-              category: { id: 'thread-cat', name: 'Thread', code_prefix: 'THD', default_uom: 'Spools' }
+              category: { id: 'thread-cat', name: 'Thread', code_prefix: 'THD', default_uom: 'Cones' }
             });
           }
         });
@@ -475,7 +477,7 @@ export default function TrimsStockPage() {
       <div>
         <h1 className="text-4xl font-black italic tracking-tighter text-zinc-900">Trims Stock Ledger</h1>
         <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#9E1B1D] mt-1">
-          Thread spools, buttons, zippers, labels & finishing trim stock balances
+          Thread cones, buttons, zippers, labels & finishing trim stock balances
         </p>
       </div>
 
@@ -493,7 +495,7 @@ export default function TrimsStockPage() {
         searchPlaceholder="Search"
         emptyMessage="No trim stock records found. Try adjusting the search term or filters."
         rowClassName={(r) => STATUS_META[getStatus(r.item)].row}
-        onRowClick={(r) => handleOpenAdjust(r.item)}
+        onRowClick={(r) => setDetailsTrim(r.item)}
         headerAction={
           <div className="flex items-center gap-2 flex-wrap">
             {/* Category Filter */}
@@ -588,6 +590,15 @@ export default function TrimsStockPage() {
       />
 
       {/* Stock Adjustment Modal */}
+      <StockDetailsModal
+        isOpen={Boolean(detailsTrim)}
+        onClose={() => setDetailsTrim(null)}
+        itemType="trim"
+        item={detailsTrim}
+        selectedBranchId={selectedBranchId}
+        onOpenAdjust={() => detailsTrim && handleOpenAdjust(detailsTrim)}
+      />
+
       {isAdjustModalOpen && selectedTrim && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-white rounded-[2.5rem] p-6 md:p-8 max-w-lg w-full shadow-2xl border border-zinc-100 relative space-y-6 overflow-hidden">

@@ -903,7 +903,6 @@ export default function TrimsCatalogPage() {
                 required: true,
                 options: [
                   { label: 'Pcs (Pieces)', value: 'Pcs' },
-                  { label: 'Spools', value: 'Spools' },
                   { label: 'Cones', value: 'Cones' },
                   { label: 'Meters', value: 'Meters' },
                   { label: 'Gross (144 pcs)', value: 'Gross' },
@@ -1470,7 +1469,7 @@ export default function TrimsCatalogPage() {
                 >
                   <option value="Pcs">Pcs</option>
                   <option value="Meters">Meters</option>
-                  <option value="Spools">Spools</option>
+                  <option value="Cones">Cones</option>
                   <option value="Gross">Gross</option>
                   <option value="Sets">Sets</option>
                   <option value="Rolls">Rolls</option>
@@ -1524,7 +1523,7 @@ export default function TrimsCatalogPage() {
                           >
                             <option value="Pcs">Pcs</option>
                             <option value="Meters">Meters</option>
-                            <option value="Spools">Spools</option>
+                            <option value="Cones">Cones</option>
                             <option value="Gross">Gross</option>
                             <option value="Sets">Sets</option>
                             <option value="Rolls">Rolls</option>
