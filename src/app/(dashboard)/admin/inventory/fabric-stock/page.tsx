@@ -9,6 +9,7 @@ import { DataTable, Column } from '@/components/ui/DataTable';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
 import { formatFabricDisplayName } from '@/lib/fabricFormatter';
 import { BranchSelectorBar, BranchOption } from '@/components/inventory/BranchSelectorBar';
+import { StockDetailsModal } from '@/components/inventory/StockDetailsModal';
 
 type StockStatus = 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
 const STATUS_META: Record<StockStatus, { label: string; pill: string; text: string; row: string; bar: string }> = {
@@ -54,6 +55,7 @@ export default function FabricStockPage() {
   
   // Modal states
   const [selectedFabric, setSelectedFabric] = useState<Fabric | null>(null);
+  const [detailsFabric, setDetailsFabric] = useState<Fabric | null>(null);
   const [isAdjustModalOpen, setIsAdjustModalOpen] = useState(false);
   const [physicalDelta, setPhysicalDelta] = useState<number>(0);
   const [newThreshold, setNewThreshold] = useState<number>(10);
@@ -393,7 +395,7 @@ export default function FabricStockPage() {
         searchPlaceholder="Search"
         emptyMessage="No matching fabric records found"
         rowClassName={(f) => STATUS_META[getStockInfo(f).status].row}
-        onRowClick={(f) => handleOpenFabricAdjust(f)}
+        onRowClick={(f) => setDetailsFabric(f)}
         headerAction={
           <div className="flex items-center gap-2 flex-wrap">
             <FilterDropdown
@@ -480,6 +482,16 @@ export default function FabricStockPage() {
             )}
           </div>
         }
+      />
+
+      {/* Complete Stock Details Modal */}
+      <StockDetailsModal
+        isOpen={Boolean(detailsFabric)}
+        onClose={() => setDetailsFabric(null)}
+        itemType="fabric"
+        item={detailsFabric}
+        selectedBranchId={selectedBranchId}
+        onOpenAdjust={() => detailsFabric && handleOpenFabricAdjust(detailsFabric)}
       />
 
       {/* Adjust Stock & Threshold Modal */}

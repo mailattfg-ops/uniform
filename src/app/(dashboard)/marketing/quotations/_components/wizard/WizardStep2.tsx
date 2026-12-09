@@ -157,7 +157,7 @@ export const getClassWiseAverage = (prod: any) => {
   }
 
   const formatMeters = (avg: number) => (Math.round(avg * 100) / 100).toString();
-  const formatCount = (avg: number) => (Math.round(avg * 10) / 10).toString();
+  const formatCount = (avg: number) => (Math.round(avg * 1000) / 1000).toString(); // thread is in cones, e.g. 0.03
   const formatNaturalCount = (avg: number) => Math.max(1, Math.round(avg)).toString();
 
   return {
@@ -206,7 +206,7 @@ export const getTrimCategoryMeta = (categoryName: string, trimCode?: string) => 
   const c = (categoryName || '').toLowerCase();
   const code = (trimCode || '').toUpperCase();
   if (c.includes('thread') || code.startsWith('THR')) {
-    return { isThr: true, isBtn: false, color: 'bg-purple-400', defaultUom: 'spools' };
+    return { isThr: true, isBtn: false, color: 'bg-purple-400', defaultUom: 'cones' };
   }
   if (c.includes('button') || code.startsWith('BTN')) {
     return { isThr: false, isBtn: true, color: 'bg-amber-400', defaultUom: 'pcs' };
@@ -235,6 +235,18 @@ export const getTrimCategoryMeta = (categoryName: string, trimCode?: string) => 
   return { isThr: false, isBtn: false, color: 'bg-teal-500', defaultUom: 'pcs' };
 };
 
+/**
+ * Readymade size-wise trims: products.size_matrix holds one row per size
+ * (e.g. { size: '40 L30', button_count: 10, thread_count: 0.034 }).
+ */
+export const getSizeTrimRow = (prod: any, size?: string | null) => {
+  const rows = Array.isArray(prod?.size_matrix) ? prod.size_matrix : [];
+  if (rows.length === 0) return null;
+  const target = normalizeSize(size || prod?.base_size || '');
+  if (!target) return null;
+  return rows.find((r: any) => r && normalizeSize(String(r.size || '')) === target) || null;
+};
+
 export const getAutoProductDefaults = ({
   prod,
   isSchool,
@@ -243,11 +255,13 @@ export const getAutoProductDefaults = ({
   buttonsList = [],
   threadsList = [],
   trimsList = [],
-  trimCategories = []
+  trimCategories = [],
+  selectedSize
 }: {
   prod: any;
   isSchool: boolean;
   deptName?: string;
+  selectedSize?: string | null;
   fabricsList?: any[];
   buttonsList?: any[];
   threadsList?: any[];
@@ -368,6 +382,15 @@ export const getAutoProductDefaults = ({
     if (!resolvedThr) resolvedThr = baseThrCount || (corpObj.thread_count ? String(corpObj.thread_count) : '1');
   }
 
+  // Readymade size trims: when no class row matched, use the chosen size's button/thread counts
+  if (!matchedSpecific) {
+    const sizeRow = getSizeTrimRow(prod, selectedSize);
+    if (sizeRow) {
+      if (sizeRow.button_count !== undefined && sizeRow.button_count !== null && sizeRow.button_count !== '') resolvedBtn = String(sizeRow.button_count);
+      if (sizeRow.thread_count !== undefined && sizeRow.thread_count !== null && sizeRow.thread_count !== '') resolvedThr = String(sizeRow.thread_count);
+    }
+  }
+
   // Universal fallbacks if still empty
   if (!resolvedMain) {
     const avg = getClassWiseAverage(prod);
@@ -425,7 +448,7 @@ export const getAutoProductDefaults = ({
     button_count: resolvedBtn ? toNaturalNumberString(resolvedBtn, '') : '',
     thread_count: resolvedThr || '',
     button_uom: 'pcs',
-    thread_uom: 'spools',
+    thread_uom: 'cones',
     fabric_id: '',
     attachment_fabric1_id: '',
     attachment_fabric2_id: '',
@@ -547,7 +570,7 @@ export default function WizardStep2({
         if (!groups[targetCat].some((existing: any) => String(existing.id) === String(th.id))) {
           groups[targetCat].push({
             ...th,
-            uom: th.uom || 'spools'
+            uom: th.uom || 'cones'
           });
         }
       });
@@ -1361,6 +1384,7 @@ export default function WizardStep2({
         prod: matchedProd,
         isSchool,
         deptName: effectiveDeptName,
+        selectedSize: currentItem.size_breakdown?.selected_size,
         fabricsList,
         buttonsList,
         threadsList,
@@ -1455,6 +1479,29 @@ export default function WizardStep2({
 
     // No matching product in database yet - update art_number so user can keep typing freely
     return { art_number: artVal };
+  };
+
+  // When the readymade size changes, pull that size's button / thread counts from products.size_matrix.
+  // A matched school class row keeps priority, so class-based quotes are unaffected.
+  const getSizeTrimUpdates = (item: ManualItem, size: string): Partial<ManualItem> => {
+    const prod = allProducts.find((p: any) => String(p.id) === String(item.product_id));
+    if (!prod || (item.department_name && resolveClassConsumption(prod, item.department_name))) return {};
+    const row = getSizeTrimRow(prod, size);
+    if (!row) return {};
+    const btn = row.button_count !== undefined && row.button_count !== null && row.button_count !== '' ? toNaturalNumberString(String(row.button_count), '') : '';
+    const thr = row.thread_count !== undefined && row.thread_count !== null && row.thread_count !== '' ? String(row.thread_count) : '';
+    const updates: Partial<ManualItem> = {};
+    if (btn) updates.button_count = btn;
+    if (thr) updates.thread_count = thr;
+    if (Array.isArray(item.trims) && item.trims.length > 0) {
+      updates.trims = item.trims.map((t: any) => {
+        const meta = getTrimCategoryMeta(t.category || t.name || '');
+        if (meta.isThr && thr) return { ...t, count: thr };
+        if (meta.isBtn && btn) return { ...t, count: btn };
+        return t;
+      });
+    }
+    return updates;
   };
 
   const updateItemTrim = (itemIndex: number, trimIndex: number, changes: any) => {
@@ -2139,6 +2186,7 @@ export default function WizardStep2({
                           prod: matchedProduct,
                           isSchool,
                           deptName: newDeptName,
+                          selectedSize: item.size_breakdown?.selected_size,
                           fabricsList,
                           buttonsList,
                           threadsList,
@@ -2361,6 +2409,7 @@ export default function WizardStep2({
                         prod,
                         isSchool,
                         deptName: item.department_name || '',
+                        selectedSize: prod.base_size,
                         fabricsList,
                         buttonsList,
                         threadsList,
@@ -2524,7 +2573,8 @@ export default function WizardStep2({
                       className={selectCls}
                       value={item.size_breakdown?.selected_size || ''}
                       onChange={(e) => updateItem(index, {
-                        size_breakdown: { ...(item.size_breakdown || {}), selected_size: e.target.value }
+                        size_breakdown: { ...(item.size_breakdown || {}), selected_size: e.target.value },
+                        ...getSizeTrimUpdates(item, e.target.value)
                       })}
                     >
                       <option value="">Select size...</option>
@@ -3213,7 +3263,7 @@ export default function WizardStep2({
                   const trimCat = trimItem.category || dbTrim?.category?.name || dbTrim?.trim_categories?.name || 'Trim';
                   const catMeta = getTrimCategoryMeta(trimCat, dbTrim?.code);
                   const isThr = catMeta.isThr;
-                  const resolvedTrimUom = isThr ? 'spools' : (trimItem.uom || dbTrim?.uom || catMeta.defaultUom);
+                  const resolvedTrimUom = isThr ? 'cones' : (trimItem.uom || dbTrim?.uom || catMeta.defaultUom);
                   const isPcsTrim = !isThr && isPcsUom(resolvedTrimUom);
                   const displayTrimCount = isThr
                     ? (trimItem.count || item.thread_count || '1')
@@ -3255,7 +3305,7 @@ export default function WizardStep2({
                                           threadsList.find((th: any) => String(th.id) === selectedTrimId);
                             const itemMeta = getTrimCategoryMeta(found?.category?.name || found?.trim_categories?.name || trimCat, found?.code);
                             const resolvedCategory = found?.category?.name || found?.trim_categories?.name || (itemMeta.isThr ? 'Thread' : trimCat);
-                            const resolvedUom = itemMeta.isThr ? 'spools' : (found?.uom || found?.category?.default_uom || itemMeta.defaultUom);
+                            const resolvedUom = itemMeta.isThr ? 'cones' : (found?.uom || found?.category?.default_uom || itemMeta.defaultUom);
 
                             let newCount = trimItem.count;
                             if (itemMeta.isThr && (!newCount || newCount === '0' || newCount === '')) {
@@ -3278,7 +3328,7 @@ export default function WizardStep2({
                           {Object.entries(trimsByCategory).map(([catName, items]) => (
                             <optgroup key={catName} label={catName}>
                               {items.map((t: any) => {
-                                const itemUom = t.uom || (catName.toLowerCase().includes('thread') ? 'spool' : 'pc');
+                                const itemUom = t.uom || (catName.toLowerCase().includes('thread') ? 'cone' : 'pc');
                                 return (
                                   <option key={t.id} value={String(t.id)}>
                                     {t.name} {t.code ? `(${t.code})` : ''}{t.unit_price ? ` — ₹${Number(t.unit_price).toFixed(2)}/${itemUom}` : ''}
@@ -3299,7 +3349,7 @@ export default function WizardStep2({
                               <optgroup label="Threads">
                                 {threadsList.map((t: any) => (
                                   <option key={t.id} value={String(t.id)}>
-                                    {t.name}{t.type ? ` (${t.type})` : ''}{t.unit_price ? ` — ₹${Number(t.unit_price).toFixed(2)}/spool` : ''}
+                                    {t.name}{t.type ? ` (${t.type})` : ''}{t.unit_price ? ` — ₹${Number(t.unit_price).toFixed(2)}/cone` : ''}
                                   </option>
                                 ))}
                               </optgroup>

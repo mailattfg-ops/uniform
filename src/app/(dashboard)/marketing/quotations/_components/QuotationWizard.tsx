@@ -57,7 +57,7 @@ const savedItemToLine = (item: any, legacyType?: string): ManualItem => {
     trims: kind === 'READYMADE'
       ? (sb.trims || [
           { id: 'btn', trim_id: String(sb.button_id || ''), category: 'Buttons', name: 'Buttons', count: String(sb.button_count ? Math.max(1, Math.round(parseFloat(String(sb.button_count)) || 10)) : '10'), uom: 'pcs', unit_price: 0 },
-          { id: 'thr', trim_id: String(sb.thread_id || ''), category: 'Thread', name: 'Thread', count: String(sb.thread_count || ''), uom: 'spools', unit_price: 0 }
+          { id: 'thr', trim_id: String(sb.thread_id || ''), category: 'Thread', name: 'Thread', count: String(sb.thread_count || ''), uom: 'cones', unit_price: 0 }
         ])
       : (sb.trims || []),
     sam_value: String(sb.sam_value || ''),
@@ -507,7 +507,7 @@ export default function QuotationWizard({
         thread_count: String(prod.thread_count || ''),
         trims: [
           { id: 'btn', trim_id: String(prod.button_id || buttonsList[0]?.id || ''), category: 'Buttons', name: 'Buttons', count: String(prod.button_count ? Math.max(1, Math.round(parseFloat(String(prod.button_count)) || 10)) : '10'), uom: 'pcs', unit_price: 0 },
-          { id: 'thr', trim_id: String(prod.thread_id || threadsList[0]?.id || ''), category: 'Thread', name: 'Thread', count: String(prod.thread_count || ''), uom: 'spools', unit_price: 0 }
+          { id: 'thr', trim_id: String(prod.thread_id || threadsList[0]?.id || ''), category: 'Thread', name: 'Thread', count: String(prod.thread_count || ''), uom: 'cones', unit_price: 0 }
         ],
         sam_value: String(prod.sam_value || ''),
         design_number: String(prod.design_number || 'DNS-STANDARD'),

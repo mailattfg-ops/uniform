@@ -357,7 +357,7 @@ function DesignNumbersContent() {
                 <div>
                   <span className="font-bold text-zinc-400 text-[10px] block">SEWING THREAD</span>
                   <span className="font-semibold text-zinc-900 truncate block">
-                    {thread?.name || 'Standard'} {p.thread_count ? `(${p.thread_count} spools)` : ''}
+                    {thread?.name || 'Standard'} {p.thread_count ? `(${p.thread_count} cones)` : ''}
                   </span>
                 </div>
               </div>
