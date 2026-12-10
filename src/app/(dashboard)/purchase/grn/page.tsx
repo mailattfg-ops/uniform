@@ -6,6 +6,7 @@ import toast from '@/components/ui/toast';
 import { formatDate, formatCurrency } from '@/lib/formatters';
 import { formatFabricDisplayName } from '@/lib/fabricFormatter';
 import { Select } from '@/components/ui/Select';
+import { RackSlotPicker, RackSlotValue, formatRackSlot } from '@/components/inventory/RackSlotPicker';
 import {
   FileText,
   Plus,
@@ -35,6 +36,10 @@ interface LumpDetail {
   qty: string;
   uom: string;
   label?: string;
+  rack_no?: string;
+  rack_section?: string;
+  rack_layer?: string;
+  rack_slot?: string;
 }
 
 interface GrnLineForm {
@@ -51,6 +56,7 @@ interface GrnLineForm {
   unit_count: string;
   default_unit_qty: string;
   unit_price: string;
+  default_rack?: RackSlotValue;
   lump_details: LumpDetail[];
 }
 
@@ -67,15 +73,26 @@ const formatBatchLumpNo = (batchNo: string, index: number) => {
   return cleanBatch ? `${cleanBatch}/${seq}` : seq;
 };
 
-const buildLumpsFromQuickFill = (batchNo: string, countStr: string, perUnitStr: string, uom: string): LumpDetail[] => {
+const buildLumpsFromQuickFill = (
+  batchNo: string,
+  countStr: string,
+  perUnitStr: string,
+  uom: string,
+  defaultRack?: RackSlotValue
+): LumpDetail[] => {
   const count = Math.max(0, Math.min(200, parseInt(countStr || '0', 10)));
   const qty = parseFloat(perUnitStr || '0');
   if (!count || count <= 0) return [];
+  const slot = formatRackSlot(defaultRack);
   return Array.from({ length: count }, (_, idx) => ({
     lump_no: formatBatchLumpNo(batchNo, idx),
     qty: qty > 0 ? String(qty) : '',
     uom,
     label: '',
+    rack_no: defaultRack?.rack_no || '',
+    rack_section: defaultRack?.rack_section || '',
+    rack_layer: defaultRack?.rack_layer || '',
+    rack_slot: slot || '',
   }));
 };
 
@@ -259,6 +276,10 @@ export default function PurchaseGrnEntryPage() {
                 qty: String(l.qty || ''),
                 uom: l.uom || it.uom || 'Meters',
                 label: l.label || '',
+                rack_no: l.rack_no ? String(l.rack_no) : '',
+                rack_section: l.rack_section || '',
+                rack_layer: l.rack_layer ? String(l.rack_layer) : '',
+                rack_slot: l.rack_slot || '',
               }))
             : [{ lump_no: 'L-1', qty: String(it.total_qty || ''), uom: it.uom || 'Meters', label: '' }],
       }));
@@ -357,7 +378,8 @@ export default function PurchaseGrnEntryPage() {
   };
 
   const applyQuickFill = (key: string, batchNo: string, countStr: string, perUnitStr: string, uom: string) => {
-    const generated = buildLumpsFromQuickFill(batchNo, countStr, perUnitStr, uom);
+    const cur = lines.find((x) => x.key === key);
+    const generated = buildLumpsFromQuickFill(batchNo, countStr, perUnitStr, uom, cur?.default_rack);
     if (generated.length > 0) {
       updateLine(key, {
         unit_count: countStr,
@@ -403,12 +425,19 @@ export default function PurchaseGrnEntryPage() {
         unit_price: parseFloat(ln.unit_price || '0') || 0,
         lump_details: ln.lump_details
           .filter((l) => parseFloat(l.qty || '0') > 0)
-          .map((l) => ({
-            lump_no: l.lump_no,
-            qty: parseFloat(l.qty || '0'),
-            uom: l.uom || ln.uom,
-            label: l.label || '',
-          })),
+          .map((l) => {
+            const slot = formatRackSlot({ rack_no: l.rack_no, rack_section: l.rack_section, rack_layer: l.rack_layer });
+            return {
+              lump_no: l.lump_no,
+              qty: parseFloat(l.qty || '0'),
+              uom: l.uom || ln.uom,
+              label: l.label || '',
+              rack_no: l.rack_no ? parseInt(l.rack_no, 10) : null,
+              rack_section: l.rack_section || null,
+              rack_layer: l.rack_layer ? parseInt(l.rack_layer, 10) : null,
+              rack_slot: slot || l.rack_slot || null,
+            };
+          }),
       }));
 
     if (validItems.length === 0) {
@@ -1112,74 +1141,128 @@ export default function PurchaseGrnEntryPage() {
                       </div>
 
                       {/* Individual Lumps / Packets / Rolls Breakdown */}
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
+                      <div className="space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-xs font-semibold text-slate-600">
-                            Individual {ln.pack_mode === 'packet' ? 'Packets' : ln.pack_mode === 'roll' ? 'Rolls' : ln.pack_mode === 'lump' ? 'Lumps' : 'Units'} ({ln.lump_details.length}) — edit any row for varying lengths/counts:
+                            Individual {ln.pack_mode === 'packet' ? 'Packets' : ln.pack_mode === 'roll' ? 'Rolls' : ln.pack_mode === 'lump' ? 'Lumps' : 'Units'} ({ln.lump_details.length}) — assign Rack &gt; Section &gt; Layer (e.g. 1A1):
                           </span>
-                          {!viewOnly && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const nextIdx = ln.lump_details.length + 1;
-                                updateLine(ln.key, {
-                                  unit_count: String(nextIdx),
-                                  lump_details: [
-                                    ...ln.lump_details,
-                                    {
-                                      lump_no: formatBatchLumpNo(ln.batch_no || vendorInvoiceNo, nextIdx - 1),
-                                      qty: ln.default_unit_qty || '',
-                                      uom: ln.uom,
-                                      label: '',
-                                    },
-                                  ],
-                                });
-                              }}
-                              className="text-xs font-semibold text-teal-700 hover:underline inline-flex items-center gap-1"
-                            >
-                              <Plus className="w-3 h-3" />
-                              Add {ln.pack_mode === 'packet' ? 'Packet' : ln.pack_mode === 'roll' ? 'Roll' : ln.pack_mode === 'unit' ? 'Unit' : 'Lump'}
-                            </button>
-                          )}
+                          <div className="flex flex-wrap items-center gap-2">
+                            {!viewOnly && (
+                              <div className="inline-flex items-center gap-1.5 bg-indigo-50/70 border border-indigo-100 px-2.5 py-1 rounded-xl">
+                                <span className="text-[10px] font-bold text-indigo-700">Apply Rack to All:</span>
+                                <RackSlotPicker
+                                  compact
+                                  value={ln.default_rack || { rack_no: '', rack_section: '', rack_layer: '' }}
+                                  onChange={(nextRack) => {
+                                    const slot = formatRackSlot(nextRack);
+                                    updateLine(ln.key, {
+                                      default_rack: nextRack,
+                                      lump_details: ln.lump_details.map((l) => ({
+                                        ...l,
+                                        rack_no: nextRack.rack_no,
+                                        rack_section: nextRack.rack_section,
+                                        rack_layer: nextRack.rack_layer,
+                                        rack_slot: slot,
+                                      })),
+                                    });
+                                  }}
+                                />
+                              </div>
+                            )}
+                            {!viewOnly && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const nextIdx = ln.lump_details.length + 1;
+                                  const dr = ln.default_rack;
+                                  updateLine(ln.key, {
+                                    unit_count: String(nextIdx),
+                                    lump_details: [
+                                      ...ln.lump_details,
+                                      {
+                                        lump_no: formatBatchLumpNo(ln.batch_no || vendorInvoiceNo, nextIdx - 1),
+                                        qty: ln.default_unit_qty || '',
+                                        uom: ln.uom,
+                                        label: '',
+                                        rack_no: dr?.rack_no || '',
+                                        rack_section: dr?.rack_section || '',
+                                        rack_layer: dr?.rack_layer || '',
+                                        rack_slot: formatRackSlot(dr),
+                                      },
+                                    ],
+                                  });
+                                }}
+                                className="text-xs font-semibold text-teal-700 hover:underline inline-flex items-center gap-1"
+                              >
+                                <Plus className="w-3 h-3" />
+                                Add {ln.pack_mode === 'packet' ? 'Packet' : ln.pack_mode === 'roll' ? 'Roll' : ln.pack_mode === 'unit' ? 'Unit' : 'Lump'}
+                              </button>
+                            )}
+                          </div>
                         </div>
 
-                        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                           {ln.lump_details.map((l, lIdx) => (
                             <div
                               key={`${ln.key}-${lIdx}`}
-                              className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5"
+                              className="flex flex-col gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2"
                             >
-                              <span className="text-[11px] font-mono font-semibold text-slate-500 shrink-0">
-                                {l.lump_no}:
-                              </span>
-                              <input
-                                type="number"
-                                step="0.01"
-                                disabled={viewOnly}
-                                value={l.qty}
-                                onChange={(e) => {
-                                  const next = [...ln.lump_details];
-                                  next[lIdx] = { ...next[lIdx], qty: e.target.value };
-                                  updateLine(ln.key, { lump_details: next });
-                                }}
-                                placeholder={ln.uom}
-                                className="w-full min-w-0 text-xs font-semibold text-slate-900 bg-white border border-slate-200 rounded px-1.5 py-0.5"
-                              />
-                              {!viewOnly && ln.lump_details.length > 1 && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const next = ln.lump_details.filter((_, i) => i !== lIdx);
-                                    updateLine(ln.key, {
-                                      unit_count: String(next.length),
-                                      lump_details: next,
-                                    });
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[11px] font-mono font-semibold text-slate-600 shrink-0">
+                                  {l.lump_no}:
+                                </span>
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  disabled={viewOnly}
+                                  value={l.qty}
+                                  onChange={(e) => {
+                                    const next = [...ln.lump_details];
+                                    next[lIdx] = { ...next[lIdx], qty: e.target.value };
+                                    updateLine(ln.key, { lump_details: next });
                                   }}
-                                  className="text-slate-400 hover:text-rose-600"
-                                >
-                                  <X className="w-3 h-3" />
-                                </button>
-                              )}
+                                  placeholder={ln.uom}
+                                  className="w-full min-w-0 text-xs font-semibold text-slate-900 bg-white border border-slate-200 rounded px-1.5 py-0.5"
+                                />
+                                {!viewOnly && ln.lump_details.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const next = ln.lump_details.filter((_, i) => i !== lIdx);
+                                      updateLine(ln.key, {
+                                        unit_count: String(next.length),
+                                        lump_details: next,
+                                      });
+                                    }}
+                                    className="text-slate-400 hover:text-rose-600"
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                )}
+                              </div>
+                              <div className="flex items-center justify-between gap-1 pt-1 border-t border-slate-200/70">
+                                <span className="text-[10px] font-semibold text-slate-400">Slot:</span>
+                                <RackSlotPicker
+                                  compact
+                                  disabled={viewOnly}
+                                  value={{
+                                    rack_no: l.rack_no || '',
+                                    rack_section: l.rack_section || '',
+                                    rack_layer: l.rack_layer || '',
+                                  }}
+                                  onChange={(nextRack) => {
+                                    const next = [...ln.lump_details];
+                                    next[lIdx] = {
+                                      ...next[lIdx],
+                                      rack_no: nextRack.rack_no,
+                                      rack_section: nextRack.rack_section,
+                                      rack_layer: nextRack.rack_layer,
+                                      rack_slot: formatRackSlot(nextRack),
+                                    };
+                                    updateLine(ln.key, { lump_details: next });
+                                  }}
+                                />
+                              </div>
                             </div>
                           ))}
                         </div>

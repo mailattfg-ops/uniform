@@ -7,6 +7,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { X, Plus, Trash2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import toast from '@/components/ui/toast';
+import api from '@/lib/api';
 import { formatDocumentNumber } from '@/lib/documentNumberGenerator';
 
 interface JournalRow {
@@ -39,11 +40,29 @@ export default function CustomJournalModal({
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
   const [currency, setCurrency] = useState('INR - Indian Rupee');
+  const [coaNames, setCoaNames] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    api
+      .get('/accounts/heads')
+      .then((res) => {
+        const list = (res.data || [])
+          .filter((h: any) => !h.is_group && h.is_active)
+          .map((h: any) => h.name);
+        setCoaNames(list);
+      })
+      .catch(() => {});
+  }, [isOpen]);
 
   const accountOptions = useMemo(() => {
     const cName = customerName?.trim() || 'Customer';
-    return ['Inland Uniforms', cName];
-  }, [customerName]);
+    const base = ['Inland Uniforms', cName];
+    for (const n of coaNames) {
+      if (!base.includes(n)) base.push(n);
+    }
+    return base;
+  }, [customerName, coaNames]);
 
   const [rows, setRows] = useState<JournalRow[]>([
     {
