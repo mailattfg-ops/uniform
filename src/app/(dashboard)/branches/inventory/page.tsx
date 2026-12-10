@@ -291,6 +291,7 @@ export default function BranchInventoryPage() {
                   <th className="px-4 py-3">Product Name & Alias</th>
                   <th className="px-4 py-3">Company Batch No</th>
                   <th className="px-4 py-3">Lump / Pack No</th>
+                  <th className="px-4 py-3">Rack Slot</th>
                   <th className="px-4 py-3 text-right">Remaining / Initial</th>
                   <th className="px-4 py-3 text-right">Rate</th>
                   <th className="px-4 py-3">Status</th>
@@ -319,6 +320,15 @@ export default function BranchInventoryPage() {
                     <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-800">
                       {b.lump_no} <span className="text-[11px] font-normal text-slate-400 capitalize">({b.pack_mode})</span>
                     </td>
+                    <td className="px-4 py-3">
+                      {b.rack_slot ? (
+                        <span className="font-mono text-xs font-black px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 border border-indigo-200">
+                          {b.rack_slot}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-slate-400">—</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-right font-mono font-bold text-slate-900">
                       {b.remaining_qty} / {b.initial_qty}{' '}
                       <span className="text-xs font-normal text-slate-500">{b.uom}</span>
@@ -335,7 +345,7 @@ export default function BranchInventoryPage() {
                 ))}
                 {batches.length === 0 && !loading && (
                   <tr>
-                    <td colSpan={8} className="px-6 py-8 text-center text-slate-400">
+                    <td colSpan={9} className="px-6 py-8 text-center text-slate-400">
                       No lump/packet/roll batches found. Batches appear automatically once Accounts approves a GRN.
                     </td>
                   </tr>

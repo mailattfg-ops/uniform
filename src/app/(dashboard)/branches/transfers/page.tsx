@@ -523,6 +523,11 @@ export default function BranchTransfersPage() {
                               <Square className="w-4 h-4 text-slate-400 shrink-0" />
                             )}
                             <span className="font-mono font-bold text-slate-900">{b.lump_no}</span>
+                            {b.rack_slot && (
+                              <span className="font-mono text-[10px] font-black px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800">
+                                {b.rack_slot}
+                              </span>
+                            )}
                             <span className="text-slate-500">
                               (Avail: {b.remaining_qty} {b.uom})
                             </span>

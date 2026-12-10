@@ -89,7 +89,7 @@ const modules: ModuleItem[] = [
       { label: 'Trims Stock', href: '/admin/inventory/trims-stock' },
       { label: 'Stock Transfers', href: '/branches/transfers' },
       { label: 'Branch Inventory', href: '/branches/inventory' },
-      { label: 'Move Rack', href: '/coming-soon?feature=Move%20Rack&module=Inventory' },
+      { label: 'Move Rack Items', href: '/inventory/move-rack' },
     ]
   },
   {
@@ -121,6 +121,8 @@ const modules: ModuleItem[] = [
   {
     icon: Receipt, label: 'Accounts', href: '/accounts',
     subsections: [
+      { label: 'Chart of Accounts', href: '/accounts/chart-of-accounts' },
+      { label: 'Financial Reports', href: '/accounts/reports' },
       { label: 'Customer Invoices', href: '/billing/invoices' },
       { label: 'Customer Payments', href: '/marketing/initial-payment' },
       { label: 'GRN Verification & Approval', href: '/accounts/grn-approval' },
@@ -241,6 +243,7 @@ const SUB_PERMISSION_MAP: Record<string, string[]> = {
   'Accessories Stock': ['manage_inventory', 'view_inventory'],
   'Branch Inventory': ['branch_inventory', 'manage_system'],
   'Branch Stock & Inventory': ['branch_inventory', 'manage_system'],
+  'Move Rack Items': ['move_inventory', 'manage_inventory', 'view_inventory', 'branch_transfers'],
   'Move Rack': ['move_inventory', 'manage_inventory', 'view_inventory', 'branch_transfers'],
   'Move Items': ['move_inventory', 'manage_inventory', 'view_inventory', 'branch_transfers'],
 
@@ -266,6 +269,8 @@ const SUB_PERMISSION_MAP: Record<string, string[]> = {
   'Production Queue & Fabric': ['manage_system', 'factory_po_handler', 'factory_floor'],
 
   // Accounts
+  'Chart of Accounts': ['manage_invoices', 'manage_payments', 'manage_expenses', 'manage_system'],
+  'Financial Reports': ['manage_invoices', 'view_invoices', 'manage_payments', 'manage_expenses', 'manage_system'],
   'Customer Invoices': ['manage_invoices', 'view_invoices', 'manage_system'],
   'Customer Payments': ['manage_payments', 'manage_invoices', 'manage_system'],
   'Initial Payment': ['manage_payments', 'manage_invoices', 'manage_system'],
@@ -489,8 +494,8 @@ function ClientPortalSidebar({
                     }
                   }}
                   className={`flex items-center p-2.5 rounded-2xl transition-all duration-300 w-full overflow-hidden ${pathname === '/settings/profile'
-                      ? '!bg-[#C82A2B] text-white shadow-xl font-semibold'
-                      : 'hover:bg-white/5 text-white/60 hover:text-white'
+                    ? '!bg-[#C82A2B] text-white shadow-xl font-semibold'
+                    : 'hover:bg-white/5 text-white/60 hover:text-white'
                     }`}
                 >
                   <div className="flex items-center min-w-0">

@@ -178,7 +178,33 @@ export default function AccountsDashboardPage() {
         />
       </DashboardCardGroup>
 
-      {/* Group 4: Company Profile & Banking */}
+      {/* Group 4: Chart of Accounts & Financial Statements */}
+      <DashboardCardGroup
+        title="Chart of Accounts & Financial Statements"
+        description="Manage P&L and Balance Sheet Account Heads, Manual Journals, Trial Balance, Profit & Loss A/c, and Balance Sheet."
+        icon={Scale}
+        targetHref="/accounts/chart-of-accounts"
+        targetLabel="Open Chart of Accounts"
+        columns="2"
+        badge="General Ledger"
+      >
+        <DashboardStatCard
+          label="Account Heads (COA)"
+          value="P&L & Balance Sheet"
+          subValue="16 seeded client groups & sub-ledgers"
+          icon={Scale}
+          variant="indigo"
+        />
+        <DashboardStatCard
+          label="Financial Statements"
+          value="P&L · Balance Sheet · TB"
+          subValue="Live double-entry reports at /accounts/reports"
+          icon={Receipt}
+          variant="emerald"
+        />
+      </DashboardCardGroup>
+
+      {/* Group 5: Company Profile & Banking */}
       <DashboardCardGroup
         title="Company Bank & Profile"
         description="Official corporate credentials, GSTIN, registered head office, and authorized banking accounts."

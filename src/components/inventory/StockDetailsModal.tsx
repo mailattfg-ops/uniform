@@ -33,6 +33,7 @@ interface BatchUnit {
   initial_qty: number;
   remaining_qty: number;
   unit_price: number;
+  rack_slot?: string | null;
   status: string;
   received_date?: string;
   branches?: { id: number; code: string; name: string };
@@ -511,6 +512,11 @@ export const StockDetailsModal: React.FC<StockDetailsModalProps> = ({
                             <span className="font-mono text-xs font-black text-slate-900 truncate">
                               {u.lump_no}
                             </span>
+                            {u.rack_slot && (
+                              <span className="font-mono text-[10px] font-black px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 border border-indigo-200 shrink-0">
+                                {u.rack_slot}
+                              </span>
+                            )}
                             <span
                               className={`inline-flex items-center gap-0.5 text-[9px] font-black uppercase px-1.5 py-0.5 rounded ${
                                 u.status === 'Available'
