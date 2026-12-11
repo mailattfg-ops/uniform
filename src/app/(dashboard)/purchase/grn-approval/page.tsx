@@ -293,7 +293,7 @@ export default function PurchaseGrnApprovalPage() {
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 bg-indigo-600 text-white rounded-xl shadow-xs">
+          <div className="p-2 bg-[#C82A2B] text-white rounded-xl shadow-xs">
             <ClipboardCheck className="w-5 h-5" />
           </div>
           <div>
@@ -323,7 +323,7 @@ export default function PurchaseGrnApprovalPage() {
               onClick={() => setStatusFilter(st)}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                 statusFilter === st
-                  ? 'bg-indigo-600 text-white'
+                  ? 'bg-[#C82A2B] text-white'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
@@ -338,7 +338,7 @@ export default function PurchaseGrnApprovalPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search GRN #, vendor, branch..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#C82A2B]/20 focus:border-[#C82A2B]"
           />
         </div>
       </div>
@@ -410,7 +410,7 @@ export default function PurchaseGrnApprovalPage() {
                         onClick={() => openReviewModal(g.id)}
                         className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border ${
                           g.status === 'Pending Purchase Approval' || g.status === 'Pending Purchase Tally'
-                            ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700'
+                            ? 'bg-[#C82A2B] text-white border-[#C82A2B] hover:bg-[#A81D1E]'
                             : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                         }`}
                       >
@@ -485,7 +485,7 @@ export default function PurchaseGrnApprovalPage() {
                     disabled={!isEditable}
                     onChange={(e) => setVendorName(e.target.value)}
                     placeholder="Enter or confirm vendor name"
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100"
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#C82A2B]/20 focus:border-[#C82A2B] disabled:bg-slate-100"
                   />
                 </div>
                 <div>
@@ -652,7 +652,7 @@ export default function PurchaseGrnApprovalPage() {
                     type="button"
                     disabled={processing}
                     onClick={handleApproveGrn}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-[#C82A2B] rounded-xl hover:bg-[#A81D1E] disabled:opacity-50"
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     Approve GRN (Unlock Purchase Bill)

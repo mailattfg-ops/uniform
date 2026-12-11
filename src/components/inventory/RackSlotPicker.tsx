@@ -86,7 +86,7 @@ export const RackSlotPicker: React.FC<RackSlotPickerProps> = ({
         <span
           className={`${
             compact ? 'text-[10px] px-1.5 py-0.5' : 'text-xs px-2 py-1'
-          } font-mono font-black rounded-md bg-indigo-100 text-indigo-800 border border-indigo-200`}
+          } font-mono font-black rounded-md bg-red-50 text-[#C82A2B] border border-red-200`}
         >
           {slotCode}
         </span>

@@ -244,7 +244,7 @@ export default function AccountsGrnApprovalPage() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-amber-50 text-amber-700 border border-amber-100">
+          <div className="p-2.5 rounded-xl bg-[#C82A2B] text-white shadow-xs">
             <FileCheck2 className="w-5 h-5" />
           </div>
           <div>
@@ -274,7 +274,7 @@ export default function AccountsGrnApprovalPage() {
               onClick={() => setStatusFilter(st)}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
                 statusFilter === st
-                  ? 'bg-slate-900 text-white border-slate-900'
+                  ? 'bg-[#C82A2B] text-white border-[#C82A2B]'
                   : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
               }`}
             >
@@ -289,7 +289,7 @@ export default function AccountsGrnApprovalPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search GRN #, Vendor, Invoice / Batch #..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500"
+            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#C82A2B]/20 focus:border-[#C82A2B]"
           />
         </div>
       </div>
@@ -365,7 +365,7 @@ export default function AccountsGrnApprovalPage() {
                         onClick={() => openVerification(g.id)}
                         className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border ${
                           g.status === 'GRN Approved' || g.status === 'Pending Accounts Approval'
-                            ? 'bg-amber-600 text-white border-amber-600 hover:bg-amber-700'
+                            ? 'bg-[#C82A2B] text-white border-[#C82A2B] hover:bg-[#A81D1E]'
                             : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                         }`}
                       >

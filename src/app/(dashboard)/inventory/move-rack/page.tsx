@@ -209,7 +209,7 @@ export default function MoveRackPage() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-100">
+          <div className="p-2.5 rounded-xl bg-red-50 text-[#C82A2B] border border-red-200/80">
             <Move className="w-5 h-5" />
           </div>
           <div>
@@ -239,7 +239,7 @@ export default function MoveRackPage() {
             </div>
           ) : (
             <div className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 text-xs font-bold text-slate-800">
-              <Building2 className="w-4 h-4 text-indigo-600" />
+              <Building2 className="w-4 h-4 text-[#C82A2B]" />
               {currentUser?.branchName || 'My Branch'}
             </div>
           )}
@@ -282,9 +282,9 @@ export default function MoveRackPage() {
       {activeTab === 'move' && (
         <div className="space-y-4">
           {/* Destination Action Bar */}
-          <div className="bg-indigo-50/60 border border-indigo-200/80 p-4 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="bg-red-50/60 border border-red-200/80 p-4 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1">
-              <p className="text-xs font-black uppercase tracking-wider text-indigo-900">
+              <p className="text-xs font-black uppercase tracking-wider text-[#C82A2B]">
                 Destination Slot (Rack &gt; Section &gt; Layer)
               </p>
               <RackSlotPicker value={destRack} onChange={setDestRack} />
@@ -296,7 +296,7 @@ export default function MoveRackPage() {
                 value={moveNotes}
                 onChange={(e) => setMoveNotes(e.target.value)}
                 placeholder="Optional move note..."
-                className="px-3 py-2 text-xs border border-indigo-200 rounded-xl bg-white w-56"
+                className="px-3 py-2 text-xs border border-red-200 rounded-xl bg-white w-56 focus:outline-none focus:ring-2 focus:ring-[#C82A2B]/20 focus:border-[#C82A2B]"
               />
               <button
                 type="button"
@@ -351,7 +351,7 @@ export default function MoveRackPage() {
                   {filteredBatches.map((b) => {
                     const isChecked = selectedMoveQtys[b.id] !== undefined;
                     return (
-                      <tr key={b.id} className={isChecked ? 'bg-indigo-50/40' : 'hover:bg-slate-50/70'}>
+                      <tr key={b.id} className={isChecked ? 'bg-red-50/40' : 'hover:bg-slate-50/70'}>
                         <td className="px-4 py-3">
                           <button
                             type="button"
@@ -363,14 +363,14 @@ export default function MoveRackPage() {
                                 return next;
                               })
                             }
-                            className="text-indigo-600 cursor-pointer"
+                            className="text-[#C82A2B] accent-[#C82A2B] cursor-pointer"
                           >
                             {isChecked ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4 text-slate-400" />}
                           </button>
                         </td>
                         <td className="px-4 py-3">
                           {b.rack_slot ? (
-                            <span className="font-mono text-xs font-black px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 border border-indigo-200">
+                            <span className="font-mono text-xs font-black px-2 py-0.5 rounded-md bg-red-50 text-[#C82A2B] border border-red-200">
                               {b.rack_slot}
                             </span>
                           ) : (
@@ -403,7 +403,7 @@ export default function MoveRackPage() {
                                   [b.id]: e.target.value,
                                 }))
                               }
-                              className="w-24 px-2 py-1 text-right font-mono text-xs font-bold border border-indigo-300 rounded-lg bg-white"
+                              className="w-24 px-2 py-1 text-right font-mono text-xs font-bold border border-red-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#C82A2B]/20 focus:border-[#C82A2B]"
                             />
                           ) : (
                             <span className="text-xs text-slate-400">—</span>
@@ -450,7 +450,7 @@ export default function MoveRackPage() {
                           return (
                             <div key={layer} className="bg-white rounded-lg border border-slate-200 p-2.5 space-y-1.5">
                               <div className="flex items-center justify-between">
-                                <span className="font-mono text-xs font-black text-indigo-700">{slotCode}</span>
+                                <span className="font-mono text-xs font-black text-[#C82A2B]">{slotCode}</span>
                                 <span className="text-[10px] font-semibold text-slate-400">
                                   Layer {LAYER_LABELS[layer]}
                                 </span>
@@ -508,7 +508,7 @@ export default function MoveRackPage() {
                     <td className="px-4 py-3 font-mono text-xs font-bold text-slate-600">
                       {m.from_slot || 'Unassigned'}
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs font-black text-indigo-700">{m.to_slot}</td>
+                    <td className="px-4 py-3 font-mono text-xs font-black text-[#C82A2B]">{m.to_slot}</td>
                     <td className="px-4 py-3 text-right font-mono font-bold text-slate-900">
                       {m.quantity} {m.uom}
                     </td>
