@@ -131,15 +131,15 @@ export default function PurchaseDashboardPage() {
         />
       </DashboardCardGroup>
 
-      {/* Group 3: GRN Entry (Goods Receipt Note) */}
+      {/* Group 3: GRN Approval (Purchase) */}
       <DashboardCardGroup
-        title="GRN Entry (Goods Receipt Note)"
-        description="Log incoming fabrics, trims (packets/rolls), and accessories per branch for Accounts verification."
+        title="GRN Approval (Purchase)"
+        description="Match warehouse GRNs to Vendors, POs & internal catalog items to unlock Purchase Bill entry in Accounts."
         icon={FileText}
-        targetHref="/purchase/grn"
-        targetLabel="Open GRN Entry"
+        targetHref="/purchase/grn-approval"
+        targetLabel="Open GRN Approval"
         columns="3"
-        badge="Inward Receiving"
+        badge="Purchase Verification"
       >
         <DashboardStatCard
           label="Total GRN Entries"
@@ -149,9 +149,9 @@ export default function PurchaseDashboardPage() {
           variant="default"
         />
         <DashboardStatCard
-          label="Pending Accounts Approval"
-          value={isLoading ? '—' : grns.filter((g: any) => g.status === 'Pending Accounts Approval').length}
-          subValue="Awaiting vendor bill cross-check"
+          label="Pending Purchase Approval"
+          value={isLoading ? '—' : grns.filter((g: any) => g.status === 'Pending Purchase Approval' || g.status === 'Pending Purchase Tally').length}
+          subValue="Awaiting vendor & catalog matching"
           icon={Clock}
           variant="amber"
         />

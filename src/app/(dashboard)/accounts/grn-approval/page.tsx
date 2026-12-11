@@ -40,6 +40,8 @@ interface VerifyItem {
 
 const STATUS_BADGE: Record<string, string> = {
   Draft: 'bg-slate-100 text-slate-700 border-slate-200',
+  'Pending Purchase Approval': 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  'GRN Approved': 'bg-amber-50 text-amber-700 border-amber-200',
   'Pending Accounts Approval': 'bg-amber-50 text-amber-700 border-amber-200',
   Approved: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   Rejected: 'bg-rose-50 text-rose-700 border-rose-200',
@@ -48,7 +50,7 @@ const STATUS_BADGE: Record<string, string> = {
 export default function AccountsGrnApprovalPage() {
   const [grns, setGrns] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState<string>('Pending Accounts Approval');
+  const [statusFilter, setStatusFilter] = useState<string>('GRN Approved');
   const [search, setSearch] = useState('');
 
   // Verification modal state
@@ -157,7 +159,7 @@ export default function AccountsGrnApprovalPage() {
         item_code: it.item_code,
         item_name: it.item_name,
         invoice_alias: it.invoice_alias || null,
-        batch_no: verifyInvoiceNo.trim() || it.batch_no,
+        batch_no: it.batch_no,
         size: it.size || null,
         pack_mode: it.pack_mode,
         uom: it.uom,
@@ -247,10 +249,10 @@ export default function AccountsGrnApprovalPage() {
           </div>
           <div>
             <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-              GRN Verification & Approval
+              Purchase Bill & GRN Verification
             </h1>
             <p className="text-sm text-slate-500">
-              Cross-check Purchase GRNs with vendor bills, fill pricing & GST, and approve to post branch lump-wise stock.
+              Add Purchase Bills for Purchase-approved GRNs, enter pricing & GST, and post stock to unlock warehouse barcodes.
             </p>
           </div>
         </div>
@@ -266,7 +268,7 @@ export default function AccountsGrnApprovalPage() {
       {/* Filters */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          {['Pending Accounts Approval', 'Approved', 'Rejected', 'ALL'].map((st) => (
+          {['GRN Approved', 'Approved', 'Rejected', 'ALL'].map((st) => (
             <button
               key={st}
               onClick={() => setStatusFilter(st)}
@@ -336,10 +338,10 @@ export default function AccountsGrnApprovalPage() {
                         {g.branches?.name || `Branch #${g.branch_id}`}
                       </span>
                     </td>
-                    <td className="px-4 py-3 font-medium text-slate-800">{g.vendor_name}</td>
+                    <td className="px-4 py-3 font-medium text-slate-800">{g.vendor_name || '—'}</td>
                     <td className="px-4 py-3">
                       <span className="font-mono text-xs bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded border border-indigo-100">
-                        {g.vendor_invoice_no}
+                        {g.purchase_bill_no || g.vendor_invoice_no || 'Pending Bill'}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-600">{g.created_by_name || 'Purchase'}</td>
@@ -362,13 +364,13 @@ export default function AccountsGrnApprovalPage() {
                       <button
                         onClick={() => openVerification(g.id)}
                         className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border ${
-                          g.status === 'Pending Accounts Approval'
+                          g.status === 'GRN Approved' || g.status === 'Pending Accounts Approval'
                             ? 'bg-amber-600 text-white border-amber-600 hover:bg-amber-700'
                             : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                         }`}
                       >
                         <Eye className="w-3.5 h-3.5" />
-                        {g.status === 'Pending Accounts Approval' ? 'Verify & Approve' : 'View'}
+                        {g.status === 'GRN Approved' || g.status === 'Pending Accounts Approval' ? 'Add Purchase Bill' : 'View'}
                       </button>
                     </td>
                   </tr>
@@ -666,7 +668,7 @@ export default function AccountsGrnApprovalPage() {
                 >
                   Close
                 </button>
-                {!isLocked && activeGrn.status === 'Pending Accounts Approval' && (
+                {!isLocked && (activeGrn.status === 'GRN Approved' || activeGrn.status === 'Pending Accounts Approval') && (
                   <>
                     <button
                       disabled={processing}
@@ -690,7 +692,7 @@ export default function AccountsGrnApprovalPage() {
                       className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-emerald-600 rounded-xl hover:bg-emerald-700 shadow-sm disabled:opacity-50"
                     >
                       <CheckCircle2 className="w-4 h-4" />
-                      Approve & Post to Branch Stock
+                      Add Purchase Bill & Post Stock
                     </button>
                   </>
                 )}

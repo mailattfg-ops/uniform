@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { DataTable, Column, SortInfo } from '@/components/ui/DataTable';
 import { Button } from '@/components/ui/Button';
 import { PageActionsMenu } from '@/components/ui/PageActionsMenu';
-import { Plus, Edit2, Trash2, Box, Tag, Camera, ChevronDown, ChevronLeft, ChevronRight, Maximize2, Copy, Check, Layers, FolderTree, Bookmark, Sparkles, X, AlertTriangle, CheckCircle2, Info, ExternalLink, Scissors, FileText, MoreHorizontal, Ruler, RotateCcw } from 'lucide-react';
+import { Plus, Edit2, Trash2, Box, Tag, Camera, ChevronDown, ChevronLeft, ChevronRight, Maximize2, Copy, Check, Layers, FolderTree, Bookmark, Sparkles, X, AlertTriangle, CheckCircle2, Info, ExternalLink, Scissors, FileText, MoreHorizontal, Ruler, RotateCcw, QrCode } from 'lucide-react';
+import { DisplayQrModal, DisplayQrItem } from '@/components/inventory/DisplayQrModal';
 import { DynamicForm, FormField } from '@/components/ui/DynamicForm';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
@@ -1427,6 +1428,7 @@ export default function ProductManagement() {
 
   // Product Details Modal & Action Dropdown states
   const [selectedProductForDetails, setSelectedProductForDetails] = useState<Product | null>(null);
+  const [qrItem, setQrItem] = useState<DisplayQrItem | null>(null);
   const [activeDetailImageIndex, setActiveDetailImageIndex] = useState(0);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const [lightboxData, setLightboxData] = useState<{ images: string[]; title: string } | null>(null);
@@ -3221,6 +3223,22 @@ export default function ProductManagement() {
 
                 {/* Header Actions */}
                 <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setQrItem({
+                        itemType: 'readymade',
+                        id: selectedProductForDetails.id,
+                        name: selectedProductForDetails.name,
+                        code: selectedProductForDetails.art_number,
+                        subtitle: selectedProductForDetails.gender || undefined,
+                      })
+                    }
+                    className="h-10 px-3.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-black uppercase tracking-wider text-xs flex items-center gap-1.5 transition-all cursor-pointer"
+                  >
+                    <QrCode size={13} />
+                    <span>Display QR</span>
+                  </button>
                   {canEdit && (
                     <button
                       type="button"
@@ -3801,7 +3819,11 @@ export default function ProductManagement() {
         }}
       />
 
-
+      <DisplayQrModal
+        isOpen={Boolean(qrItem)}
+        onClose={() => setQrItem(null)}
+        item={qrItem}
+      />
     </div>
   );
 }

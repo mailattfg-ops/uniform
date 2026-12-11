@@ -10,10 +10,12 @@ import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { formatCurrency, formatQuantity, formatDate } from '@/lib/formatters';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
 import { useItemPermissions } from '@/hooks/useItemPermissions';
+import { DisplayQrModal, DisplayQrItem } from '@/components/inventory/DisplayQrModal';
 import {
   Plus,
   Edit2,
   Trash2,
+  QrCode,
   FolderPlus,
   X,
   ArrowLeft,
@@ -324,6 +326,7 @@ export default function TrimsCatalogPage() {
     id: null
   });
   const [selectedTrimForDetails, setSelectedTrimForDetails] = useState<TrimItem | null>(null);
+  const [qrItem, setQrItem] = useState<DisplayQrItem | null>(null);
   const [activeDetailImageIndex, setActiveDetailImageIndex] = useState(0);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
@@ -1185,6 +1188,22 @@ export default function TrimsCatalogPage() {
                 </div>
 
                 <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setQrItem({
+                        itemType: 'trim',
+                        id: selectedTrimForDetails.id,
+                        name: selectedTrimForDetails.name,
+                        code: selectedTrimForDetails.code,
+                        subtitle: selectedTrimForDetails.uom || undefined,
+                      })
+                    }
+                    className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+                  >
+                    <QrCode size={13} />
+                    Display QR
+                  </button>
                   {canEdit && (
                     <>
                       <button
@@ -1607,6 +1626,11 @@ export default function TrimsCatalogPage() {
           </div>
         </div>
       )}
+      <DisplayQrModal
+        isOpen={Boolean(qrItem)}
+        onClose={() => setQrItem(null)}
+        item={qrItem}
+      />
     </>
   );
 }
