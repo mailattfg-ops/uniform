@@ -114,7 +114,7 @@ function ScanLookupContent() {
               </div>
             </div>
             {result.batch.rack_slot && (
-              <span className="font-mono text-sm font-black px-3 py-1 rounded-xl bg-indigo-500 text-white">
+              <span className="font-mono text-sm font-black px-3 py-1 rounded-xl bg-[#C82A2B] text-white">
                 Rack Slot: {result.batch.rack_slot}
               </span>
             )}
@@ -124,7 +124,7 @@ function ScanLookupContent() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
                 <p className="text-[10px] font-bold uppercase text-slate-400">Company Batch No</p>
-                <p className="font-mono font-black text-sm text-indigo-700 mt-0.5">
+                <p className="font-mono font-black text-sm text-[#C82A2B] mt-0.5">
                   {result.batch.batch_no}
                 </p>
               </div>
@@ -166,7 +166,7 @@ function ScanLookupContent() {
               <button
                 type="button"
                 onClick={() => router.push('/inventory/move-rack')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-xs font-bold cursor-pointer"
               >
                 <Move className="w-3.5 h-3.5" />
                 Move Rack Slot
@@ -241,7 +241,7 @@ function ScanLookupContent() {
             {/* Branch Stock */}
             <div className="space-y-2">
               <h3 className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                <Building2 className="w-3.5 h-3.5 text-indigo-600" />
+                <Building2 className="w-3.5 h-3.5 text-[#C82A2B]" />
                 Live Branch Stock Availability
               </h3>
               {(result.branch_stock || []).length === 0 ? (
@@ -254,7 +254,7 @@ function ScanLookupContent() {
                         {bs.branches?.name || `Branch #${bs.branch_id}`}
                         {bs.size ? ` (${bs.size})` : ''}
                       </span>
-                      <span className="font-mono font-black text-indigo-700">{bs.quantity}</span>
+                      <span className="font-mono font-black text-[#C82A2B]">{bs.quantity}</span>
                     </div>
                   ))}
                 </div>

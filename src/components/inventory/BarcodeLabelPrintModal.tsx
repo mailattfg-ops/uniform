@@ -112,7 +112,7 @@ export const BarcodeLabelPrintModal: React.FC<BarcodeLabelPrintModalProps> = ({
                         {lbl.item_type || 'Stock'} {lbl.item_code ? `· ${lbl.item_code}` : ''}
                       </span>
                       {lbl.rack_slot && (
-                        <span className="font-mono text-[10px] font-black px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800">
+                        <span className="font-mono text-[10px] font-black px-1.5 py-0.5 rounded bg-red-50 text-[#C82A2B] border border-red-200">
                           {lbl.rack_slot}
                         </span>
                       )}
