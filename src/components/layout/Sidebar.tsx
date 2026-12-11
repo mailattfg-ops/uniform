@@ -89,7 +89,9 @@ const modules: ModuleItem[] = [
       { label: 'Trims Stock', href: '/admin/inventory/trims-stock' },
       { label: 'Stock Transfers', href: '/branches/transfers' },
       { label: 'Branch Inventory', href: '/branches/inventory' },
+      { label: 'GRN Entry', href: '/inventory/grn' },
       { label: 'Move Rack Items', href: '/inventory/move-rack' },
+      { label: 'Scan Barcode / QR', href: '/inventory/scan' },
     ]
   },
   {
@@ -107,7 +109,7 @@ const modules: ModuleItem[] = [
     subsections: [
       { label: 'Vendors Manager', href: '/admin/vendors' },
       { label: 'Purchase Orders (PO)', href: '/admin/purchase-orders' },
-      { label: 'GRN Entry', href: '/purchase/grn' },
+      { label: 'GRN Approval', href: '/purchase/grn-approval' },
       { label: 'Purchase Bills & Receives', href: '/coming-soon?feature=Purchase%20Bills%20%26%20Receives&module=Purchase' },
     ]
   },
@@ -244,6 +246,7 @@ const SUB_PERMISSION_MAP: Record<string, string[]> = {
   'Branch Inventory': ['branch_inventory', 'manage_system'],
   'Branch Stock & Inventory': ['branch_inventory', 'manage_system'],
   'Move Rack Items': ['move_inventory', 'manage_inventory', 'view_inventory', 'branch_transfers'],
+  'Scan Barcode / QR': ['view_inventory', 'manage_inventory', 'branch_inventory', 'manage_system'],
   'Move Rack': ['move_inventory', 'manage_inventory', 'view_inventory', 'branch_transfers'],
   'Move Items': ['move_inventory', 'manage_inventory', 'view_inventory', 'branch_transfers'],
 
@@ -260,7 +263,8 @@ const SUB_PERMISSION_MAP: Record<string, string[]> = {
   'Vendors Manager': ['manage_vendors', 'view_vendors', 'manage_system', 'manage_inventory'],
   'Purchase Orders (PO)': ['manage_purchase_orders', 'manage_system', 'manage_inventory'],
   'Purchase Orders': ['manage_purchase_orders', 'manage_system', 'manage_inventory'],
-  'GRN Entry': ['manage_purchase_bills', 'manage_purchase_orders', 'manage_inventory', 'manage_system'],
+  'GRN Entry': ['manage_inventory', 'manage_purchase_orders', 'manage_purchase_bills', 'manage_system'],
+  'GRN Approval': ['manage_purchase_orders', 'manage_purchase_bills', 'manage_inventory', 'manage_system'],
   'Purchase Bills & Receives': ['manage_purchase_bills', 'manage_system', 'manage_inventory'],
 
   // Factory

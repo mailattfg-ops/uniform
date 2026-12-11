@@ -34,8 +34,10 @@ import {
   Box,
   FileText,
   ChevronLeft,
-  Move
+  Move,
+  QrCode
 } from 'lucide-react';
+import { DisplayQrModal, DisplayQrItem } from '@/components/inventory/DisplayQrModal';
 import { ZoomableImageLightbox, parseImageGallery } from '@/components/ui/ZoomableImageLightbox';
 import { formatCurrency, formatQuantity } from '@/lib/formatters';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
@@ -577,6 +579,7 @@ export default function AccessoriesAndTradeCatalogPage() {
 
   // --- DETAILS MODAL & LIGHTBOX ---
   const [selectedAccessoryForDetails, setSelectedAccessoryForDetails] = useState<AccessoryItem | null>(null);
+  const [qrItem, setQrItem] = useState<DisplayQrItem | null>(null);
   const [activeDetailImageIndex, setActiveDetailImageIndex] = useState(0);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
@@ -1795,6 +1798,22 @@ export default function AccessoriesAndTradeCatalogPage() {
                 </div>
 
                 <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setQrItem({
+                        itemType: 'accessory',
+                        id: selectedAccessoryForDetails.id,
+                        name: selectedAccessoryForDetails.name,
+                        code: selectedAccessoryForDetails.art_number,
+                        subtitle: selectedAccessoryForDetails.category || selectedAccessoryForDetails.gender || undefined,
+                      })
+                    }
+                    className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+                  >
+                    <QrCode size={13} />
+                    Display QR
+                  </button>
                   {canEdit && (
                     <>
                       <button
@@ -2834,6 +2853,11 @@ export default function AccessoriesAndTradeCatalogPage() {
         </div>
       )}
 
+      <DisplayQrModal
+        isOpen={Boolean(qrItem)}
+        onClose={() => setQrItem(null)}
+        item={qrItem}
+      />
     </div>
   );
 }

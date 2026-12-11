@@ -5,7 +5,8 @@ import { DataTable, Column, SortInfo } from '@/components/ui/DataTable';
 import { Button } from '@/components/ui/Button';
 import { PageActionsMenu } from '@/components/ui/PageActionsMenu';
 import { DynamicForm } from '@/components/ui/DynamicForm';
-import { Plus, Edit2, Trash2, ArrowLeft, X, Maximize2, Copy, Check, ChevronLeft, ChevronRight, Box, Layers, Tag, Scissors, Sparkles, Building2, Store, FileText, Camera, FolderTree } from 'lucide-react';
+import { Plus, Edit2, Trash2, ArrowLeft, X, Maximize2, Copy, Check, ChevronLeft, ChevronRight, Box, Layers, Tag, Scissors, Sparkles, Building2, Store, FileText, Camera, FolderTree, QrCode } from 'lucide-react';
+import { DisplayQrModal, DisplayQrItem } from '@/components/inventory/DisplayQrModal';
 import { ZoomableImageLightbox, parseImageGallery } from '@/components/ui/ZoomableImageLightbox';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
@@ -360,6 +361,7 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
     id: null
   });
   const [selectedItemForDetails, setSelectedItemForDetails] = useState<Item | null>(null);
+  const [qrItem, setQrItem] = useState<DisplayQrItem | null>(null);
   const [activeDetailImageIndex, setActiveDetailImageIndex] = useState(0);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
@@ -1251,6 +1253,22 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
                 </div>
 
                 <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setQrItem({
+                        itemType: isFabric ? 'fabric' : 'trim',
+                        id: selectedItemForDetails.id,
+                        name: displayName,
+                        code: selectedItemForDetails.code,
+                        subtitle: selectedItemForDetails.brand_name || selectedItemForDetails.shade || undefined,
+                      })
+                    }
+                    className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+                  >
+                    <QrCode size={13} />
+                    Display QR
+                  </button>
                   {canEdit && (
                     <button
                       type="button"
@@ -1497,6 +1515,11 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
         onConfirm={handleDelete}
         onCancel={() => setDeleteConfirm({ isOpen: false, id: null })}
         variant="danger"
+      />
+      <DisplayQrModal
+        isOpen={Boolean(qrItem)}
+        onClose={() => setQrItem(null)}
+        item={qrItem}
       />
     </div>
   );
