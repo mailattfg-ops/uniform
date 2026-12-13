@@ -4,8 +4,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import toast from '@/components/ui/toast';
 import api from '@/lib/api';
 import { Card } from '@/components/ui/Card';
-import { AlertTriangle, Check } from 'lucide-react';
+import { AlertTriangle, Check, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { Select } from '@/components/ui/Select';
 import { PreviousOrdersModal, OrderMember } from './wizard/PreviousOrdersModal';
 import { SetFabricDraftsImportModal, consolidateSetFabricDraftsToLines, SetFabricDraftRow } from './wizard/SetFabricDraftsImportModal';
 import { Organization, ProductType, SeparateFabricItem, ManualItem, TemplateLineItem } from '../page';
@@ -24,6 +25,7 @@ const savedItemToLine = (item: any, legacyType?: string): ManualItem => {
     product_id: String(sb.product_id || item.product_id || ''),
     product_name: kind === 'CUSTOM' ? (item.product_name || item.name || sb.product_name || item.manual_item_name || 'Custom Item') : (formatProductDisplayName(item) || sb.product_name || item.product_name || ''),
     name: kind === 'CUSTOM' ? (item.name || item.product_name || sb.name || item.manual_item_name || 'Custom Item') : (formatProductDisplayName(item) || item.name || sb.product_name || item.product_name || ''),
+    description: item.description || sb.description || '',
     art_number: sb.art_number || item.art_number || '',
     fabric_id: String(sb.fabric_id || ''),
     main_fabric_meters: String(sb.main_fabric_meters || ''),
@@ -229,9 +231,7 @@ export default function QuotationWizard({
   // Profit variables
   const [profitMargin, setProfitMargin] = useState('0');
   const [status, setStatus] = useState<string>('Draft');
-  const [extraCharges, setExtraCharges] = useState<{ label: string; quantity: string; rate: string }[]>([
-    { label: '', quantity: '1', rate: '0' }
-  ]);
+  const [extraCharges, setExtraCharges] = useState<{ label: string; quantity: string; rate: string; type?: 'product' | 'service' }[]>([]);
   const [isTaxInclusive, setIsTaxInclusive] = useState<boolean>(false);
   const [parentBaseQuoteNo, setParentBaseQuoteNo] = useState<string>('');
 
@@ -530,6 +530,7 @@ export default function QuotationWizard({
   const [selectedOrderMembers, setSelectedOrderMembers] = useState<OrderMember[]>([]);
   const [isSetFabricDraftsModalOpen, setIsSetFabricDraftsModalOpen] = useState(false);
   const [availableSetFabricDrafts, setAvailableSetFabricDrafts] = useState<SetFabricDraftRow[]>([]);
+  const [setFabricImportTick, setSetFabricImportTick] = useState(0);
   const autoImportedRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -550,6 +551,7 @@ export default function QuotationWizard({
 
   const handleImportSetFabricDrafts = (lines: ManualItem[], importedDraftIds: number[]) => {
     setManualItems((prev) => [...prev, ...lines]);
+    setSetFabricImportTick((t) => t + 1);
     toast.success(
       `Imported ${lines.length} Fabric Item Line${lines.length === 1 ? '' : 's'} from ${importedDraftIds.length} Set Fabric Draft${importedDraftIds.length === 1 ? '' : 's'}`
     );
@@ -1022,7 +1024,9 @@ export default function QuotationWizard({
 
     let preTaxSubtotal = 0;
     let qty = 0;
+    let fabricMeters = 0;
     let totalLineTax = 0;
+    let grossLinesTotal = 0;
 
     // Legacy measurement-based quotations price the sizing template at cost + margin
     if (hasMeasurements) {
@@ -1033,35 +1037,64 @@ export default function QuotationWizard({
     // Item lines are priced at their own rate: Amount = Qty x Rate
     manualItems.forEach(item => {
       const q = parseQty(item);
-      const lineBase = q * (parseFloat(item.price) || 0);
-      preTaxSubtotal += lineBase;
-      if (getItemKind(item) !== 'FABRIC') qty += q; // fabric meters are not garment units
+      const lineEntered = q * (parseFloat(item.price) || 0);
+      if (getItemKind(item) !== 'FABRIC') {
+        qty += q; // garment/accessory units
+      } else {
+        fabricMeters += q;
+      }
 
       // Per-item tax based on HSN code or custom tax %
       const lineTaxPct = getLineTaxPercent(item, allProducts, fabricsList, hsnList);
-      const lineTaxVal = Math.round(lineBase * (lineTaxPct / 100) * 100) / 100;
-      totalLineTax += lineTaxVal;
+      if (isTaxInclusive) {
+        const lineBase = lineTaxPct > 0 ? lineEntered / (1 + lineTaxPct / 100) : lineEntered;
+        const lineTaxVal = lineEntered - lineBase;
+        preTaxSubtotal += lineBase;
+        totalLineTax += lineTaxVal;
+        grossLinesTotal += lineEntered;
+      } else {
+        const lineTaxVal = Math.round(lineEntered * (lineTaxPct / 100) * 100) / 100;
+        preTaxSubtotal += lineEntered;
+        totalLineTax += lineTaxVal;
+      }
     });
-    if (qty === 0) qty = 1;
+    if (qty === 0) qty = fabricMeters > 0 ? fabricMeters : 1;
 
     // Add extra charges to the subtotal
+    const gstRate = parseFloat(gstPercent) || 0;
     let totalExtraCharges = 0;
+    let grossExtraTotal = 0;
+    let totalExtraTax = 0;
     extraCharges.forEach(ec => {
       const q = parseFloat(ec.quantity) || 0;
       const r = parseFloat(ec.rate) || 0;
-      totalExtraCharges += q * r;
+      const ecEntered = q * r;
+      if (isTaxInclusive && manualItems.length > 0) {
+        const ecBase = gstRate > 0 ? ecEntered / (1 + gstRate / 100) : ecEntered;
+        preTaxSubtotal += ecBase;
+        totalExtraCharges += ecBase;
+        grossExtraTotal += ecEntered;
+      } else {
+        totalExtraCharges += ecEntered;
+        preTaxSubtotal += ecEntered;
+        totalExtraTax += Math.round(ecEntered * (gstRate / 100) * 100) / 100;
+      }
     });
-    preTaxSubtotal += totalExtraCharges;
 
-    const gstRate = parseFloat(gstPercent) || 0;
     let subtotal = Math.round(preTaxSubtotal * 100) / 100;
     let gstValue = 0;
     let finalValue = 0;
 
     if (manualItems.length > 0) {
-      // Per-item line tax calculation
-      gstValue = Math.round(totalLineTax * 100) / 100;
-      finalValue = Math.round((subtotal + gstValue) * 100) / 100;
+      if (isTaxInclusive) {
+        finalValue = Math.round((grossLinesTotal + grossExtraTotal) * 100) / 100;
+        subtotal = Math.round(preTaxSubtotal * 100) / 100;
+        gstValue = Math.round((finalValue - subtotal) * 100) / 100;
+      } else {
+        // Per-item line tax + extra charges GST at gstRate (Tax Exclusive)
+        gstValue = Math.round((totalLineTax + totalExtraTax) * 100) / 100;
+        finalValue = Math.round((subtotal + gstValue) * 100) / 100;
+      }
     } else if (isTaxInclusive) {
       // Contract Gross Price (MRP) already includes tax: calculate taxable base backwards
       finalValue = Math.round(preTaxSubtotal * 100) / 100;
@@ -1325,6 +1358,7 @@ export default function QuotationWizard({
         trims: item.trims || [],
         design_number: item.design_number || null,
         materials,
+        description: item.description?.trim() || null,
         hsn_code: item.hsn_code || actualProduct?.hsn_code || undefined,
         tax_percent: lineTaxPct,
         tax_amount: lineTaxVal,
@@ -1333,6 +1367,7 @@ export default function QuotationWizard({
           item_kind: 'READYMADE',
           product_id: productId,
           product_name: resolvedProductName,
+          description: item.description?.trim() || null,
           brand_tier: resolvedReadymadeTier,
           fabric_id: item.fabric_id || null,
           main_fabric_meters: parseFloat(item.main_fabric_meters) || null,
@@ -1599,7 +1634,7 @@ Forma Apparels Co.`;
   const sections = [
     { id: 'qw-customer', label: 'Customer', done: Boolean(selectedOrgId && quoteTitle.trim()) },
     { id: 'qw-items', label: 'Items', done: hasMeasurements || isManualItemsValid() },
-    { id: 'qw-charges', label: 'Timeline & Charges', done: Boolean(deliveryDate) },
+    ...(hasMeasurements ? [{ id: 'qw-charges', label: 'Timeline & Production', done: Boolean(deliveryDate) }] : []),
   ];
   const jumpTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const locked = (
@@ -1633,8 +1668,6 @@ Forma Apparels Co.`;
             onSelectPreviousOrder={handleSelectPreviousOrder}
             onOpenPreviousOrdersModal={() => setIsPrevOrdersModalOpen(true)}
             fetchedMembersCount={selectedOrderMembers.length}
-            onOpenSetFabricDraftsModal={() => setIsSetFabricDraftsModalOpen(true)}
-            setFabricDraftsCount={availableSetFabricDrafts.length}
             projectStartDate={projectStartDate}
             setProjectStartDate={setProjectStartDate}
             deliveryDate={deliveryDate}
@@ -1683,19 +1716,130 @@ Forma Apparels Co.`;
                 hsnList={hsnList}
                 isTaxInclusive={isTaxInclusive}
                 setIsTaxInclusive={setIsTaxInclusive}
+                gstPercent={gstPercent}
+                setGstPercent={setGstPercent}
                 onOpenSetFabricDraftsModal={() => setIsSetFabricDraftsModalOpen(true)}
                 setFabricDraftsCount={availableSetFabricDrafts.length}
+                setFabricImportTick={setFabricImportTick}
               />
+
+              {/* EXTRA CHARGES (ABOVE PRICE BREAKDOWN) */}
+              <div className="pt-6 border-t border-zinc-100 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Extra Charges</h4>
+                  <button
+                    type="button"
+                    onClick={() => setExtraCharges([...extraCharges, { label: '', quantity: '1', rate: '0', type: 'product' }])}
+                    className="px-3 py-1.5 bg-[#FFF1F1] hover:bg-red-100 text-[#C82A2B] rounded-lg font-black uppercase tracking-widest text-[9px] transition-all cursor-pointer"
+                  >
+                    + Add Extra Charge
+                  </button>
+                </div>
+
+                {extraCharges.length === 0 ? (
+                  <p className="text-[10px] text-zinc-400 font-bold italic">No extra charges added yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="hidden sm:grid grid-cols-[minmax(0,1fr)_7rem_4.5rem_6rem_2.25rem] gap-2 px-3 text-[9px] font-black uppercase tracking-widest text-zinc-400">
+                      <span>Charge</span><span>Type</span><span className="text-center">Qty</span><span className="text-center">Rate (₹)</span><span />
+                    </div>
+                    {extraCharges.map((ec, idx) => (
+                      <div key={idx} className="grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_7rem_4.5rem_6rem_2.25rem] gap-2 items-center bg-zinc-50/50 p-2.5 border border-zinc-200/80 rounded-2xl">
+                        <div className="min-w-0 col-span-2 sm:col-span-1">
+                          <input
+                            type="text"
+                            placeholder="Charge Name (e.g. Packing, Delivery)"
+                            value={ec.label}
+                            onChange={(e) => {
+                              const updated = [...extraCharges];
+                              updated[idx].label = e.target.value;
+                              setExtraCharges(updated);
+                            }}
+                            className="w-full px-3 py-2 text-xs font-semibold border border-zinc-200 rounded-xl text-zinc-900 focus:outline-none focus:border-[#C82A2B] bg-white transition-all"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <Select
+                            value={ec.type || 'product'}
+                            onChange={(val) => {
+                              const updated = [...extraCharges];
+                              const newType = val as 'product' | 'service';
+                              updated[idx].type = newType;
+                              if (newType === 'service') {
+                                updated[idx].quantity = '1';
+                              }
+                              setExtraCharges(updated);
+                            }}
+                            options={[
+                              { label: 'Product', value: 'product' },
+                              { label: 'Service', value: 'service' },
+                            ]}
+                            placeholder="Type..."
+                            className="!py-2 !rounded-xl !border border-zinc-200"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <input
+                            type="number"
+                            placeholder="Qty"
+                            value={ec.quantity}
+                            disabled={ec.type === 'service'}
+                            onChange={(e) => {
+                              const updated = [...extraCharges];
+                              updated[idx].quantity = e.target.value;
+                              setExtraCharges(updated);
+                            }}
+                            className={`w-full px-3 py-2 text-xs font-bold border rounded-xl text-zinc-900 text-center focus:outline-none focus:border-[#C82A2B] transition-all ${
+                              ec.type === 'service'
+                                ? 'bg-zinc-100 border-zinc-200 text-zinc-400 cursor-not-allowed'
+                                : 'bg-white border-zinc-200 text-zinc-900'
+                            }`}
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <input
+                            type="number"
+                            placeholder="Rate"
+                            value={ec.rate}
+                            onChange={(e) => {
+                              const updated = [...extraCharges];
+                              updated[idx].rate = e.target.value;
+                              setExtraCharges(updated);
+                            }}
+                            className="w-full px-3 py-2 text-xs font-bold border border-zinc-200 rounded-xl text-zinc-900 text-center focus:outline-none focus:border-[#C82A2B] bg-white transition-all"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setExtraCharges(extraCharges.filter((_, i) => i !== idx))}
+                          title="Remove this charge"
+                          aria-label="Remove this charge"
+                          className="w-9 h-9 flex items-center justify-center text-red-500 bg-white hover:text-white hover:bg-red-500 rounded-xl border border-red-200 transition-all cursor-pointer"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
 
               {/* PRICE BREAKDOWN BELOW ITEM LINES */}
               <div className="pt-6 border-t border-zinc-100">
                 <div className="bg-gradient-to-br from-zinc-50/80 via-white to-zinc-50/50 rounded-2xl border border-zinc-200 p-6 shadow-sm space-y-5">
                   <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-zinc-200 gap-3">
                     <div>
-                      <h4 className="text-xs font-black uppercase tracking-wider text-zinc-900 flex items-center gap-2">
+                      <h4 className="text-xs font-black uppercase tracking-wider text-zinc-900 flex flex-wrap items-center gap-2">
                         <span>Quotation Price Breakdown</span>
                         <span className="text-[10px] font-bold text-[#C82A2B] bg-[#FFF1F1] px-2.5 py-0.5 rounded-full border border-[#C82A2B]/10">
                           {manualItems.length} Item Lines · {garmentQty} Units
+                        </span>
+                        <span className={`text-[9px] font-black uppercase px-2.5 py-0.5 rounded-full border ${
+                          totals.isTaxInclusive
+                            ? 'bg-[#FFF1F1] text-[#C82A2B] border-[#C82A2B]/20'
+                            : 'bg-zinc-100 text-zinc-700 border-zinc-200'
+                        }`}>
+                          {totals.isTaxInclusive ? 'Tax Inclusive (MRP)' : 'Tax Exclusive (+GST)'}
                         </span>
                       </h4>
                       <p className="text-[10px] font-semibold text-zinc-400 mt-0.5">
@@ -1722,18 +1866,24 @@ Forma Apparels Co.`;
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {/* 1. Taxable Subtotal */}
+                    {/* 1. Taxable Base Subtotal */}
                     <div className="bg-white p-4 rounded-xl border border-zinc-200/80 shadow-xs space-y-1">
-                      <span className="text-[9px] font-black uppercase tracking-widest text-zinc-400 block">Taxable Subtotal</span>
+                      <span className="text-[9px] font-black uppercase tracking-widest text-zinc-400 block">Taxable Base Subtotal</span>
                       <span className="font-mono font-black text-xl text-zinc-900 block">{money(totals.subtotal)}</span>
-                      <span className="text-[10px] text-zinc-400 font-semibold block">Exclusive of taxes</span>
+                      <span className="text-[10px] text-zinc-400 font-semibold block">
+                        {totals.isTaxInclusive ? 'Extracted from GST-inclusive prices' : 'Exclusive of taxes'}
+                      </span>
                     </div>
 
                     {/* 2. Total Tax / GST */}
                     <div className="bg-white p-4 rounded-xl border border-zinc-200/80 shadow-xs space-y-1">
-                      <span className="text-[9px] font-black uppercase tracking-widest text-zinc-400 block">Tax / GST Total</span>
-                      <span className="font-mono font-black text-xl text-zinc-900 block">{money(totals.gstValue)}</span>
-                      <span className="text-[10px] text-zinc-500 font-semibold block">CGST: {money(totals.cgst)} · SGST: {money(totals.sgst)}</span>
+                      <span className="text-[9px] font-black uppercase tracking-widest text-zinc-400 block">Total GST</span>
+                      <span className="font-mono font-black text-xl text-zinc-900 block">
+                        {totals.isTaxInclusive ? '' : '+'}{money(totals.gstValue)}
+                      </span>
+                      <span className="text-[10px] text-zinc-500 font-semibold block">
+                        CGST: {money(totals.cgst)} · SGST: {money(totals.sgst)}{totals.isTaxInclusive ? ' (Included)' : ''}
+                      </span>
                     </div>
 
                     {/* 3. Delivery & Extra Charges */}
@@ -1742,14 +1892,36 @@ Forma Apparels Co.`;
                       <span className="font-mono font-black text-xl text-zinc-900 block">
                         {money(extraCharges.reduce((sum, ec) => sum + (parseFloat(ec.quantity) || 0) * (parseFloat(ec.rate) || 0), 0))}
                       </span>
-                      <span className="text-[10px] text-zinc-400 font-semibold block">{extraCharges.length} additional charges</span>
+                      <span className="text-[10px] text-zinc-400 font-semibold block">
+                        {extraCharges.filter(ec => (ec.label || '').trim() || (parseFloat(ec.rate) || 0) > 0).length} additional charges
+                      </span>
                     </div>
 
                     {/* 4. Grand Total */}
                     <div className="bg-[#FFF1F1] p-4 rounded-xl border border-[#C82A2B]/20 shadow-xs space-y-1">
-                      <span className="text-[9px] font-black uppercase tracking-widest text-[#C82A2B] block">Total Contract Value</span>
+                      <span className="text-[9px] font-black uppercase tracking-widest text-[#C82A2B] block">
+                        {totals.isTaxInclusive ? 'Total Contract Value (GST Inclusive)' : 'Total Contract Value (With GST)'}
+                      </span>
                       <span className="font-mono font-black text-2xl text-[#C82A2B] block">{money(totals.finalValue)}</span>
                       <span className="text-[10px] text-[#C82A2B]/80 font-bold block">Grand Total Incl. Taxes</span>
+                    </div>
+                  </div>
+
+                  {/* Secondary Costing & Margin Strip (integrated from Time & Yield card) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                    <div className="bg-white/90 px-4 py-2.5 rounded-xl border border-zinc-200/70 flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500">Production Expenses</span>
+                      <span className="font-mono font-black text-sm text-zinc-900">{money(totals.expenses)}</span>
+                    </div>
+                    <div className="bg-white/90 px-4 py-2.5 rounded-xl border border-zinc-200/70 flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500">Suggested Retail / Item</span>
+                      <span className="font-mono font-black text-sm text-[#C82A2B]">{money(totals.avgSellingPrice)}</span>
+                    </div>
+                    <div className="bg-white/90 px-4 py-2.5 rounded-xl border border-zinc-200/70 flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500">Estimated Margin</span>
+                      <span className={`font-mono font-black text-sm ${totals.profit >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                        {money(totals.profit)}
+                      </span>
                     </div>
                   </div>
 
@@ -1772,36 +1944,38 @@ Forma Apparels Co.`;
         </Card>
       </section>
 
-      {/* 3. TIMELINE, CHARGES & TAX */}
-      <section id="qw-charges" className="scroll-mt-6">
-        <Card className="p-6 md:p-8 border border-zinc-100 rounded-[2rem] shadow-xl shadow-zinc-100 bg-white">
-          {!selectedOrgId ? locked : (
-            <WizardStep4
-              hasMeasurements={hasMeasurements}
-              baseProductionHours={baseProductionHours}
-              setBaseProductionHours={setBaseProductionHours}
-              extraCustomizationHours={extraCustomizationHours}
-              setExtraCustomizationHours={setExtraCustomizationHours}
-              projectStartDate={projectStartDate}
-              setProjectStartDate={setProjectStartDate}
-              deliveryDate={deliveryDate}
-              setDeliveryDate={setDeliveryDate}
-              profitMargin={profitMargin}
-              setProfitMargin={setProfitMargin}
-              orgAnalysis={orgAnalysis}
-              timeMetrics={getCalculatedTimeMetrics()}
-              quoteTotals={totals}
-              gstPercent={gstPercent}
-              setGstPercent={setGstPercent}
-              isTaxInclusive={isTaxInclusive}
-              setIsTaxInclusive={setIsTaxInclusive}
-              extraCharges={extraCharges}
-              setExtraCharges={setExtraCharges}
-              fabricsList={fabricsList}
-            />
-          )}
-        </Card>
-      </section>
+      {/* 3. TIMELINE & PRODUCTION HOURS (legacy measurement-based quotations only) */}
+      {hasMeasurements && (
+        <section id="qw-charges" className="scroll-mt-6">
+          <Card className="p-6 md:p-8 border border-zinc-100 rounded-[2rem] shadow-xl shadow-zinc-100 bg-white">
+            {!selectedOrgId ? locked : (
+              <WizardStep4
+                hasMeasurements={hasMeasurements}
+                baseProductionHours={baseProductionHours}
+                setBaseProductionHours={setBaseProductionHours}
+                extraCustomizationHours={extraCustomizationHours}
+                setExtraCustomizationHours={setExtraCustomizationHours}
+                projectStartDate={projectStartDate}
+                setProjectStartDate={setProjectStartDate}
+                deliveryDate={deliveryDate}
+                setDeliveryDate={setDeliveryDate}
+                profitMargin={profitMargin}
+                setProfitMargin={setProfitMargin}
+                orgAnalysis={orgAnalysis}
+                timeMetrics={getCalculatedTimeMetrics()}
+                quoteTotals={totals}
+                gstPercent={gstPercent}
+                setGstPercent={setGstPercent}
+                isTaxInclusive={isTaxInclusive}
+                setIsTaxInclusive={setIsTaxInclusive}
+                extraCharges={extraCharges}
+                setExtraCharges={setExtraCharges}
+                fabricsList={fabricsList}
+              />
+            )}
+          </Card>
+        </section>
+      )}
 
       {/* BOTTOM ACTION BAR */}
       <div className="flex flex-col sm:flex-row items-center justify-between p-5 bg-white border border-zinc-200 rounded-2xl shadow-sm gap-4">

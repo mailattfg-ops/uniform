@@ -29,8 +29,6 @@ interface WizardStep1Props {
   onSelectPreviousOrder: (order: any) => void;
   onOpenPreviousOrdersModal?: () => void;
   fetchedMembersCount?: number;
-  onOpenSetFabricDraftsModal?: () => void;
-  setFabricDraftsCount?: number;
   projectStartDate?: string;
   setProjectStartDate?: (date: string) => void;
   deliveryDate?: string;
@@ -60,8 +58,6 @@ export default function WizardStep1({
   onSelectPreviousOrder,
   onOpenPreviousOrdersModal,
   fetchedMembersCount = 0,
-  onOpenSetFabricDraftsModal,
-  setFabricDraftsCount = 0,
   projectStartDate = '',
   setProjectStartDate,
   deliveryDate = '',
@@ -137,6 +133,22 @@ export default function WizardStep1({
             />
           </div>
         )}
+
+        {projectStartDate && deliveryDate && (() => {
+          const start = new Date(projectStartDate);
+          const end = new Date(deliveryDate);
+          const diffDays = Math.max(0, Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
+          return (
+            <div className="md:col-span-2 px-4 py-2.5 rounded-xl bg-[#FFF1F1] border border-[#C82A2B]/15 flex items-center justify-between gap-3">
+              <span className="text-[10px] font-black uppercase tracking-widest text-zinc-500">
+                Total Project Duration
+              </span>
+              <span className="text-xs font-black text-[#C82A2B]">
+                {diffDays} Days {diffDays > 0 ? `(${Math.floor(diffDays / 7)} Weeks, ${diffDays % 7} Days)` : ''}
+              </span>
+            </div>
+          );
+        })()}
 
         {/* B2B Verified Commercial Customer Banner */}
         {selectedOrg && Boolean(selectedOrg.gst_number || selectedOrg.is_b2b) && (
@@ -229,21 +241,6 @@ export default function WizardStep1({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {onOpenSetFabricDraftsModal && (
-              <button
-                type="button"
-                disabled={!selectedOrgId}
-                onClick={onOpenSetFabricDraftsModal}
-                className="px-4 py-3 rounded-xl bg-white hover:bg-zinc-100 text-zinc-900 border border-zinc-300 text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 disabled:opacity-40 cursor-pointer shrink-0 transition-all"
-              >
-                <span>Fetch Set Fabric Drafts</span>
-                {setFabricDraftsCount > 0 && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] bg-amber-100 text-amber-800">
-                    {setFabricDraftsCount}
-                  </span>
-                )}
-              </button>
-            )}
             <button
               type="button"
               disabled={!selectedOrgId}

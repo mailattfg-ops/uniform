@@ -763,10 +763,9 @@ export default function DealsRegistryPage() {
                   setRemarksModalQuotation(quote);
                   setIsRemarksReadOnly(false);
                 }}
-                className="px-3 py-1.5 bg-[#C82A2B] hover:bg-[#A81D1E] text-white rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center gap-1 transition-all shadow-2xs active:scale-95 cursor-pointer"
+                className="px-3 py-1.5 bg-[#C82A2B] hover:bg-[#A81D1E] text-white rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center justify-center transition-all shadow-2xs active:scale-95 cursor-pointer"
                 title="Add remarks against each quotation item"
               >
-                <Edit3 size={11} />
                 <span>Add Remarks</span>
               </button>
             )}
@@ -775,10 +774,9 @@ export default function DealsRegistryPage() {
               <button
                 type="button"
                 onClick={() => handleSendToBm(l, quote)}
-                className="px-3 py-1.5 bg-[#C82A2B] hover:bg-[#A81D1E] text-white rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center gap-1 transition-all shadow-2xs active:scale-95 cursor-pointer"
+                className="px-3 py-1.5 bg-[#C82A2B] hover:bg-[#A81D1E] text-white rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center justify-center transition-all shadow-2xs active:scale-95 cursor-pointer"
                 title="Send Draft to Branch Manager for approval"
               >
-                <Send size={11} />
                 <span>Send for Approval</span>
               </button>
             )}
@@ -791,10 +789,9 @@ export default function DealsRegistryPage() {
                     setBmApprovalDeal(l);
                     setBmApprovalQuotation(quote);
                   }}
-                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center gap-1 transition-all shadow-2xs active:scale-95 cursor-pointer"
+                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center justify-center transition-all shadow-2xs active:scale-95 cursor-pointer"
                   title="Check and approve Sales Order draft in Deals table"
                 >
-                  <CheckCircle2 size={11} />
                   <span>Check & Approve</span>
                 </button>
               ) : (
@@ -808,10 +805,9 @@ export default function DealsRegistryPage() {
               <button
                 type="button"
                 onClick={() => handleSendToCorporate(l, quote)}
-                className="px-3 py-1.5 bg-[#C82A2B] hover:bg-[#A81D1E] text-white rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center gap-1 transition-all shadow-2xs active:scale-95 cursor-pointer"
+                className="px-3 py-1.5 bg-[#C82A2B] hover:bg-[#A81D1E] text-white rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center justify-center transition-all shadow-2xs active:scale-95 cursor-pointer"
                 title="BM approved. Send to HQ for final approval"
               >
-                <Send size={11} />
                 <span>Send to HQ</span>
               </button>
             )}
@@ -824,10 +820,9 @@ export default function DealsRegistryPage() {
                     setCorpApprovalDeal(l);
                     setCorpApprovalQuotation(quote);
                   }}
-                  className="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center gap-1 transition-all shadow-2xs active:scale-95 cursor-pointer"
+                  className="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center justify-center transition-all shadow-2xs active:scale-95 cursor-pointer"
                   title="HQ approve deal and release to production"
                 >
-                  <ShieldCheck size={11} />
                   <span>HQ Approve</span>
                 </button>
               ) : (

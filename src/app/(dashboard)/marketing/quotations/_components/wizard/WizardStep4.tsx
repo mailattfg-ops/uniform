@@ -286,123 +286,11 @@ export default function WizardStep4({
               </>
             )}
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4">
-            <div className="space-y-2">
-              <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">GST Tax Slab (%)</label>
-              <Select
-                value={gstPercent || '5'}
-                onChange={setGstPercent}
-                options={gstOptions}
-                placeholder="Select GST..."
-                className="!py-2.5 !rounded-xl !border border-zinc-200"
-              />
-            </div>
-
-          </div>
-
-          {/* EXTRA CHARGES SECTION */}
-          <div className="space-y-4 pt-6 border-t border-zinc-100">
-            <div className="flex items-center justify-between">
-              <h4 className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Extra Charges</h4>
-              <button
-                type="button"
-                onClick={() => setExtraCharges([...extraCharges, { label: '', quantity: '1', rate: '0', type: 'product' }])}
-                className="px-3 py-1.5 bg-[#FFF1F1] hover:bg-[#FFF1F1] text-[#C82A2B] rounded-lg font-black uppercase tracking-widest text-[9px] transition-all"
-              >
-                + Add Extra Charge
-              </button>
-            </div>
-
-            {extraCharges.length === 0 ? (
-              <p className="text-[10px] text-zinc-400 font-bold italic">No extra charges added yet.</p>
-            ) : (
-              <div className="space-y-2">
-                {/* Column labels (hidden on phones, where the row wraps) */}
-                <div className="hidden sm:grid grid-cols-[minmax(0,1fr)_7rem_4.5rem_6rem_2.25rem] gap-2 px-3 text-[9px] font-black uppercase tracking-widest text-zinc-400">
-                  <span>Charge</span><span>Type</span><span className="text-center">Qty</span><span className="text-center">Rate (₹)</span><span />
-                </div>
-                {extraCharges.map((ec, idx) => (
-                  <div key={idx} className="grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_7rem_4.5rem_6rem_2.25rem] gap-2 items-center bg-zinc-50/50 p-3 border border-zinc-150 rounded-2xl">
-                    <div className="min-w-0 col-span-2 sm:col-span-1">
-                      <input
-                        type="text"
-                        placeholder="Charge Name (e.g. Packing, Delivery)"
-                        value={ec.label}
-                        onChange={(e) => {
-                          const updated = [...extraCharges];
-                          updated[idx].label = e.target.value;
-                          setExtraCharges(updated);
-                        }}
-                        className="w-full px-3 py-2 text-xs font-semibold border border-zinc-200 rounded-xl text-zinc-900 focus:outline-none focus:border-[#C82A2B] bg-white transition-all"
-                      />
-                    </div>
-                    
-                    {/* TYPE SELECTION BOX */}
-                    <div className="min-w-0">
-                      <Select
-                        value={ec.type || 'product'}
-                        onChange={(val) => {
-                          const updated = [...extraCharges];
-                          const newType = val as 'product' | 'service';
-                          updated[idx].type = newType;
-                          if (newType === 'service') {
-                            updated[idx].quantity = '1';
-                          }
-                          setExtraCharges(updated);
-                        }}
-                        options={typeOptions}
-                        placeholder="Type..."
-                        className="!py-2 !rounded-xl !border border-zinc-200"
-                      />
-                    </div>
-
-                    <div className="min-w-0">
-                      <input
-                        type="number"
-                        placeholder="Qty"
-                        value={ec.quantity}
-                        disabled={ec.type === 'service'}
-                        onChange={(e) => {
-                          const updated = [...extraCharges];
-                          updated[idx].quantity = e.target.value;
-                          setExtraCharges(updated);
-                        }}
-                        className={`w-full px-3 py-2 text-xs font-bold border rounded-xl text-zinc-900 text-center focus:outline-none focus:border-[#C82A2B] transition-all ${
-                          ec.type === 'service' 
-                            ? 'bg-zinc-100 border-zinc-200 text-zinc-400 cursor-not-allowed' 
-                            : 'bg-white border-zinc-200 text-zinc-900'
-                        }`}
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <input
-                        type="number"
-                        placeholder="Rate"
-                        value={ec.rate}
-                        onChange={(e) => {
-                          const updated = [...extraCharges];
-                          updated[idx].rate = e.target.value;
-                          setExtraCharges(updated);
-                        }}
-                        className="w-full px-3 py-2 text-xs font-bold border border-zinc-200 rounded-xl text-zinc-900 text-center focus:outline-none focus:border-[#C82A2B] bg-white transition-all"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setExtraCharges(extraCharges.filter((_, i) => i !== idx))}
-                      title="Remove this charge"
-                      aria-label="Remove this charge"
-                      className="w-9 h-9 flex items-center justify-center text-red-500 bg-white hover:text-white hover:bg-red-500 rounded-xl border border-red-200 transition-all cursor-pointer"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
+          {!hasMeasurements && (
+            <p className="text-xs font-medium text-zinc-400">
+              Launch and expected delivery dates are configured in Step 1 and summarized in Time &amp; Yield Estimates.
+            </p>
+          )}
         </div>
 
         {/* LIVE TIMELINE REPORT CARD */}
@@ -452,50 +340,6 @@ export default function WizardStep4({
                 </div>
               )}
             </div>
-
-            <div className="border-t md:border-t-0 2xl:border-t border-zinc-200/60 pt-4 md:pt-0 2xl:pt-4 space-y-2 text-xs font-bold text-zinc-500 [&>div]:gap-3 [&>div>span:first-child]:min-w-0">
-              <div className="flex justify-between">
-                <span>Production Expenses:</span>
-                <span className="font-mono text-zinc-900">₹{quoteTotals.expenses.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span>Tax Treatment:</span>
-                <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md ${
-                  quoteTotals.isTaxInclusive ? 'bg-[#FFF1F1] text-[#C82A2B] border border-[#C82A2B]/20' : 'bg-zinc-100 text-zinc-600'
-                }`}>
-                  {quoteTotals.isTaxInclusive ? 'Tax Inclusive (MRP)' : 'Tax Exclusive (+GST)'}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span>Taxable Base Subtotal:</span>
-                <span className="font-mono text-zinc-700">₹{quoteTotals.subtotal.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between text-[#C82A2B] text-[11px]">
-                <span>CGST ({(parseFloat(gstPercent) || 0) / 2}%):</span>
-                <span className="font-mono">₹{((quoteTotals.cgst !== undefined ? quoteTotals.cgst : (quoteTotals.gstValue / 2)) || 0).toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between text-[#C82A2B] text-[11px]">
-                <span>SGST ({(parseFloat(gstPercent) || 0) / 2}%):</span>
-                <span className="font-mono">₹{((quoteTotals.sgst !== undefined ? quoteTotals.sgst : (quoteTotals.gstValue / 2)) || 0).toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between text-red-500 border-t border-zinc-100 pt-1">
-                <span>Total GST ({gstPercent}%):</span>
-                <span className="font-mono">{quoteTotals.isTaxInclusive ? '(Included) ' : '+'}₹{quoteTotals.gstValue.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between text-[#C82A2B] font-black border-t border-dashed border-zinc-200 pt-1.5 mt-1">
-                <span>Suggested Retail / Item:</span>
-                <span className="font-mono">₹{quoteTotals.avgSellingPrice.toFixed(2)}</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="border-t border-zinc-200 pt-4 mt-6">
-            <p className="text-[10px] font-black uppercase tracking-widest text-zinc-400">
-              {quoteTotals.isTaxInclusive ? 'Total Contract Value (GST Inclusive)' : 'Total Contract Value (With GST)'}
-            </p>
-            <p className="text-3xl font-black italic tracking-tighter text-[#C82A2B] font-mono mt-1 break-all">
-              ₹{quoteTotals.finalValue.toFixed(2)}
-            </p>
           </div>
         </Card>
       </div>

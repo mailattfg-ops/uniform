@@ -153,6 +153,7 @@ export interface ManualItem {
   product_id?: string;
   product_name?: string;
   name?: string;
+  description?: string;
   // Main Fabric — mandatory
   fabric_id: string;
   main_fabric_meters: string;

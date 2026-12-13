@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
 import { formatFabricDisplayName } from '@/lib/fabricFormatter';
@@ -205,7 +206,7 @@ export const SetFabricDraftsImportModal: React.FC<SetFabricDraftsImportModalProp
     [selectedDrafts, fabricsList]
   );
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const toggleId = (id: number) => {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -220,8 +221,8 @@ export const SetFabricDraftsImportModal: React.FC<SetFabricDraftsImportModalProp
     onClose();
   };
 
-  return (
-    <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+  return createPortal(
+    <div className="fixed inset-0 z-[250] flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
       <div className="w-full max-w-3xl bg-white rounded-3xl shadow-2xl border border-zinc-200 overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="px-6 py-4 bg-[#fdfbf7] border-b border-zinc-100 flex items-center justify-between">
@@ -362,6 +363,7 @@ export const SetFabricDraftsImportModal: React.FC<SetFabricDraftsImportModalProp
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
