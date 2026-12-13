@@ -581,10 +581,9 @@ export default function QuotationList({
                   e.stopPropagation();
                   onSubmitToBm(q);
                 }}
-                className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-md text-[9px] font-black uppercase tracking-wider bg-[#C82A2B] hover:bg-[#A81D1E] text-white shadow-2xs transition-all active:scale-95 cursor-pointer mx-auto"
+                className="inline-flex items-center justify-center px-2.5 py-1 rounded-md text-[9px] font-black uppercase tracking-wider bg-[#C82A2B] hover:bg-[#A81D1E] text-white shadow-2xs transition-all active:scale-95 cursor-pointer mx-auto"
                 title="Submit quotation to Branch Manager for approval"
               >
-                <Send size={10} />
                 <span>Send to BM</span>
               </button>
             </div>
@@ -596,9 +595,8 @@ export default function QuotationList({
                   e.stopPropagation();
                   onStartEdit(q);
                 }}
-                className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-md text-[9px] font-black uppercase tracking-wider bg-[#C82A2B] hover:bg-[#A81D1E] text-white shadow-2xs transition-all active:scale-95 cursor-pointer mx-auto"
+                className="inline-flex items-center justify-center px-2.5 py-1 rounded-md text-[9px] font-black uppercase tracking-wider bg-[#C82A2B] hover:bg-[#A81D1E] text-white shadow-2xs transition-all active:scale-95 cursor-pointer mx-auto"
               >
-                <Edit3 size={10} />
                 <span>Edit</span>
               </button>
             </div>
@@ -620,10 +618,9 @@ export default function QuotationList({
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); onSubmitToOps(q); }}
-                  className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-md text-[9px] font-black uppercase tracking-wider bg-[#C82A2B] hover:bg-[#A81D1E] text-white shadow-2xs transition-all active:scale-95 cursor-pointer"
+                  className="inline-flex items-center justify-center px-2.5 py-1 rounded-md text-[9px] font-black uppercase tracking-wider bg-[#C82A2B] hover:bg-[#A81D1E] text-white shadow-2xs transition-all active:scale-95 cursor-pointer"
                   title="BM approved. Send to the Ops team for approval"
                 >
-                  <Send size={10} />
                   <span>Send to Ops</span>
                 </button>
               ) : (
@@ -657,10 +654,9 @@ export default function QuotationList({
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); setFollowUpQuotation(q); }}
-                className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-md text-[9px] font-black uppercase tracking-wider bg-[#C82A2B] hover:bg-[#A81D1E] text-white shadow-2xs transition-all active:scale-95 cursor-pointer mx-auto"
+                className="inline-flex items-center justify-center px-2.5 py-1 rounded-md text-[9px] font-black uppercase tracking-wider bg-[#C82A2B] hover:bg-[#A81D1E] text-white shadow-2xs transition-all active:scale-95 cursor-pointer mx-auto"
                 title="Log the customer's response (Approved, Held, Revision, Rejected)"
               >
-                <MessageSquare size={10} />
                 <span>Log Response</span>
               </button>
             </div>
@@ -677,17 +673,16 @@ export default function QuotationList({
                   e.stopPropagation();
                   setAdvancePaymentQuotation(q);
                 }}
-                className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-md text-[9px] font-black uppercase tracking-wider bg-[#C82A2B] hover:bg-[#A81D1E] text-white shadow-2xs transition-all active:scale-95 cursor-pointer mx-auto"
+                className="inline-flex items-center justify-center px-2.5 py-1 rounded-md text-[9px] font-black uppercase tracking-wider bg-[#C82A2B] hover:bg-[#A81D1E] text-white shadow-2xs transition-all active:scale-95 cursor-pointer mx-auto"
                 title="Record Advance Payment for this approved quotation"
               >
-                <CreditCard size={10} />
                 <span>Advance Payment</span>
               </button>
             </div>
           ) : (
             <div className="flex items-center justify-center">
               <span className="text-[9px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 mx-auto">
-                Converted to Sales Order
+                Converted to Deals
               </span>
             </div>
           );
@@ -706,10 +701,9 @@ export default function QuotationList({
                     onStartEdit(q);
                   }
                 }}
-                className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-md text-[9px] font-black uppercase tracking-wider bg-[#C82A2B] hover:bg-[#A81D1E] text-white shadow-2xs transition-all cursor-pointer mx-auto"
+                className="inline-flex items-center justify-center px-2.5 py-1 rounded-md text-[9px] font-black uppercase tracking-wider bg-[#C82A2B] hover:bg-[#A81D1E] text-white shadow-2xs transition-all cursor-pointer mx-auto"
                 title="Create a revised quotation proposal"
               >
-                <Edit3 size={10} />
                 <span>Revise Quote</span>
               </button>
             </div>

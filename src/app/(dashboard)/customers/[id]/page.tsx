@@ -661,8 +661,34 @@ function OrganizationDetailsPageContent() {
   // Customer Profile Actions Dropdown
   const [isActionsDropdownOpen, setIsActionsDropdownOpen] = useState(false);
   const actionsDropdownRef = useRef<HTMLDivElement>(null);
-  const [isMeasurementDrawerOpen, setIsMeasurementDrawerOpen] = useState(false);
   const [isJournalDrawerOpen, setIsJournalDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    if (!orgDetails) return;
+    window.dispatchEvent(
+      new CustomEvent('customer-measurement-context', {
+        detail: {
+          total: orgDetails?.measurements?.total || 0,
+          completed: orgDetails?.measurements?.completed || 0,
+          pending: orgDetails?.measurements?.pending || 0,
+          orgName: orgDetails?.name || '',
+        },
+      })
+    );
+  }, [orgDetails]);
+
+  useEffect(() => {
+    const onViewMembers = () => {
+      setActiveTab('departments');
+      setSelectedDepartmentForMembers(null);
+      setEntityView('list');
+    };
+    window.addEventListener('customer-measurement-view-members', onViewMembers);
+    return () => {
+      window.removeEventListener('customer-measurement-view-members', onViewMembers);
+      window.dispatchEvent(new CustomEvent('customer-measurement-context', { detail: null }));
+    };
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -2803,142 +2829,6 @@ function OrganizationDetailsPageContent() {
       {/* Tab 1: Overview Tab */}
       {activeTab === 'overview' && (
         <div className="space-y-8 animate-in fade-in duration-500">
-          {/* Floating Measurement Quick Action Widget on Right Side (Shows on click only) */}
-          {isMeasurementDrawerOpen && (
-            <div
-              className="fixed inset-0 z-30 bg-black/20 backdrop-blur-[1px]"
-              onClick={() => setIsMeasurementDrawerOpen(false)}
-            />
-          )}
-          <div
-            className={`fixed right-0 top-1/2 -translate-y-1/2 z-40 flex items-center transition-transform duration-300 ease-out select-none ${isMeasurementDrawerOpen ? 'translate-x-0' : 'translate-x-[calc(100%-32px)]'
-              }`}
-          >
-            {/* Small Compact Icon Tab on Right Edge */}
-            <button
-              type="button"
-              onClick={() => setIsMeasurementDrawerOpen(!isMeasurementDrawerOpen)}
-              className="relative w-8 h-20 bg-[#C82A2B] hover:bg-[#A81D1E] text-white rounded-l-2xl flex flex-col items-center justify-center shadow-[-4px_2px_12px_rgba(200,42,43,0.3)] border-y border-l border-[#C82A2B]/40 cursor-pointer transition-all shrink-0 active:scale-95"
-              title="Measurements & Sizing Quick Actions"
-            >
-              <Ruler size={16} className="text-white" />
-
-              {(orgDetails?.measurements?.pending || 0) > 0 && (
-                <span
-                  className="absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full bg-amber-400 text-zinc-900 text-[8px] font-black flex items-center justify-center shadow-xs animate-pulse ring-1 ring-white"
-                  title={`${orgDetails?.measurements?.pending} pending measurements`}
-                >
-                  {orgDetails?.measurements?.pending}
-                </span>
-              )}
-            </button>
-
-            {/* Pop-out Panel */}
-            <div className="w-80 bg-white rounded-l-3xl shadow-[-12px_10px_35px_rgba(0,0,0,0.14)] border-y border-l border-zinc-200 p-5 space-y-4 shrink-0 text-left">
-              <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-[#FFF1F1] text-[#C82A2B] border border-[#C82A2B]/20 flex items-center justify-center">
-                    <Ruler size={16} />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-black text-zinc-900 tracking-tight">Sizing & Measurements</h4>
-                    <p className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider">Quick Actions</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsMeasurementDrawerOpen(false)}
-                  className="w-6 h-6 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <X size={14} />
-                </button>
-              </div>
-
-              {/* Quick Action Cards */}
-              <div className="space-y-2.5">
-                {/* 1. Total Members */}
-                <div
-                  onClick={() => {
-                    setActiveTab('departments');
-                    setSelectedDepartmentForMembers(null);
-                    setEntityView('list');
-                  }}
-                  className="p-3 bg-zinc-50 hover:bg-zinc-100/90 rounded-2xl border border-zinc-150 flex items-center justify-between cursor-pointer transition-all group"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-zinc-100 text-zinc-700 group-hover:bg-[#C82A2B] group-hover:text-white flex items-center justify-center transition-colors">
-                      <Users size={15} />
-                    </div>
-                    <div>
-                      <p className="text-[10px] font-black uppercase tracking-wider text-zinc-500">Total Members</p>
-                      <p className="text-base font-black text-zinc-900 leading-none mt-0.5">
-                        {orgDetails?.measurements?.total || 0}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="px-2 py-1 rounded-lg bg-white border border-zinc-200 text-zinc-700 group-hover:bg-[#C82A2B] group-hover:text-white group-hover:border-[#C82A2B] text-[9px] font-black uppercase tracking-wider flex items-center gap-1 transition-all shadow-2xs">
-                    <span>View</span>
-                    <ArrowRight size={10} />
-                  </span>
-                </div>
-
-                {/* 2. Measurements Captured */}
-                <div
-                  onClick={() => router.push('/measurements/history')}
-                  className="p-3 bg-green-50/50 hover:bg-green-50 rounded-2xl border border-green-200/60 flex items-center justify-between cursor-pointer transition-all group"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-green-100 text-green-700 group-hover:bg-green-600 group-hover:text-white flex items-center justify-center transition-colors">
-                      <Check size={15} />
-                    </div>
-                    <div>
-                      <p className="text-[10px] font-black uppercase tracking-wider text-green-700">Captured</p>
-                      <p className="text-base font-black text-green-700 leading-none mt-0.5">
-                        {orgDetails?.measurements?.completed || 0}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="px-2 py-1 rounded-lg bg-white border border-green-200 text-green-700 group-hover:bg-green-600 group-hover:text-white group-hover:border-green-600 text-[9px] font-black uppercase tracking-wider flex items-center gap-1 transition-all shadow-2xs">
-                    <span>History</span>
-                    <ArrowRight size={10} />
-                  </span>
-                </div>
-
-                {/* 3. Pending Measurements */}
-                <div
-                  onClick={() => router.push('/measurements/entry')}
-                  className="p-3 bg-orange-50/50 hover:bg-orange-50 rounded-2xl border border-orange-200/60 flex items-center justify-between cursor-pointer transition-all group"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-orange-100 text-orange-600 group-hover:bg-orange-500 group-hover:text-white flex items-center justify-center transition-colors">
-                      <Ruler size={15} />
-                    </div>
-                    <div>
-                      <p className="text-[10px] font-black uppercase tracking-wider text-orange-700">Pending</p>
-                      <p className="text-base font-black text-orange-600 leading-none mt-0.5">
-                        {orgDetails?.measurements?.pending || 0}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="px-2 py-1 rounded-lg bg-white border border-orange-200 text-orange-700 group-hover:bg-orange-500 group-hover:text-white group-hover:border-orange-500 text-[9px] font-black uppercase tracking-wider flex items-center gap-1 transition-all shadow-2xs">
-                    <span>Record</span>
-                    <ArrowRight size={10} />
-                  </span>
-                </div>
-              </div>
-
-              {/* Primary Action Button */}
-              <button
-                type="button"
-                onClick={() => router.push('/measurements/entry')}
-                className="w-full h-10 rounded-xl bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2 shadow-md shadow-[#C82A2B]/20 transition-all cursor-pointer active:scale-95"
-              >
-                <Ruler size={14} />
-                <span>Record Sizing Now</span>
-              </button>
-            </div>
-          </div>
-
           {isClientUser && (
             <div className="p-4 bg-[#FFF1F1] rounded-2xl border border-[#C82A2B]/20 flex items-center gap-3">
               <Building2 className="text-[#C82A2B] shrink-0" size={20} />

@@ -9,7 +9,7 @@ import api from '@/lib/api';
 import { convertFabricMetersByWidth } from '../../_lib/fabricWidthConverter';
 import { formatFabricDisplayName } from '@/lib/fabricFormatter';
 import { formatSpecificationDisplay } from '@/lib/formatters';
-import { generateDefaultSizeMatrix, normalizeSize, getGarmentDimensions } from '@/lib/sizing';
+import { generateDefaultSizeMatrix, normalizeSize, getGarmentDimensions, parseDualSize, formatDualSize } from '@/lib/sizing';
 import { getItemKind, createBlankLine, getLineError, parseQty, ITEM_KIND_LABELS, newLocalId, formatProductDisplayName, formatSpecificationDisplayName, getLineDisplayView, normalizeBrandTier, BRAND_TIER_LABELS } from '../../_lib/itemLines';
 import ItemLinesTable, { ItemLineView } from './ItemLinesTable';
 import ItemLineModal from './ItemLineModal';
@@ -496,8 +496,11 @@ interface WizardStep2Props {
   hsnList?: any[];
   isTaxInclusive?: boolean;
   setIsTaxInclusive?: (val: boolean) => void;
+  gstPercent?: string;
+  setGstPercent?: (val: string) => void;
   onOpenSetFabricDraftsModal?: () => void;
   setFabricDraftsCount?: number;
+  setFabricImportTick?: number;
 }
 
 export default function WizardStep2({
@@ -532,8 +535,11 @@ export default function WizardStep2({
   hsnList = [],
   isTaxInclusive = false,
   setIsTaxInclusive,
+  gstPercent = '5',
+  setGstPercent,
   onOpenSetFabricDraftsModal,
   setFabricDraftsCount = 0,
+  setFabricImportTick = 0,
 }: WizardStep2Props) {
 
   // Master Items (Garment Items & Specifications from Art Number Hub)
@@ -1401,6 +1407,7 @@ export default function WizardStep2({
         product_type_id: String(matchedProd.product_type_id || resolvedItemMeta?.productTypeId || currentItem.product_type_id || ''),
         product_name: formattedProdName || matchedProd.name || '',
         name: formattedProdName || matchedProd.name || '',
+        description: matchedProd.description || currentItem.description || '',
         materials: matchedProd.materials || '',
         hsn_code: matchedProd.hsn_code || currentItem.hsn_code || '',
         design_number: '',
@@ -1692,6 +1699,15 @@ export default function WizardStep2({
   const modalIndex = modalLine ? manualItems.findIndex(it => it.id === modalLine.id) : -1;
   const modalItem = modalIndex >= 0 ? manualItems[modalIndex] : null;
 
+  useEffect(() => {
+    if (setFabricImportTick > 0 && modalLine?.isNew) {
+      const { id } = modalLine;
+      setManualItems((curr: ManualItem[]) => curr.filter(it => it.id !== id));
+      setModalLine(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setFabricImportTick]);
+
   // Barcode scanner states & refs for ART Number input
   const artInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -1896,7 +1912,7 @@ export default function WizardStep2({
 
   const getLineView = (item: ManualItem, index: number): ItemLineView => {
     const line = getLineDisplayView(item, allProducts, fabricsList, masterItems);
-    return { item, index, title: line.title, subtitle: line.subtitle };
+    return { item, index, title: line.title, subtitle: line.subtitle, subtitleLines: line.subtitleLines };
   };
 
   // Shared select style
@@ -2020,10 +2036,26 @@ export default function WizardStep2({
     return (
       <div key={item.id} className="bg-white">
 
-        {/* ── Card Header ── */}
+            {/* ── EDITABLE ITEM DESCRIPTION (READYMADE) ── */}
+            {!isAccessoryType && (
+              <div className="mb-4 p-3.5 bg-zinc-50/70 border border-zinc-200/70 rounded-2xl">
+                <label className="block text-[10px] font-black uppercase tracking-wider text-zinc-500 mb-1.5">
+                  Item Description (Shown below fabric lines)
+                </label>
+                <input
+                  type="text"
+                  value={item.description || ''}
+                  onChange={(e) => patchLine(index, { description: e.target.value })}
+                  placeholder="Enter item description / specification notes..."
+                  className="w-full px-3.5 py-2 text-xs font-semibold border border-zinc-200 rounded-xl text-zinc-900 bg-white focus:outline-none focus:border-[#C82A2B] focus:ring-2 focus:ring-[#C82A2B]/15 transition-all"
+                />
+              </div>
+            )}
+
+            {/* ── Card Header ── */}
           <div className="pb-6 border-b border-zinc-100">
             {/* ── TOP SECTION: ART NUMBER & BARCODE SCANNER ── */}
-            <div className="mb-5 p-4 bg-sky-50/50 border border-sky-100 rounded-2xl flex items-center justify-between gap-4 flex-wrap">
+            <div className="mb-4 p-3.5 bg-zinc-50 border border-zinc-200/80 rounded-2xl flex items-center justify-between gap-4 flex-wrap">
               <div className="flex items-center gap-3 flex-wrap flex-1">
                 <div className="min-w-[280px] max-w-[420px] flex-1">
                   <div className="flex items-center justify-between mb-1 gap-2 flex-wrap">
@@ -2547,58 +2579,95 @@ export default function WizardStep2({
                 </Select>
               </div>
 
-              {/* Selected Size (for READYMADE, MANUAL and ACCESSORIES types) */}
+              {/* Selected Size (for READYMADE: two-value Chest/Waist + Length selection; ACCESSORIES: single text) */}
               {(quotationType === 'MANUAL' || isAccessoryType || !isAccessoryType) && (
-                <div className="w-36">
-                  <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400 mb-1.5 flex items-center justify-between">
-                    <span>Size</span>
-                    {item.product_id && (
-                      <span className="text-[8px] font-bold text-[#C82A2B] lowercase">
-                        {getGarmentDimensions(item.product_name).isDual ? 'dual-dim' : 'single'}
-                      </span>
-                    )}
-                  </p>
+                <div className={isAccessoryType ? 'w-36' : 'min-w-[210px]'}>
                   {isAccessoryType ? (
-                    <input
-                      type="text"
-                      placeholder="Free Size"
-                      value={item.size_breakdown?.selected_size || ''}
-                      onChange={(e) => updateItem(index, {
-                        size_breakdown: { ...(item.size_breakdown || {}), selected_size: e.target.value, is_accessory: true }
-                      })}
-                      className={inputCls}
-                    />
-                  ) : (
-                    <Select
-                      className={selectCls}
-                      value={item.size_breakdown?.selected_size || ''}
-                      onChange={(e) => updateItem(index, {
-                        size_breakdown: { ...(item.size_breakdown || {}), selected_size: e.target.value },
-                        ...getSizeTrimUpdates(item, e.target.value)
-                      })}
-                    >
-                      <option value="">Select size...</option>
-                      {(() => {
-                        const prod = allProducts.find((p: any) => String(p.id) === String(item.product_id));
-                        let sizes = prod?.other_sizes
-                          ? prod.other_sizes.split(',').map((s: string) => normalizeSize(s.trim())).filter(Boolean)
-                          : [];
-                        if (prod?.base_size) {
-                          const baseNorm = normalizeSize(prod.base_size);
-                          if (!sizes.includes(baseNorm)) {
-                            sizes = [baseNorm, ...sizes];
-                          }
-                        }
-                        if (sizes.length === 0) {
-                          const matrix = generateDefaultSizeMatrix(prod?.name || item.product_name);
-                          sizes = matrix.map(m => m.size);
-                        }
-                        return Array.from<string>(new Set(sizes)).map((sz) => (
-                          <option key={sz} value={sz}>{sz}</option>
-                        ));
-                      })()}
-                    </Select>
-                  )}
+                    <>
+                      <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400 mb-1.5">Size</p>
+                      <input
+                        type="text"
+                        placeholder="Free Size"
+                        value={item.size_breakdown?.selected_size || ''}
+                        onChange={(e) => updateItem(index, {
+                          size_breakdown: { ...(item.size_breakdown || {}), selected_size: e.target.value, is_accessory: true }
+                        })}
+                        className={inputCls}
+                      />
+                    </>
+                  ) : (() => {
+                    const prod = allProducts.find((p: any) => String(p.id) === String(item.product_id));
+                    const dims = getGarmentDimensions(prod?.name || item.product_name);
+                    const parsed = parseDualSize(item.size_breakdown?.selected_size || prod?.base_size || dims.fallback);
+                    const curDim1 = parsed.dim1 || dims.dim1.defaultOptions[0] || '';
+                    const curDim2 = parsed.dim2 || dims.dim2?.defaultOptions[0] || '';
+
+                    // Merge default Chest/Waist and Length options with any product-specific sizes so all combinations work
+                    const extraSizes = [
+                      ...(prod?.other_sizes ? prod.other_sizes.split(',').map((s: string) => s.trim()).filter(Boolean) : []),
+                      ...(prod?.base_size ? [String(prod.base_size).trim()] : []),
+                    ];
+                    const dim1Opts = Array.from(new Set([
+                      ...dims.dim1.defaultOptions,
+                      ...extraSizes.map((s) => parseDualSize(s).dim1).filter(Boolean),
+                      ...(curDim1 ? [curDim1] : []),
+                    ])).sort((a, b) => (parseFloat(a) || 0) - (parseFloat(b) || 0));
+
+                    const dim2Opts = dims.dim2
+                      ? Array.from(new Set([
+                          ...dims.dim2.defaultOptions,
+                          ...extraSizes.map((s) => parseDualSize(s).dim2).filter((x): x is string => Boolean(x)),
+                          ...(curDim2 ? [curDim2] : []),
+                        ])).sort((a, b) => (parseFloat(a) || 0) - (parseFloat(b) || 0))
+                      : [];
+
+                    const applyDualSize = (nextD1: string, nextD2: string) => {
+                      const combined = dims.isDual && nextD2
+                        ? formatDualSize(nextD1, nextD2)
+                        : normalizeSize(nextD1);
+                      updateItem(index, {
+                        size_breakdown: { ...(item.size_breakdown || {}), selected_size: combined },
+                        ...getSizeTrimUpdates(item, combined),
+                      });
+                    };
+
+                    return (
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400 mb-1.5">
+                            {dims.dim1.label} ({dims.dim1.unit})
+                          </p>
+                          <Select
+                            className={selectCls}
+                            value={curDim1}
+                            onChange={(e) => applyDualSize(e.target.value, curDim2)}
+                          >
+                            <option value="">{dims.dim1.label}...</option>
+                            {dim1Opts.map((v) => (
+                              <option key={v} value={v}>{v}&quot;</option>
+                            ))}
+                          </Select>
+                        </div>
+                        {dims.dim2 && (
+                          <div>
+                            <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400 mb-1.5">
+                              {dims.dim2.label} ({dims.dim2.unit})
+                            </p>
+                            <Select
+                              className={selectCls}
+                              value={curDim2}
+                              onChange={(e) => applyDualSize(curDim1, e.target.value)}
+                            >
+                              <option value="">Length...</option>
+                              {dim2Opts.map((v) => (
+                                <option key={v} value={v}>L{v}&quot;</option>
+                              ))}
+                            </Select>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
 
@@ -3536,7 +3605,31 @@ export default function WizardStep2({
     const tierLabel = resolvedTier ? BRAND_TIER_LABELS[resolvedTier] : null;
 
     return (
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
+      <div className="space-y-5">
+        {modalLine?.isNew && onOpenSetFabricDraftsModal && selectedOrgId && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-red-50/70 border border-red-200/80">
+            <div className="text-xs font-bold text-zinc-900">
+              Have calculated Set Fabric Drafts for this customer?
+              <span className="ml-1.5 font-normal text-zinc-600">
+                Fetch and import them directly as Fabric Item Lines.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenSetFabricDraftsModal}
+              className="px-3.5 py-1.5 rounded-xl bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-[11px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <Layers size={13} />
+              Fetch Set Fabric Drafts
+              {setFabricDraftsCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-white text-[#C82A2B]">
+                  {setFabricDraftsCount}
+                </span>
+              )}
+            </button>
+          </div>
+        )}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
         <div className="md:col-span-2 space-y-1.5">
           <p className="text-[9px] font-black uppercase tracking-widest text-zinc-900">Fabric</p>
           <Select
@@ -3603,6 +3696,7 @@ export default function WizardStep2({
           )}
         </div>
         <div className="md:col-span-4">{renderDepartmentSelect(item, index)}</div>
+      </div>
       </div>
     );
   };
@@ -3673,29 +3767,6 @@ export default function WizardStep2({
 
   const renderItemLines = () => (
     <div className="space-y-3">
-      {onOpenSetFabricDraftsModal && selectedOrgId && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-amber-50/70 border border-amber-200/80">
-          <div className="text-xs font-bold text-amber-900">
-            Have calculated Set Fabric Drafts for this customer?
-            <span className="ml-1.5 font-normal text-amber-700">
-              Import them as Fabric Item Lines and continue adding other garments or details.
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={onOpenSetFabricDraftsModal}
-            className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-          >
-            <Layers size={13} />
-            Fetch Set Fabric Drafts
-            {setFabricDraftsCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-white text-amber-800">
-                {setFabricDraftsCount}
-              </span>
-            )}
-          </button>
-        </div>
-      )}
       <ItemLinesTable
       lines={manualItems
         .map((it, i) => ({ it, i }))
@@ -3714,6 +3785,8 @@ export default function WizardStep2({
       hsnList={hsnList}
       isTaxInclusive={isTaxInclusive}
       setIsTaxInclusive={setIsTaxInclusive}
+      gstPercent={gstPercent}
+      setGstPercent={setGstPercent}
     />
     </div>
   );

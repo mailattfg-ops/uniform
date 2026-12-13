@@ -19,7 +19,7 @@ import {
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
 import { formatFabricDisplayName } from '@/lib/fabricFormatter';
-import { useArtGenders, matchesGenderValue } from '@/lib/artGenders';
+import { useArtGenders, matchesGenderValue, matchesHubGender } from '@/lib/artGenders';
 import { convertFabricMetersByWidth } from '@/app/(dashboard)/marketing/quotations/_lib/fabricWidthConverter';
 
 interface AdditionalFabricRow {
@@ -213,6 +213,7 @@ export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProp
   const [gender, setGender] = useState<string>('All');
   const [membersCount, setMembersCount] = useState<number>(1);
   const [hoveredInfoIdx, setHoveredInfoIdx] = useState<number | null>(null);
+  const [activeCompIdx, setActiveCompIdx] = useState<number>(0);
   const [components, setComponents] = useState<ComponentRow[]>([
     {
       product_name: 'Shirt',
@@ -276,30 +277,32 @@ export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProp
     [entities, departments]
   );
 
+  const hubGenderNames = useMemo(() => artGenders.map((ag) => ag.name), [artGenders]);
+
   const getAvailableGenders = useCallback(
-    (targetDeptId: string): string[] => {
-      const list = artGenders
-        .map((ag) => ag.name)
-        .filter((name) => countMembersForDeptAndGender(targetDeptId, name) > 0);
-      if (list.length > 1 || list.length === 0) list.push('All');
+    (_targetDeptId?: string): string[] => {
+      const list = artGenders.map((ag) => ag.name);
+      if (!list.some((g) => g.toLowerCase() === 'all')) list.push('All');
       return list;
     },
-    [artGenders, countMembersForDeptAndGender]
+    [artGenders]
   );
 
   const openCreateModal = useCallback(
     (presetDeptId?: string, presetGender?: string) => {
-      const initialDept = presetDeptId || (departments[0] ? String(departments[0].id) : '');
+      const initialDept = presetDeptId || (departments[0] ? String(departments[0].id) : 'main');
       const avail = getAvailableGenders(initialDept);
-      const resolvedGender = presetGender && avail.includes(presetGender) ? presetGender : avail[0];
+      const resolvedGender = presetGender && avail.includes(presetGender) ? presetGender : avail[0] || 'All';
       const defaultFab = fabrics[0];
       const defaultFabId = defaultFab ? String(defaultFab.id) : '';
       const defaultFabRate = getFabricRate(defaultFab);
+      const detectedCount = countMembersForDeptAndGender(initialDept, resolvedGender);
       setEditingDraft(null);
       setDeptId(initialDept);
       setGender(resolvedGender);
       setHoveredInfoIdx(null);
-      setMembersCount(Math.max(1, countMembersForDeptAndGender(initialDept, resolvedGender)));
+      setActiveCompIdx(0);
+      setMembersCount(Math.max(1, detectedCount));
       setComponents([
         {
           product_name: 'Shirt',
@@ -331,16 +334,24 @@ export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProp
     setGender(d.gender || 'All');
     setMembersCount(d.members_count);
     setHoveredInfoIdx(null);
+    setActiveCompIdx(0);
     const fallbackFab = fabrics.find((f) => String(f.id) === String(d.fabric_id));
     setComponents(
       Array.isArray(d.components) && d.components.length > 0
-        ? d.components.map((c) => ({
-            ...c,
-            fabric_id: c.fabric_id || String(d.fabric_id || ''),
-            rate_per_meter: c.rate_per_meter ?? Number(d.rate_per_meter || getFabricRate(fallbackFab) || 0),
-            additional_fabrics: Array.isArray(c.additional_fabrics) ? c.additional_fabrics : [],
-            trims: Array.isArray(c.trims) ? c.trims : [],
-          }))
+        ? d.components.map((c) => {
+            const compFab = fabrics.find((f) => String(f.id) === String(c.fabric_id || d.fabric_id));
+            const resolvedRate =
+              Number(c.rate_per_meter) > 0
+                ? Number(c.rate_per_meter)
+                : getFabricRate(compFab) || Number(d.rate_per_meter || 0);
+            return {
+              ...c,
+              fabric_id: c.fabric_id || String(d.fabric_id || ''),
+              rate_per_meter: resolvedRate,
+              additional_fabrics: Array.isArray(c.additional_fabrics) ? c.additional_fabrics : [],
+              trims: Array.isArray(c.trims) ? c.trims : [],
+            };
+          })
         : [
             {
               product_name: 'Shirt',
@@ -369,9 +380,14 @@ export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProp
     const nextDeptName = deptObj?.name || '';
     setComponents((prev) =>
       prev.map((row) => {
-        if (!row.product_id || row.length_source === 'manual') return row;
+        if (!row.product_id) return row;
         const prod = products.find((p) => String(p.id) === String(row.product_id));
         if (!prod) return row;
+        // Clear product if it does not match the newly selected gender
+        if (!matchesHubGender(prod.gender, resolvedGender, hubGenderNames)) {
+          return { ...row, product_id: null, art_number: '' };
+        }
+        if (row.length_source === 'manual') return row;
         const resolved = resolveProductConsumption(prod, nextDeptName);
         const fab = fabrics.find((f) => String(f.id) === String(row.fabric_id));
         return {
@@ -385,8 +401,8 @@ export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProp
   };
 
   const genderFilteredProducts = useMemo(
-    () => products.filter((p) => matchesProductGender(p.gender, gender)),
-    [products, gender]
+    () => products.filter((p) => matchesHubGender(p.gender, gender, hubGenderNames)),
+    [products, gender, hubGenderNames]
   );
 
   // Compute totals across all garments (main fabric + additional fabrics + trims)
@@ -413,10 +429,17 @@ export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProp
     }
 
     const safeMembers = Math.max(1, membersCount);
-    const totalMeters = Number((safeMembers * metersPerPerson).toFixed(2));
-    const totalValue = Number((safeMembers * (fabricCostPerPerson + trimCostPerPerson)).toFixed(2));
-    return { metersPerPerson, totalMeters, totalValue, trimCostPerPerson: Number((safeMembers * trimCostPerPerson).toFixed(2)) };
-  }, [components, membersCount]);
+    const safeSets = editingDraft ? Math.max(1, Number(editingDraft.sets_per_member || 1)) : 1;
+    const multiplier = safeMembers * safeSets;
+    const totalMeters = Number((multiplier * metersPerPerson).toFixed(2));
+    const totalValue = Number((multiplier * (fabricCostPerPerson + trimCostPerPerson)).toFixed(2));
+    return {
+      metersPerPerson,
+      totalMeters,
+      totalValue,
+      trimCostPerPerson: Number((multiplier * trimCostPerPerson).toFixed(2)),
+    };
+  }, [components, membersCount, editingDraft]);
 
   const saveDraftInternal = async (addAnotherGender: boolean) => {
     const primaryFabId = components.find((c) => c.fabric_id)?.fabric_id || fabrics[0]?.id;
@@ -738,82 +761,130 @@ export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProp
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 space-y-5 custom-scrollbar text-xs">
-              {/* Step 1: Department + Gender Pills + People Count */}
-              <div className="space-y-3">
-                <div>
-                  <label className="text-[10px] font-black uppercase tracking-wider text-zinc-400 block mb-1">
-                    Department *
-                  </label>
-                  <select
-                    value={deptId}
-                    onChange={(e) => handleDeptOrGenderChange(e.target.value, gender)}
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl font-bold"
-                  >
-                    {departments.map((d) => (
-                      <option key={d.id} value={String(d.id)}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400 block mb-1.5">
-                      1. Select Gender (Available in {currentDeptName})
-                    </span>
-                    <div className="inline-flex bg-zinc-100 p-1 rounded-xl gap-1">
-                      {getAvailableGenders(deptId).map((g) => {
-                        const count = countMembersForDeptAndGender(deptId, g);
-                        const active = gender === g;
-                        return (
-                          <button
-                            key={g}
-                            type="button"
-                            onClick={() => handleDeptOrGenderChange(deptId, g)}
-                            className={`px-3 py-1.5 rounded-lg text-[11px] font-black transition cursor-pointer ${
-                              active ? 'bg-[#C82A2B] text-white shadow-xs' : 'text-zinc-600 hover:text-zinc-900'
-                            }`}
-                          >
-                            {genderLabel(g)} ({count})
-                          </button>
-                        );
-                      })}
-                    </div>
+              {/* Step 1: Department, Entities Count & Gender */}
+              <div className="space-y-4 p-4 rounded-2xl bg-zinc-50/80 border border-zinc-200/80">
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
+                  <div className="sm:col-span-7">
+                    <label className="text-[10px] font-black uppercase tracking-wider text-zinc-400 block mb-1.5">
+                      Department *
+                    </label>
+                    <select
+                      value={deptId}
+                      onChange={(e) => handleDeptOrGenderChange(e.target.value, gender)}
+                      className="w-full px-3 py-2 bg-white border border-zinc-200 rounded-xl font-bold text-xs"
+                    >
+                      {departments.length === 0 ? (
+                        <option value="main">Main (No Departments Added)</option>
+                      ) : (
+                        departments.map((d) => (
+                          <option key={d.id} value={String(d.id)}>
+                            {d.name}
+                          </option>
+                        ))
+                      )}
+                    </select>
                   </div>
 
-                  <div>
+                  <div className="sm:col-span-5">
                     <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400 block mb-1.5">
-                      People Count
+                      No. of Entities (Students / Employees)
                     </span>
-                    <div className="inline-flex items-center gap-1.5 bg-zinc-50 border border-zinc-200 rounded-xl px-2.5 py-1">
-                      <Users size={13} className="text-[#C82A2B]" />
+                    <div className="flex items-center gap-2 bg-white border border-zinc-200 rounded-xl px-3 py-1.5">
+                      <Users size={14} className="text-[#C82A2B] shrink-0" />
                       <input
                         type="number"
                         min={1}
                         value={membersCount}
                         onChange={(e) => setMembersCount(Math.max(1, parseInt(e.target.value || '1', 10) || 1))}
-                        className="w-16 bg-transparent font-mono font-black text-zinc-900 text-center focus:outline-none"
+                        className="w-full bg-transparent font-mono font-black text-zinc-900 text-sm focus:outline-none"
                       />
                     </div>
+                    <p className="text-[10px] text-zinc-400 font-medium mt-1">
+                      {countMembersForDeptAndGender(deptId, gender) > 0
+                        ? `Auto-filled from ${countMembersForDeptAndGender(deptId, gender)} registered ${genderLabel(gender)}`
+                        : `No ${genderLabel(gender)} entities added — manual count`}
+                    </p>
+                  </div>
+                </div>
+
+                <div>
+                  <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400 block mb-1.5">
+                    1. Select Gender ({currentDeptName})
+                  </span>
+                  <div className="inline-flex flex-wrap bg-zinc-200/60 p-1 rounded-xl gap-1">
+                    {getAvailableGenders(deptId).map((g) => {
+                      const count = countMembersForDeptAndGender(deptId, g);
+                      const active = gender === g;
+                      return (
+                        <button
+                          key={g}
+                          type="button"
+                          onClick={() => handleDeptOrGenderChange(deptId, g)}
+                          className={`px-3 py-1.5 rounded-lg text-[11px] font-black transition cursor-pointer ${
+                            active ? 'bg-[#C82A2B] text-white shadow-xs' : 'text-zinc-600 hover:text-zinc-900'
+                          }`}
+                        >
+                          {genderLabel(g)} ({count})
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
 
-              {/* Step 2: Garments with Per-Garment Fabric, Additional Fabrics, Trims & Info Hover */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400">
-                    2. Garments, Fabrics &amp; Trims per Person
-                  </span>
+              {/* Step 2: Garment / Art Number Toggle + Active Garment Editor */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400 block mb-1.5">
+                      2. Select Garment / Art Number ({components.length})
+                    </span>
+                    <div className="inline-flex flex-wrap bg-zinc-100 p-1 rounded-xl gap-1">
+                      {components.map((c, cIdx) => {
+                        const isActive = cIdx === Math.min(activeCompIdx, components.length - 1);
+                        const cPcs = Math.max(1, Number(c.pieces_per_set) || 1);
+                        const cMainM = cPcs * (Number(c.meters_per_piece) || 0);
+                        const cAddM = (c.additional_fabrics || []).reduce(
+                          (s, af) => s + cPcs * (Number(af.meters_per_piece) || 0),
+                          0
+                        );
+                        const tabLabel = c.art_number
+                          ? `${c.product_name || 'Garment'} (${c.art_number})`
+                          : c.product_name || `Garment ${cIdx + 1}`;
+                        return (
+                          <button
+                            key={cIdx}
+                            type="button"
+                            onClick={() => {
+                              setHoveredInfoIdx(null);
+                              setActiveCompIdx(cIdx);
+                            }}
+                            className={`px-3 py-1.5 rounded-lg text-[11px] font-black transition cursor-pointer inline-flex items-center gap-1.5 ${
+                              isActive ? 'bg-[#C82A2B] text-white shadow-xs' : 'text-zinc-600 hover:text-zinc-900'
+                            }`}
+                          >
+                            <span>{tabLabel}</span>
+                            <span
+                              className={`text-[9px] font-mono px-1.5 py-0.5 rounded ${
+                                isActive ? 'bg-white/20 text-white' : 'bg-zinc-200/80 text-zinc-600'
+                              }`}
+                            >
+                              {(cMainM + cAddM).toFixed(2)}m
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
                       const defFab = fabrics[0];
+                      const nextIdx = components.length;
                       setComponents((prev) => [
                         ...prev,
                         {
-                          product_name: 'Garment',
+                          product_name: `Garment ${nextIdx + 1}`,
                           pieces_per_set: 1,
                           meters_per_piece: convertForWidth(1.2, defFab?.width),
                           base_meters_58: 1.2,
@@ -825,15 +896,20 @@ export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProp
                           trims: [],
                         },
                       ]);
+                      setHoveredInfoIdx(null);
+                      setActiveCompIdx(nextIdx);
                     }}
-                    className="text-[10px] font-black uppercase text-[#C82A2B] hover:underline flex items-center gap-1 cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-[#C82A2B] border border-red-200 text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1 cursor-pointer self-end"
                   >
-                    <Plus size={12} /> Add Garment
+                    <Plus size={12} /> Add Art No
                   </button>
                 </div>
 
                 <div className="space-y-3">
-                  {components.map((comp, idx) => {
+                  {(() => {
+                    const idx = Math.min(activeCompIdx, Math.max(0, components.length - 1));
+                    const comp = components[idx];
+                    if (!comp) return null;
                     const matchedProd = comp.product_id
                       ? products.find((p) => String(p.id) === String(comp.product_id))
                       : null;
@@ -848,7 +924,7 @@ export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProp
                     const prodCons = matchedProd ? resolveProductConsumption(matchedProd, currentDeptName) : null;
 
                     return (
-                      <div key={idx} className="p-3.5 rounded-2xl bg-zinc-50 border border-zinc-200 space-y-3">
+                      <div key={idx} className="p-4 rounded-2xl bg-zinc-50 border border-zinc-200 space-y-3.5">
                         {/* Garment Selector + Info Hover Popover + Remove */}
                         <div className="flex items-center gap-2 relative">
                           <select
@@ -870,48 +946,6 @@ export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProp
                                 fabrics.find((f) => String(f.id) === String(comp.fabric_id)) ||
                                 fabrics[0];
 
-                              const autoAddFabs: AdditionalFabricRow[] = [];
-                              if (resolved.att1 > 0) {
-                                const f1 = fabrics.find((f) => String(f.id) === String(matched.attachment_fabric1_id));
-                                autoAddFabs.push({
-                                  fabric_id: f1 ? String(f1.id) : '',
-                                  fabric_name: f1 ? formatFabricDisplayName(f1) : 'Attachment Fabric 1',
-                                  base_meters_58: resolved.att1,
-                                  meters_per_piece: convertForWidth(resolved.att1, f1?.width),
-                                  rate_per_meter: getFabricRate(f1),
-                                  length_source: resolved.source,
-                                });
-                              }
-                              if (resolved.att2 > 0) {
-                                const f2 = fabrics.find((f) => String(f.id) === String(matched.attachment_fabric2_id));
-                                autoAddFabs.push({
-                                  fabric_id: f2 ? String(f2.id) : '',
-                                  fabric_name: f2 ? formatFabricDisplayName(f2) : 'Attachment Fabric 2',
-                                  base_meters_58: resolved.att2,
-                                  meters_per_piece: convertForWidth(resolved.att2, f2?.width),
-                                  rate_per_meter: getFabricRate(f2),
-                                  length_source: resolved.source,
-                                });
-                              }
-
-                              const autoTrims: TrimRow[] = Array.isArray(matched.trims)
-                                ? matched.trims.map((pt: any) => {
-                                    const catTrim = trimsCatalog.find(
-                                      (tc) =>
-                                        String(tc.id) === String(pt.id) ||
-                                        String(tc.name || '').toLowerCase() === String(pt.name || '').toLowerCase()
-                                    );
-                                    return {
-                                      trim_id: catTrim ? String(catTrim.id) : String(pt.id || ''),
-                                      trim_name: pt.name || catTrim?.name || pt.category || 'Trim',
-                                      category: pt.category || catTrim?.category?.name,
-                                      uom: pt.uom || catTrim?.uom || 'Pcs',
-                                      qty_per_piece: Number(pt.count || 1),
-                                      unit_price: Number(catTrim?.unit_price || 0),
-                                    };
-                                  })
-                                : [];
-
                               setComponents((prev) =>
                                 prev.map((row, rIdx) =>
                                   rIdx === idx
@@ -926,8 +960,8 @@ export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProp
                                         base_meters_58: resolved.meters,
                                         meters_per_piece: convertForWidth(resolved.meters, targetFab?.width),
                                         length_source: resolved.source,
-                                        additional_fabrics: autoAddFabs,
-                                        trims: autoTrims,
+                                        additional_fabrics: [],
+                                        trims: [],
                                       }
                                     : row
                                 )
@@ -1017,7 +1051,10 @@ export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProp
                           {components.length > 1 && (
                             <button
                               type="button"
-                              onClick={() => setComponents((prev) => prev.filter((_, rIdx) => rIdx !== idx))}
+                              onClick={() => {
+                                setComponents((prev) => prev.filter((_, rIdx) => rIdx !== idx));
+                                setActiveCompIdx((cur) => Math.max(0, Math.min(cur, components.length - 2)));
+                              }}
                               className="p-1.5 text-zinc-400 hover:text-rose-600 cursor-pointer"
                               title="Remove Garment"
                             >
@@ -1418,7 +1455,7 @@ export const DepartmentSetFabricSection: React.FC<DepartmentSetFabricSectionProp
                         </div>
                       </div>
                     );
-                  })}
+                  })()}
                 </div>
               </div>
 

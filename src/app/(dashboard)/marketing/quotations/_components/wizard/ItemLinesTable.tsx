@@ -10,6 +10,7 @@ export interface ItemLineView {
   index: number; // index in the underlying manualItems array
   title: string;
   subtitle?: string;
+  subtitleLines?: string[];
 }
 
 interface ItemLinesTableProps {
@@ -27,6 +28,8 @@ interface ItemLinesTableProps {
   hsnList?: any[];
   isTaxInclusive?: boolean;
   setIsTaxInclusive?: (val: boolean) => void;
+  gstPercent?: string;
+  setGstPercent?: (val: string) => void;
 }
 
 const KIND_OPTIONS: { kind: ItemKind; label: string; hint: string; icon: React.ReactNode }[] = [
@@ -60,6 +63,8 @@ export default function ItemLinesTable({
   hsnList = [],
   isTaxInclusive = false,
   setIsTaxInclusive,
+  gstPercent = '5',
+  setGstPercent,
 }: ItemLinesTableProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -74,9 +79,10 @@ export default function ItemLinesTable({
   const parsedQty = parseFloat(customQty) || 0;
   const parsedRate = parseFloat(customRate) || 0;
   const parsedTax = parseFloat(customTax) || 0;
-  const computedBase = parsedQty * parsedRate;
-  const computedTaxAmount = computedBase * (parsedTax / 100);
-  const computedTotal = computedBase + computedTaxAmount;
+  const enteredPreview = parsedQty * parsedRate;
+  const computedBase = isTaxInclusive && parsedTax > 0 ? enteredPreview / (1 + parsedTax / 100) : enteredPreview;
+  const computedTaxAmount = isTaxInclusive ? enteredPreview - computedBase : computedBase * (parsedTax / 100);
+  const computedTotal = isTaxInclusive ? enteredPreview : computedBase + computedTaxAmount;
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -108,43 +114,93 @@ export default function ItemLinesTable({
     }
   };
 
-  const grandBaseTotal = lines.reduce((sum, l) => sum + lineAmount(l.item), 0);
-  const grandTaxTotal = lines.reduce((sum, l) => {
-    const kind = getItemKind(l.item);
-    const pct = kind === 'CUSTOM'
-      ? (parseFloat(l.item.tax_percent || '5') || 0)
-      : getLineTaxPercent(l.item, allProducts, fabricsList, hsnList);
-    return sum + lineTaxAmount(l.item, pct);
-  }, 0);
-  const grandTotalWithTax = grandBaseTotal + grandTaxTotal;
+  const computeLine = (enteredAmt: number, pct: number) => {
+    if (isTaxInclusive) {
+      const base = pct > 0 ? enteredAmt / (1 + pct / 100) : enteredAmt;
+      return { base, tax: enteredAmt - base, total: enteredAmt };
+    }
+    const tax = enteredAmt * (pct / 100);
+    return { base: enteredAmt, tax, total: enteredAmt + tax };
+  };
+
+  const grandTotals = lines.reduce(
+    (acc, l) => {
+      const kind = getItemKind(l.item);
+      const pct = kind === 'CUSTOM'
+        ? (parseFloat(l.item.tax_percent || '5') || 0)
+        : getLineTaxPercent(l.item, allProducts, fabricsList, hsnList);
+      const { base, tax, total } = computeLine(lineAmount(l.item), pct);
+      acc.base += base;
+      acc.tax += tax;
+      acc.total += total;
+      return acc;
+    },
+    { base: 0, tax: 0, total: 0 }
+  );
+  const grandBaseTotal = grandTotals.base;
+  const grandTaxTotal = grandTotals.tax;
+  const grandTotalWithTax = grandTotals.total;
 
   return (
     <div className="space-y-4">
-      {setIsTaxInclusive && (
-        <div className="flex items-center justify-end gap-3 flex-wrap">
-          <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">
-            {isTaxInclusive ? 'Prices include GST' : 'GST added on top'}
-          </span>
-          <div className="flex bg-zinc-100 border border-zinc-200 p-1 rounded-xl w-fit shrink-0">
-            <button
-              type="button"
-              onClick={() => setIsTaxInclusive(false)}
-              className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
-                !isTaxInclusive ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-800'
-              }`}
-            >
-              Tax Exclusive
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsTaxInclusive(true)}
-              className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
-                isTaxInclusive ? 'bg-[#C82A2B] text-white shadow-xs' : 'text-zinc-500 hover:text-zinc-800'
-              }`}
-            >
-              Tax Inclusive
-            </button>
-          </div>
+      {(setGstPercent || setIsTaxInclusive) && (
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          {setGstPercent ? (
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <div className="flex flex-col">
+                <span className="text-[10px] font-black text-zinc-700 uppercase tracking-wider">
+                  GST Tax Slab (%)
+                </span>
+                <span className="text-[9px] font-semibold text-zinc-400">
+                  Applies to Extra Charges (item lines use HSN/custom %)
+                </span>
+              </div>
+              <div className="flex bg-zinc-100 border border-zinc-200 p-1 rounded-xl w-fit shrink-0">
+                {['0', '5', '12', '18', '28'].map((slab) => (
+                  <button
+                    key={slab}
+                    type="button"
+                    onClick={() => setGstPercent(slab)}
+                    className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                      (gstPercent || '5') === slab
+                        ? 'bg-[#C82A2B] text-white shadow-xs'
+                        : 'text-zinc-500 hover:text-zinc-800'
+                    }`}
+                  >
+                    {slab}%
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : <div />}
+
+          {setIsTaxInclusive && (
+            <div className="flex items-center gap-3 flex-wrap ml-auto">
+              <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">
+                {isTaxInclusive ? 'Prices include GST' : 'GST added on top'}
+              </span>
+              <div className="flex bg-zinc-100 border border-zinc-200 p-1 rounded-xl w-fit shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsTaxInclusive(false)}
+                  className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                    !isTaxInclusive ? 'bg-[#C82A2B] text-white shadow-xs' : 'text-zinc-500 hover:text-zinc-800'
+                  }`}
+                >
+                  Tax Exclusive
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsTaxInclusive(true)}
+                  className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                    isTaxInclusive ? 'bg-[#C82A2B] text-white shadow-xs' : 'text-zinc-500 hover:text-zinc-800'
+                  }`}
+                >
+                  Tax Inclusive
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -175,9 +231,7 @@ export default function ItemLinesTable({
                 const taxPercent = kind === 'CUSTOM'
                   ? (parseFloat(l.item.tax_percent || '5') || 0)
                   : getLineTaxPercent(l.item, allProducts, fabricsList, hsnList);
-                const baseAmt = lineAmount(l.item);
-                const taxAmt = lineTaxAmount(l.item, taxPercent);
-                const totalAmt = baseAmt + taxAmt;
+                const { base: baseAmt, tax: taxAmt, total: totalAmt } = computeLine(lineAmount(l.item), taxPercent);
 
                 return (
                   <tr key={l.item.id} className="hover:bg-zinc-50/60">
@@ -199,9 +253,19 @@ export default function ItemLinesTable({
                             />
                           </div>
                         ) : (
-                          <div className="flex-1 min-w-0" title={[l.title, l.subtitle].filter(Boolean).join('\n')}>
+                          <div className="flex-1 min-w-0" title={[l.title, ...(l.subtitleLines || (l.subtitle ? [l.subtitle] : []))].filter(Boolean).join('\n')}>
                             <p className="text-xs font-black text-zinc-900 truncate">{l.title}</p>
-                            {l.subtitle && <p className="text-[10px] font-semibold text-zinc-400 truncate">{l.subtitle}</p>}
+                            {l.subtitleLines && l.subtitleLines.length > 0 ? (
+                              <div className="mt-0.5 space-y-0.5">
+                                {l.subtitleLines.map((sub, sIdx) => (
+                                  <p key={sIdx} className="text-[10px] font-semibold text-zinc-500 truncate leading-tight">
+                                    {sub}
+                                  </p>
+                                ))}
+                              </div>
+                            ) : (
+                              l.subtitle && <p className="text-[10px] font-semibold text-zinc-400 truncate">{l.subtitle}</p>
+                            )}
                           </div>
                         )}
                       </div>

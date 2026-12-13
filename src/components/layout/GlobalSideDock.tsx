@@ -24,6 +24,9 @@ import {
   Send,
   Reply,
   UserCheck,
+  Ruler,
+  Users,
+  ArrowRight,
 } from 'lucide-react';
 
 interface UserTask {
@@ -66,7 +69,14 @@ interface StaffMemberOption {
   tier?: number;
 }
 
-type DockTab = 'notifications' | 'tasks' | 'todo';
+interface MeasurementContext {
+  total: number;
+  completed: number;
+  pending: number;
+  orgName?: string;
+}
+
+type DockTab = 'notifications' | 'tasks' | 'todo' | 'measurements';
 type SubView = 'active' | 'history';
 type MsgFilter = 'all' | 'unread' | 'read';
 
@@ -174,6 +184,27 @@ export function GlobalSideDock() {
   const [msgTitle, setMsgTitle] = useState('');
   const [msgBody, setMsgBody] = useState('');
   const [isSendingMsg, setIsSendingMsg] = useState(false);
+
+  // Contextual Customer Profile Measurement tab
+  const [measurementCtx, setMeasurementCtx] = useState<MeasurementContext | null>(null);
+
+  useEffect(() => {
+    const onMeasurementCtx = (e: Event) => {
+      const detail = (e as CustomEvent<MeasurementContext | null>).detail || null;
+      setMeasurementCtx(detail);
+      if (!detail) {
+        setActiveTab((cur) => {
+          if (cur === 'measurements') {
+            setIsOpen(false);
+            return 'notifications';
+          }
+          return cur;
+        });
+      }
+    };
+    window.addEventListener('customer-measurement-context', onMeasurementCtx);
+    return () => window.removeEventListener('customer-measurement-context', onMeasurementCtx);
+  }, []);
 
   const unreadNotifications = useMemo(
     () => notifications.filter((n) => !n.read_at),
@@ -538,31 +569,31 @@ export function GlobalSideDock() {
 
       <div
         className={`absolute right-0 inset-y-0 z-50 flex items-start transition-transform duration-300 ease-in-out ${
-          isOpen ? 'translate-x-0' : 'translate-x-[calc(100%-48px)]'
+          isOpen ? 'translate-x-0' : 'translate-x-[calc(100%-36px)]'
         }`}
       >
         {/* Unified Brand-Colored 3-Tab Pull-Out Edge Rail */}
-        <div className="w-12 shrink-0 mt-24 bg-[#C82A2B] text-white border-l border-y border-[#9E1B1D] rounded-l-2xl shadow-[-6px_6px_22px_rgba(200,42,43,0.28)] overflow-hidden divide-y divide-white/15 flex flex-col">
+        <div className="w-9 shrink-0 mt-24 bg-[#C82A2B] text-white border-l border-y border-[#9E1B1D] rounded-l-xl shadow-[-4px_4px_16px_rgba(200,42,43,0.25)] overflow-hidden divide-y divide-white/15 flex flex-col">
           {/* 1. Messages */}
           <button
             type="button"
             onClick={() => openDockTo('notifications')}
             title="Messages"
-            className={`w-full h-28 px-1 flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer ${
+            className={`w-full h-24 px-0.5 flex flex-col items-center justify-center gap-1.5 transition-colors cursor-pointer ${
               isOpen && activeTab === 'notifications'
                 ? 'bg-[#9E1B1D] text-white'
                 : 'text-white/90 hover:bg-[#A81D1E] hover:text-white'
             }`}
           >
             <div className="relative">
-              <MessageSquare size={16} strokeWidth={2.25} />
+              <MessageSquare size={14} strokeWidth={2.25} />
               {unread > 0 && (
-                <span className="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-white text-[#C82A2B] font-black text-[8.5px] flex items-center justify-center shadow-xs">
+                <span className="absolute -top-1 -right-1.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-white text-[#C82A2B] font-black text-[8px] flex items-center justify-center shadow-xs">
                   {unread > 99 ? '99+' : unread}
                 </span>
               )}
             </div>
-            <span className="[writing-mode:vertical-rl] text-[10.5px] font-black uppercase tracking-[0.16em] rotate-180">
+            <span className="[writing-mode:vertical-rl] text-[9.5px] font-black uppercase tracking-[0.14em] rotate-180">
               Messages
             </span>
           </button>
@@ -572,21 +603,21 @@ export function GlobalSideDock() {
             type="button"
             onClick={() => openDockTo('tasks')}
             title="Calendar"
-            className={`w-full h-28 px-1 flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer ${
+            className={`w-full h-24 px-0.5 flex flex-col items-center justify-center gap-1.5 transition-colors cursor-pointer ${
               isOpen && activeTab === 'tasks'
                 ? 'bg-[#9E1B1D] text-white'
                 : 'text-white/90 hover:bg-[#A81D1E] hover:text-white'
             }`}
           >
             <div className="relative">
-              <Calendar size={16} strokeWidth={2.25} />
+              <Calendar size={14} strokeWidth={2.25} />
               {calendarTasksActive.length > 0 && (
-                <span className="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-white text-[#C82A2B] font-black text-[8.5px] flex items-center justify-center shadow-xs">
+                <span className="absolute -top-1 -right-1.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-white text-[#C82A2B] font-black text-[8px] flex items-center justify-center shadow-xs">
                   {calendarTasksActive.length > 99 ? '99+' : calendarTasksActive.length}
                 </span>
               )}
             </div>
-            <span className="[writing-mode:vertical-rl] text-[10.5px] font-black uppercase tracking-[0.16em] rotate-180">
+            <span className="[writing-mode:vertical-rl] text-[9.5px] font-black uppercase tracking-[0.14em] rotate-180">
               Calendar
             </span>
           </button>
@@ -596,24 +627,50 @@ export function GlobalSideDock() {
             type="button"
             onClick={() => openDockTo('todo')}
             title="To-Do List"
-            className={`w-full h-28 px-1 flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer ${
+            className={`w-full h-24 px-0.5 flex flex-col items-center justify-center gap-1.5 transition-colors cursor-pointer ${
               isOpen && activeTab === 'todo'
                 ? 'bg-[#9E1B1D] text-white'
                 : 'text-white/90 hover:bg-[#A81D1E] hover:text-white'
             }`}
           >
             <div className="relative">
-              <ListTodo size={16} strokeWidth={2.25} />
+              <ListTodo size={14} strokeWidth={2.25} />
               {manualTodoActive.length > 0 && (
-                <span className="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-white text-[#C82A2B] font-black text-[8.5px] flex items-center justify-center shadow-xs">
+                <span className="absolute -top-1 -right-1.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-white text-[#C82A2B] font-black text-[8px] flex items-center justify-center shadow-xs">
                   {manualTodoActive.length > 99 ? '99+' : manualTodoActive.length}
                 </span>
               )}
             </div>
-            <span className="[writing-mode:vertical-rl] text-[10.5px] font-black uppercase tracking-[0.16em] rotate-180">
+            <span className="[writing-mode:vertical-rl] text-[9.5px] font-black uppercase tracking-[0.14em] rotate-180">
               To-Do
             </span>
           </button>
+
+          {/* 4. Contextual Measurements (only on Customer Profile) */}
+          {measurementCtx && (
+            <button
+              type="button"
+              onClick={() => openDockTo('measurements')}
+              title="Sizing & Measurements"
+              className={`w-full h-24 px-0.5 flex flex-col items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                isOpen && activeTab === 'measurements'
+                  ? 'bg-[#9E1B1D] text-white'
+                  : 'text-white/90 hover:bg-[#A81D1E] hover:text-white'
+              }`}
+            >
+              <div className="relative">
+                <Ruler size={14} strokeWidth={2.25} />
+                {measurementCtx.pending > 0 && (
+                  <span className="absolute -top-1 -right-1.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-amber-300 text-zinc-900 font-black text-[8px] flex items-center justify-center shadow-xs">
+                    {measurementCtx.pending > 99 ? '99+' : measurementCtx.pending}
+                  </span>
+                )}
+              </div>
+              <span className="[writing-mode:vertical-rl] text-[9.5px] font-black uppercase tracking-[0.14em] rotate-180">
+                Measure
+              </span>
+            </button>
+          )}
         </div>
 
         {/* Slide-Out Drawer Panel */}
@@ -626,6 +683,8 @@ export function GlobalSideDock() {
                   <MessageSquare size={18} />
                 ) : activeTab === 'tasks' ? (
                   <Calendar size={18} />
+                ) : activeTab === 'measurements' ? (
+                  <Ruler size={18} />
                 ) : (
                   <ListTodo size={18} />
                 )}
@@ -636,14 +695,18 @@ export function GlobalSideDock() {
                     ? 'Messages'
                     : activeTab === 'tasks'
                       ? 'Calendar'
-                      : 'My To-Do List'}
+                      : activeTab === 'measurements'
+                        ? 'Sizing & Measurements'
+                        : 'My To-Do List'}
                 </h3>
                 <p className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider">
                   {activeTab === 'notifications'
                     ? `${unread} unread · ${notifications.length} total`
                     : activeTab === 'tasks'
                       ? `${calendarTasksActive.length} upcoming · ${calendarTasksHistory.length} completed`
-                      : `${manualTodoActive.length} to-do · ${manualTodoHistory.length} completed`}
+                      : activeTab === 'measurements'
+                        ? measurementCtx?.orgName || 'Quick Actions'
+                        : `${manualTodoActive.length} to-do · ${manualTodoHistory.length} completed`}
                 </p>
               </div>
             </div>
@@ -1318,6 +1381,17 @@ export function GlobalSideDock() {
                           <option value="urgent">Urgent</option>
                         </select>
                         <button
+                          type="button"
+                          onClick={() => {
+                            setShowAddForm(false);
+                            setNewTitle('');
+                            setNewDescription('');
+                          }}
+                          className="px-2.5 py-1 text-[10px] font-bold text-zinc-500 hover:text-zinc-800 cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
                           type="submit"
                           disabled={isSavingTodo}
                           className="px-3 py-1 bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-[10px] font-black uppercase rounded-xl cursor-pointer disabled:opacity-50"
@@ -1477,6 +1551,98 @@ export function GlobalSideDock() {
                 )}
               </div>
             </>
+          )}
+
+          {activeTab === 'measurements' && measurementCtx && (
+            <div className="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar">
+              {/* 1. Total Members */}
+              <div
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent('customer-measurement-view-members'));
+                  setIsOpen(false);
+                }}
+                className="p-3.5 bg-zinc-50 hover:bg-zinc-100/90 rounded-2xl border border-zinc-200/80 flex items-center justify-between cursor-pointer transition-all group"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-zinc-100 text-zinc-700 group-hover:bg-[#C82A2B] group-hover:text-white flex items-center justify-center transition-colors">
+                    <Users size={16} />
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-wider text-zinc-500">Total Members</p>
+                    <p className="text-lg font-black text-zinc-900 leading-none mt-0.5">
+                      {measurementCtx.total}
+                    </p>
+                  </div>
+                </div>
+                <span className="px-2.5 py-1 rounded-lg bg-white border border-zinc-200 text-zinc-700 group-hover:bg-[#C82A2B] group-hover:text-white group-hover:border-[#C82A2B] text-[9px] font-black uppercase tracking-wider flex items-center gap-1 transition-all shadow-2xs">
+                  <span>View</span>
+                  <ArrowRight size={10} />
+                </span>
+              </div>
+
+              {/* 2. Captured */}
+              <div
+                onClick={() => {
+                  setIsOpen(false);
+                  router.push('/measurements/history');
+                }}
+                className="p-3.5 bg-green-50/60 hover:bg-green-50 rounded-2xl border border-green-200/70 flex items-center justify-between cursor-pointer transition-all group"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-green-100 text-green-700 group-hover:bg-green-600 group-hover:text-white flex items-center justify-center transition-colors">
+                    <Check size={16} />
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-wider text-green-700">Captured</p>
+                    <p className="text-lg font-black text-green-700 leading-none mt-0.5">
+                      {measurementCtx.completed}
+                    </p>
+                  </div>
+                </div>
+                <span className="px-2.5 py-1 rounded-lg bg-white border border-green-200 text-green-700 group-hover:bg-green-600 group-hover:text-white group-hover:border-green-600 text-[9px] font-black uppercase tracking-wider flex items-center gap-1 transition-all shadow-2xs">
+                  <span>History</span>
+                  <ArrowRight size={10} />
+                </span>
+              </div>
+
+              {/* 3. Pending */}
+              <div
+                onClick={() => {
+                  setIsOpen(false);
+                  router.push('/measurements/entry');
+                }}
+                className="p-3.5 bg-orange-50/60 hover:bg-orange-50 rounded-2xl border border-orange-200/70 flex items-center justify-between cursor-pointer transition-all group"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-orange-100 text-orange-600 group-hover:bg-orange-500 group-hover:text-white flex items-center justify-center transition-colors">
+                    <Ruler size={16} />
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-wider text-orange-700">Pending</p>
+                    <p className="text-lg font-black text-orange-600 leading-none mt-0.5">
+                      {measurementCtx.pending}
+                    </p>
+                  </div>
+                </div>
+                <span className="px-2.5 py-1 rounded-lg bg-white border border-orange-200 text-orange-700 group-hover:bg-orange-500 group-hover:text-white group-hover:border-orange-500 text-[9px] font-black uppercase tracking-wider flex items-center gap-1 transition-all shadow-2xs">
+                  <span>Record</span>
+                  <ArrowRight size={10} />
+                </span>
+              </div>
+
+              {/* Primary CTA */}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  router.push('/measurements/entry');
+                }}
+                className="w-full h-11 rounded-xl bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2 shadow-md shadow-[#C82A2B]/20 transition-all cursor-pointer active:scale-95 mt-2"
+              >
+                <Ruler size={14} />
+                <span>Record Sizing Now</span>
+              </button>
+            </div>
           )}
         </div>
       </div>

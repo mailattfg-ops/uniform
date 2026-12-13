@@ -63,6 +63,7 @@ export const KIND_BADGE: Record<ItemKind, string> = {
 export interface LineDisplayView {
   title: string;
   subtitle?: string;
+  subtitleLines?: string[];
   kind: ItemKind;
 }
 
@@ -107,13 +108,50 @@ export const getLineDisplayView = (
   const title = formatProductDisplayName(lineProduct, masterItems)
     || item.product_name || item.name || item.size_breakdown?.product_name
     || (kind === 'ACCESSORY' ? 'Accessory' : 'Readymade item');
+  if (kind === 'READYMADE') {
+    const mainFabric = fabricsList.find((f: any) => String(f.id) === String(item.fabric_id));
+    const mainFabricLabel = mainFabric ? formatFabricDisplayName(mainFabric) : '';
+
+    const attNames: string[] = [];
+    if (item.attachment_fabric1_id) {
+      const f1 = fabricsList.find((f: any) => String(f.id) === String(item.attachment_fabric1_id));
+      const n1 = f1 ? formatFabricDisplayName(f1) : '';
+      if (n1) attNames.push(n1);
+    }
+    if (item.attachment_fabric2_id) {
+      const f2 = fabricsList.find((f: any) => String(f.id) === String(item.attachment_fabric2_id));
+      const n2 = f2 ? formatFabricDisplayName(f2) : '';
+      if (n2) attNames.push(n2);
+    }
+    if (Array.isArray(item.extra_attachment_fabrics)) {
+      item.extra_attachment_fabrics.forEach((ef: any) => {
+        if (!ef?.fabric_id) return;
+        const fx = fabricsList.find((f: any) => String(f.id) === String(ef.fabric_id));
+        const nx = fx ? formatFabricDisplayName(fx) : '';
+        if (nx) attNames.push(nx);
+      });
+    }
+    const attachmentLabel = attNames.join(', ');
+    const descriptionLabel = String(
+      item.description || item.size_breakdown?.description || prod?.description || ''
+    ).trim();
+
+    const subtitleLines: string[] = [];
+    if (mainFabricLabel) subtitleLines.push(`Main: ${mainFabricLabel}`);
+    if (attachmentLabel) subtitleLines.push(`Attachment: ${attachmentLabel}`);
+    if (descriptionLabel) subtitleLines.push(descriptionLabel);
+
+    if (subtitleLines.length > 0) {
+      return {
+        title,
+        subtitle: subtitleLines.join(' · '),
+        subtitleLines,
+        kind,
+      };
+    }
+  }
   const art = item.art_number || prod?.art_number;
   if (art) bits.push(`ART ${art}`);
-  if (kind === 'READYMADE') {
-    if (item.design_number && !item.design_number.startsWith('Auto')) bits.push(`DNS ${item.design_number}`);
-    const mainFabric = fabricsList.find((f: any) => String(f.id) === String(item.fabric_id));
-    if (mainFabric) bits.push(formatFabricDisplayName(mainFabric));
-  }
   if (item.size_breakdown?.selected_size) bits.push(`Size ${normalizeSize(item.size_breakdown.selected_size)}`);
   if (item.gender && !title.toLowerCase().includes(item.gender.toLowerCase())) {
     bits.push(item.gender);
