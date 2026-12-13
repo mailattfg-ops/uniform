@@ -256,9 +256,9 @@ export default function ItemLinesTable({
                           <div className="flex-1 min-w-0" title={[l.title, ...(l.subtitleLines || (l.subtitle ? [l.subtitle] : []))].filter(Boolean).join('\n')}>
                             <p className="text-xs font-black text-zinc-900 truncate">{l.title}</p>
                             {l.subtitleLines && l.subtitleLines.length > 0 ? (
-                              <div className="mt-0.5 space-y-0.5">
+                              <div className="mt-0.5 space-y-0.5 min-w-0">
                                 {l.subtitleLines.map((sub, sIdx) => (
-                                  <p key={sIdx} className="text-[10px] font-semibold text-zinc-500 truncate leading-tight">
+                                  <p key={sIdx} title={sub} className="text-[10px] font-semibold text-zinc-500 truncate leading-tight">
                                     {sub}
                                   </p>
                                 ))}
