@@ -112,33 +112,34 @@ export const getLineDisplayView = (
     const mainFabric = fabricsList.find((f: any) => String(f.id) === String(item.fabric_id));
     const mainFabricLabel = mainFabric ? formatFabricDisplayName(mainFabric) : '';
 
-    const attNames: string[] = [];
+    const attList: string[] = [];
     if (item.attachment_fabric1_id) {
       const f1 = fabricsList.find((f: any) => String(f.id) === String(item.attachment_fabric1_id));
       const n1 = f1 ? formatFabricDisplayName(f1) : '';
-      if (n1) attNames.push(n1);
+      if (n1) attList.push(n1);
     }
     if (item.attachment_fabric2_id) {
       const f2 = fabricsList.find((f: any) => String(f.id) === String(item.attachment_fabric2_id));
       const n2 = f2 ? formatFabricDisplayName(f2) : '';
-      if (n2) attNames.push(n2);
+      if (n2) attList.push(n2);
     }
     if (Array.isArray(item.extra_attachment_fabrics)) {
       item.extra_attachment_fabrics.forEach((ef: any) => {
         if (!ef?.fabric_id) return;
         const fx = fabricsList.find((f: any) => String(f.id) === String(ef.fabric_id));
         const nx = fx ? formatFabricDisplayName(fx) : '';
-        if (nx) attNames.push(nx);
+        if (nx) attList.push(nx);
       });
     }
-    const attachmentLabel = attNames.join(', ');
     const descriptionLabel = String(
       item.description || item.size_breakdown?.description || prod?.description || ''
-    ).trim();
+    ).replace(/\s*[\r\n]+\s*/g, ' ').trim();
 
     const subtitleLines: string[] = [];
-    if (mainFabricLabel) subtitleLines.push(`Main: ${mainFabricLabel}`);
-    if (attachmentLabel) subtitleLines.push(`Attachment: ${attachmentLabel}`);
+    if (mainFabricLabel) subtitleLines.push(`Fabric (M): ${mainFabricLabel}`);
+    attList.forEach((attName, aIdx) => {
+      subtitleLines.push(`Fabric (A${aIdx + 1}): ${attName}`);
+    });
     if (descriptionLabel) subtitleLines.push(descriptionLabel);
 
     if (subtitleLines.length > 0) {

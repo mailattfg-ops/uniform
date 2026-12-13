@@ -692,13 +692,13 @@ export default function WizardStep2({
         code: g.code,
         name: g.name,
         value: (g.name || g.code || '').toLowerCase().trim(),
-        label: g.name ? `${g.name}${g.code ? ` (${g.code})` : ''}` : g.code,
+        label: g.name ? `${g.code ? `${g.code} - ` : ''}${g.name}` : g.code,
       }));
     }
     return [
-      { id: 'male', code: '1', name: isSchool ? 'Boys' : 'Men', value: 'male', label: isSchool ? 'Boys / Male' : 'Men / Male' },
-      { id: 'female', code: '2', name: isSchool ? 'Girls' : 'Women', value: 'female', label: isSchool ? 'Girls / Female' : 'Women / Female' },
-      { id: 'unisex', code: '3', name: 'Unisex', value: 'unisex', label: 'Unisex / All' },
+      { id: 'male', code: '1', name: isSchool ? 'Boys' : 'Men', value: 'male', label: isSchool ? '1 - Boys / Male' : '1 - Men / Male' },
+      { id: 'female', code: '2', name: isSchool ? 'Girls' : 'Women', value: 'female', label: isSchool ? '2 - Girls / Female' : '2 - Women / Female' },
+      { id: 'unisex', code: '3', name: 'Unisex', value: 'unisex', label: '3 - Unisex / All' },
     ];
   }, [dbGenders, isSchool]);
 
@@ -1407,7 +1407,7 @@ export default function WizardStep2({
         product_type_id: String(matchedProd.product_type_id || resolvedItemMeta?.productTypeId || currentItem.product_type_id || ''),
         product_name: formattedProdName || matchedProd.name || '',
         name: formattedProdName || matchedProd.name || '',
-        description: matchedProd.description || currentItem.description || '',
+        description: matchedProd.description || '',
         materials: matchedProd.materials || '',
         hsn_code: matchedProd.hsn_code || currentItem.hsn_code || '',
         design_number: '',
@@ -1955,7 +1955,7 @@ export default function WizardStep2({
     // ordered by their exact sequence in Art No Hub (masterItems).
     const itemsForSelectedGender = (() => {
       if (isAccessoryType || !effectiveGender) return [];
-      const map = new Map<string, { itemKey: string; itemName: string; productTypeId: string; count: number; hubOrder: number }>();
+      const map = new Map<string, { itemKey: string; itemCode: string; itemName: string; productTypeId: string; count: number; hubOrder: number }>();
       garmentReadymadeProducts.forEach((p: any) => {
         if (!doesProductMatchGender(p, effectiveGender)) return;
         const meta = resolveProductMasterItem(p);
@@ -1970,6 +1970,7 @@ export default function WizardStep2({
           );
           map.set(meta.itemKey, {
             itemKey: meta.itemKey,
+            itemCode: meta.itemCode || '',
             itemName: meta.itemName,
             productTypeId: meta.productTypeId,
             count: 1,
@@ -2036,134 +2037,100 @@ export default function WizardStep2({
     return (
       <div key={item.id} className="bg-white">
 
-            {/* ── EDITABLE ITEM DESCRIPTION (READYMADE) ── */}
-            {!isAccessoryType && (
-              <div className="mb-4 p-3.5 bg-zinc-50/70 border border-zinc-200/70 rounded-2xl">
-                <label className="block text-[10px] font-black uppercase tracking-wider text-zinc-500 mb-1.5">
-                  Item Description (Shown below fabric lines)
-                </label>
-                <input
-                  type="text"
-                  value={item.description || ''}
-                  onChange={(e) => patchLine(index, { description: e.target.value })}
-                  placeholder="Enter item description / specification notes..."
-                  className="w-full px-3.5 py-2 text-xs font-semibold border border-zinc-200 rounded-xl text-zinc-900 bg-white focus:outline-none focus:border-[#C82A2B] focus:ring-2 focus:ring-[#C82A2B]/15 transition-all"
-                />
-              </div>
-            )}
-
             {/* ── Card Header ── */}
           <div className="pb-6 border-b border-zinc-100">
-            {/* ── TOP SECTION: ART NUMBER & BARCODE SCANNER ── */}
-            <div className="mb-4 p-3.5 bg-zinc-50 border border-zinc-200/80 rounded-2xl flex items-center justify-between gap-4 flex-wrap">
-              <div className="flex items-center gap-3 flex-wrap flex-1">
-                <div className="min-w-[280px] max-w-[420px] flex-1">
-                  <div className="flex items-center justify-between mb-1 gap-2 flex-wrap">
-                    <label className="text-[10px] font-black uppercase tracking-wider text-sky-800 flex items-center gap-1.5">
-                      <Hash size={13} className="text-sky-600" />
-                      ART Number (Barcode Scan Ready)
-                    </label>
-                    {matchedProduct && (
-                      <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 flex items-center gap-1">
-                        <CheckCircle2 size={10} className="text-emerald-600" /> Auto-loaded: {formatProductDisplayName(matchedProduct, masterItems) || matchedProduct.name}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <div className="relative flex-1">
-                      <input
-                        ref={artInputRef}
-                        type="text"
-                        list={`art-list-manual-${index}`}
-                        value={item.art_number || ''}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          const updates = handleApplyArtNumber(val, item, item.department_name || '');
-                          updateItem(index, updates);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            commitScannedArtNumber(e.currentTarget.value, index, item);
-                          }
-                        }}
-                        placeholder={scanReadyMode ? 'Scan barcode now (waiting for scanner)...' : 'Scan barcode or enter ART #...'}
-                        className={`w-full px-3 py-2 text-xs font-mono font-black border rounded-xl text-sky-950 bg-white placeholder:text-zinc-400 placeholder:font-normal focus:outline-none transition-all shadow-2xs ${
-                          scanReadyMode
-                            ? 'border-[#C82A2B] ring-2 ring-[#C82A2B]/30'
-                            : 'border-sky-300 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500'
-                        }`}
-                      />
-                      <datalist id={`art-list-manual-${index}`}>
-                        {availableArtNumbers.map(a => (
-                          <option key={a.art_number} value={a.art_number}>
-                            {a.product_name}
-                          </option>
-                        ))}
-                      </datalist>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setScanReadyMode(true);
-                        artInputRef.current?.focus();
-                        artInputRef.current?.select();
-                        toast.info('Ready for USB / Bluetooth barcode scanner — scan barcode label now');
-                      }}
-                      title="Focus for USB / Bluetooth barcode scanner"
-                      className={`h-[34px] px-2.5 rounded-xl border text-[10px] font-black uppercase tracking-wider flex items-center gap-1 transition-all cursor-pointer shrink-0 ${
-                        scanReadyMode
-                          ? 'bg-[#C82A2B] text-white border-[#C82A2B] shadow-sm'
-                          : 'bg-white text-sky-700 border-sky-300 hover:bg-sky-50'
-                      }`}
-                    >
-                      <ScanBarcode size={14} />
-                      <span className="hidden sm:inline">Scan</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setCameraScanOpen(true)}
-                      title="Scan ART barcode with device camera"
-                      className="h-[34px] px-2.5 rounded-xl border border-sky-300 bg-white hover:bg-sky-50 text-sky-700 text-[10px] font-black uppercase tracking-wider flex items-center gap-1 transition-all cursor-pointer shrink-0"
-                    >
-                      <Camera size={14} />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="min-w-[170px]">
-                  <label className="block text-[10px] font-black uppercase tracking-wider text-indigo-700 mb-1">
-                    Design # (DNS Code)
+            {/* ── TOP SECTION: ART NUMBER & DESIGN # BAR ── */}
+            <div className="mb-4 p-4 bg-zinc-50 border border-zinc-200/80 rounded-2xl grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+              <div className="lg:col-span-8 min-w-0">
+                <div className="flex items-center justify-between mb-1.5 gap-2 flex-wrap">
+                  <label className="text-[10px] font-black uppercase tracking-wider text-sky-800 flex items-center gap-1.5">
+                    <Hash size={13} className="text-sky-600" />
+                    ART Number (Barcode Scan Ready)
                   </label>
-                  <div className="h-[38px] px-3 py-1.5 border border-indigo-200 rounded-xl bg-indigo-50/70 flex items-center justify-between gap-2 shadow-inner">
-                    <span className="text-xs font-mono font-black text-indigo-950 truncate">
-                      {item.design_number && !item.design_number.startsWith('Auto') ? item.design_number : 'Auto (BOM Mint)'}
+                  {matchedProduct && (
+                    <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 flex items-center gap-1">
+                      <CheckCircle2 size={10} className="text-emerald-600" /> Auto-loaded: {formatProductDisplayName(matchedProduct, masterItems) || matchedProduct.name}
                     </span>
-                    <span className={`text-[8px] font-black uppercase px-2 py-0.5 rounded-md border tracking-wider shrink-0 ${
-                      item.design_number && !item.design_number.startsWith('Auto')
-                        ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                        : 'bg-indigo-100 text-indigo-700 border-indigo-200'
-                    }`}>
-                      {item.design_number && !item.design_number.startsWith('Auto') ? 'Matched' : 'Auto on Save'}
-                    </span>
-                  </div>
+                  )}
                 </div>
-
-                {!isAccessoryType && (
-                  <div className="min-w-[170px]">
-                    <label className="block text-[10px] font-black uppercase tracking-wider text-rose-700 mb-1">
-                      Brand Tier (From Fabric)
-                    </label>
-                    <div className="h-[38px] px-3 py-1.5 border border-rose-200 rounded-xl bg-rose-50/70 flex items-center justify-between gap-2">
-                      <span className={`text-xs font-black truncate ${resolvedMainTier ? 'text-rose-900' : 'text-zinc-400 font-semibold'}`}>
-                        {resolvedMainTier || 'Auto from Fabric'}
-                      </span>
-                      <span className="text-[8px] font-black uppercase px-1.5 py-0.5 rounded bg-white text-rose-700 border border-rose-200 shrink-0">
-                        Auto
-                      </span>
-                    </div>
+                <div className="flex items-center gap-1.5">
+                  <div className="relative flex-1">
+                    <input
+                      ref={artInputRef}
+                      type="text"
+                      list={`art-list-manual-${index}`}
+                      value={item.art_number || ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const updates = handleApplyArtNumber(val, item, item.department_name || '');
+                        updateItem(index, updates);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          commitScannedArtNumber(e.currentTarget.value, index, item);
+                        }
+                      }}
+                      placeholder={scanReadyMode ? 'Scan barcode now (waiting for scanner)...' : 'Scan barcode or enter ART #...'}
+                      className={`w-full px-3 py-2 text-xs font-mono font-black border rounded-xl text-sky-950 bg-white placeholder:text-zinc-400 placeholder:font-normal focus:outline-none transition-all shadow-2xs ${
+                        scanReadyMode
+                          ? 'border-[#C82A2B] ring-2 ring-[#C82A2B]/30'
+                          : 'border-sky-300 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500'
+                      }`}
+                    />
+                    <datalist id={`art-list-manual-${index}`}>
+                      {availableArtNumbers.map(a => (
+                        <option key={a.art_number} value={a.art_number}>
+                          {a.product_name}
+                        </option>
+                      ))}
+                    </datalist>
                   </div>
-                )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setScanReadyMode(true);
+                      artInputRef.current?.focus();
+                      artInputRef.current?.select();
+                      toast.info('Ready for USB / Bluetooth barcode scanner — scan barcode label now');
+                    }}
+                    title="Focus for USB / Bluetooth barcode scanner"
+                    className={`h-[38px] px-3 rounded-xl border text-[10px] font-black uppercase tracking-wider flex items-center gap-1 transition-all cursor-pointer shrink-0 ${
+                      scanReadyMode
+                        ? 'bg-[#C82A2B] text-white border-[#C82A2B] shadow-sm'
+                        : 'bg-white text-sky-700 border-sky-300 hover:bg-sky-50'
+                    }`}
+                  >
+                    <ScanBarcode size={14} />
+                    <span className="hidden sm:inline">Scan</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCameraScanOpen(true)}
+                    title="Scan ART barcode with device camera"
+                    className="h-[38px] px-3 rounded-xl border border-sky-300 bg-white hover:bg-sky-50 text-sky-700 text-[10px] font-black uppercase tracking-wider flex items-center gap-1 transition-all cursor-pointer shrink-0"
+                  >
+                    <Camera size={14} />
+                  </button>
+                </div>
+              </div>
+
+              <div className="lg:col-span-4 min-w-0">
+                <label className="block text-[10px] font-black uppercase tracking-wider text-indigo-700 mb-1.5">
+                  Design # (DNS Code)
+                </label>
+                <div className="h-[38px] px-3 py-1.5 border border-indigo-200 rounded-xl bg-indigo-50/70 flex items-center justify-between gap-2 shadow-inner">
+                  <span className="text-xs font-mono font-black text-indigo-950 truncate">
+                    {item.design_number && !item.design_number.startsWith('Auto') ? item.design_number : 'Auto (BOM Mint)'}
+                  </span>
+                  <span className={`text-[8px] font-black uppercase px-2 py-0.5 rounded-md border tracking-wider shrink-0 ${
+                    item.design_number && !item.design_number.startsWith('Auto')
+                      ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                      : 'bg-indigo-100 text-indigo-700 border-indigo-200'
+                  }`}>
+                    {item.design_number && !item.design_number.startsWith('Auto') ? 'Matched' : 'Auto on Save'}
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -2195,10 +2162,10 @@ export default function WizardStep2({
               </div>
             )}
 
-            <div className="flex items-start gap-4 flex-wrap">
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
               {/* Department Dropdown */}
               {orgDepartments && orgDepartments.length > 0 && (
-                <div className="min-w-[160px]">
+                <div className="sm:col-span-3 min-w-0">
                   <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400 mb-1.5">Department</p>
                   <Select
                     className={selectCls}
@@ -2274,7 +2241,8 @@ export default function WizardStep2({
               )}
 
               {/* Gender Dropdown */}
-              <div className="min-w-[140px]">
+              {/* Gender Dropdown */}
+              <div className="sm:col-span-3 min-w-0">
                 <p className="text-[9px] font-black uppercase tracking-widest text-zinc-900 mb-1.5 font-bold">Gender</p>
                 <Select
                   className={selectCls}
@@ -2336,7 +2304,7 @@ export default function WizardStep2({
 
               {/* Item Dropdown (Readymades: strictly items that have products for the selected Gender) */}
               {!isAccessoryType && (
-                <div className="min-w-[160px]">
+                <div className="sm:col-span-3 min-w-0">
                   <p className="text-[9px] font-black uppercase tracking-widest text-zinc-900 mb-1.5 font-bold">Item</p>
                   <Select
                     className={`${selectCls} ${!effectiveGender ? 'opacity-50 cursor-not-allowed' : ''}`}
@@ -2386,14 +2354,16 @@ export default function WizardStep2({
                         : 'Select item...'}
                     </option>
                     {itemsForSelectedGender.map(it => (
-                      <option key={it.itemKey} value={it.itemKey}>{it.itemName}</option>
+                      <option key={it.itemKey} value={it.itemKey}>
+                        {it.itemCode ? `${it.itemCode} - ` : ''}{it.itemName}
+                      </option>
                     ))}
                   </Select>
                 </div>
               )}
 
               {/* Specification (Readymades: filtered strictly by Selected Gender + Selected Item) */}
-              <div className="flex-1 min-w-[200px]">
+              <div className={`${isAccessoryType ? 'sm:col-span-6' : 'sm:col-span-3'} min-w-0`}>
                 <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400 mb-1.5">
                   {isAccessoryType ? 'Product' : 'Specification'}
                 </p>
@@ -2411,7 +2381,8 @@ export default function WizardStep2({
                       selected_item_key: resolvedItemMeta?.itemKey || item.selected_item_key || '',
                       product_type_id: String(prod?.product_type_id || resolvedItemMeta?.productTypeId || item.product_type_id || ''),
                       product_name: formattedTitle || prod?.name || '',
-                      name: formattedTitle || prod?.name || ''
+                      name: formattedTitle || prod?.name || '',
+                      description: prod?.description || '',
                     };
                     if (isAccessoryType) {
                       if (prod) {
@@ -2570,9 +2541,42 @@ export default function WizardStep2({
                     const specLabel = !isAccessoryType
                       ? (formatSpecificationDisplayName(p, masterItems) || formatProductDisplayName(p, masterItems) || p.name)
                       : (formatProductDisplayName(p, masterItems) || p.name);
+
+                    let specCode = '';
+                    if (!isAccessoryType) {
+                      const prodMeta = resolveProductMasterItem(p);
+                      const matchedMaster = (masterItems || []).find((mi: any) =>
+                        (prodMeta?.itemId && String(mi.id) === String(prodMeta.itemId)) ||
+                        (prodMeta?.itemCode && String(mi.code).toUpperCase() === String(prodMeta.itemCode).toUpperCase())
+                      );
+                      const specs = Array.isArray(matchedMaster?.art_item_specifications) ? matchedMaster.art_item_specifications : [];
+                      const specId = p.specification_id || p.item_specification_id;
+                      const specNameLower = (formatSpecificationDisplayName(p, masterItems) || p.specification || '').toLowerCase().trim();
+                      const matchedSpec = specs.find((s: any) =>
+                        (specId && String(s.id) === String(specId)) ||
+                        (s.name && String(s.name).toLowerCase().trim() === specNameLower)
+                      );
+                      if (matchedSpec?.code) {
+                        specCode = String(matchedSpec.code).trim();
+                      } else if (p.art_number && String(p.art_number).includes('-')) {
+                        const rawFirst = String(p.art_number).split('-')[0] || '';
+                        const itemCodeStr = prodMeta?.itemCode || '';
+                        if (itemCodeStr && rawFirst.toUpperCase().startsWith(itemCodeStr.toUpperCase())) {
+                          specCode = rawFirst.slice(itemCodeStr.length);
+                        } else {
+                          const m = rawFirst.match(/^[0-9a-zA-Z]+?([A-Za-z])$/);
+                          if (m) specCode = m[1].toUpperCase();
+                        }
+                      }
+                    }
+
+                    const leftCode = isAccessoryType ? (p.art_number || '') : specCode;
+                    const cleanSpecLabel = !isAccessoryType && leftCode
+                      ? specLabel.replace(new RegExp(`\\s*\\[${leftCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\]$`, 'i'), '').trim()
+                      : specLabel;
                     return (
                       <option key={p.id} value={String(p.id)}>
-                        {specLabel}{p.art_number ? ` (${p.art_number})` : ''}{isAccessoryType && p.base_price ? ` — ₹${parseFloat(p.base_price).toFixed(2)}` : ''}
+                        {leftCode ? `${leftCode} - ` : ''}{cleanSpecLabel}{isAccessoryType && p.base_price ? ` — ₹${parseFloat(p.base_price).toFixed(2)}` : ''}
                       </option>
                     );
                   })}
@@ -2581,7 +2585,7 @@ export default function WizardStep2({
 
               {/* Selected Size (for READYMADE: two-value Chest/Waist + Length selection; ACCESSORIES: single text) */}
               {(quotationType === 'MANUAL' || isAccessoryType || !isAccessoryType) && (
-                <div className={isAccessoryType ? 'w-36' : 'min-w-[210px]'}>
+                <div className="sm:col-span-6 min-w-0">
                   {isAccessoryType ? (
                     <>
                       <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400 mb-1.5">Size</p>
@@ -2673,7 +2677,7 @@ export default function WizardStep2({
 
               {/* Product SAM (Read-Only) */}
               {quotationType !== 'READYMADE' && !isAccessoryType && (
-                <div className="w-24">
+                <div className="sm:col-span-3 min-w-0">
                   <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400 mb-1.5">Product SAM</p>
                   <input
                     type="text"
@@ -2687,7 +2691,7 @@ export default function WizardStep2({
 
               {/* Final SAM Price (Editable) */}
               {quotationType !== 'READYMADE' && !isAccessoryType && (
-                <div className="w-32">
+                <div className="sm:col-span-3 min-w-0">
                   <p className="text-[9px] font-black uppercase tracking-widest text-zinc-500 mb-1.5 font-bold">Final SAM Price (₹)</p>
                   <input
                     type="number"
@@ -2709,7 +2713,7 @@ export default function WizardStep2({
 
               {/* Unit Price (for READYMADE and ACCESSORIES) */}
               {(quotationType === 'READYMADE' || isAccessoryType) && (
-                <div className="w-28">
+                <div className="sm:col-span-6 min-w-0">
                   <p className="text-[9px] font-black uppercase tracking-widest text-[#C82A2B] mb-1.5 font-bold">Unit Price (₹)</p>
                   <input
                     type="number" step="0.01" min="0" placeholder="0.00"
@@ -2720,8 +2724,9 @@ export default function WizardStep2({
                 </div>
               )}
 
-              {/* Quantity Selection Mode (Radio) */}
-              <div className="min-w-[270px] bg-zinc-50 p-2.5 rounded-2xl border border-zinc-200 space-y-2">
+              {/* Quantity Selection + Multi-line Item Description Side-by-Side */}
+              <div className="sm:col-span-12 w-full grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch pt-1">
+                <div className={`${isAccessoryType ? 'lg:col-span-12' : 'lg:col-span-5'} bg-zinc-50 p-3 rounded-2xl border border-zinc-200 space-y-2 flex flex-col justify-between`}>
                 <div className="flex items-center justify-between">
                   <span className="text-[9px] font-black uppercase tracking-widest text-zinc-900">Qty Selection</span>
                   <div className="flex items-center gap-2">
@@ -2822,8 +2827,23 @@ export default function WizardStep2({
                     />
                   </div>
                 )}
-              </div>
+                </div>
 
+                {!isAccessoryType && (
+                  <div className="lg:col-span-7 bg-zinc-50 p-3 rounded-2xl border border-zinc-200 flex flex-col">
+                    <label className="block text-[9px] font-black uppercase tracking-widest text-zinc-700 mb-1.5">
+                      Item Description
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={item.description || ''}
+                      onChange={(e) => patchLine(index, { description: e.target.value })}
+                      placeholder="Enter readymade item description / specification notes..."
+                      className="w-full flex-1 px-3 py-2 text-xs font-semibold border border-zinc-200 rounded-xl text-zinc-900 bg-white focus:outline-none focus:border-[#C82A2B] focus:ring-2 focus:ring-[#C82A2B]/15 resize-y transition-all leading-relaxed"
+                    />
+                  </div>
+                )}
+              </div>
 
             </div>
 
