@@ -323,9 +323,9 @@ export default function FabricSAMConfigPage() {
               <p className="text-[10px] text-zinc-400 mt-1">Click &quot;Add Row&quot; to configure your first rate mapping.</p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="max-h-[calc(100vh-15rem)] min-h-[260px] overflow-auto custom-scrollbar">
               <table className="w-full text-left border-collapse">
-                <thead>
+                <thead className="sticky top-0 z-10 bg-white">
                   <tr className="border-b border-[#C82A2B]/10">
                     <th className="pb-3 text-[10px] font-black text-zinc-400 uppercase tracking-widest pl-2 text-center">Item Category</th>
                     <th className="pb-3 text-[10px] font-black text-zinc-400 uppercase tracking-widest text-center">Width</th>
@@ -470,9 +470,9 @@ export default function FabricSAMConfigPage() {
               <p className="text-[10px] text-zinc-400 mt-1">Click &quot;Add Slab&quot; to define classification markups.</p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="max-h-[calc(100vh-15rem)] min-h-[260px] overflow-auto custom-scrollbar">
               <table className="w-full text-left border-collapse">
-                <thead>
+                <thead className="sticky top-0 z-10 bg-white">
                   <tr className="border-b border-[#C82A2B]/10">
                     <th className="pb-3 text-[10px] font-black text-zinc-400 uppercase tracking-widest pl-2 text-center">Sales Type</th>
                     <th className="pb-3 text-[10px] font-black text-zinc-400 uppercase tracking-widest text-center">Customer Type</th>

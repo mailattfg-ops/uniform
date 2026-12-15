@@ -95,6 +95,12 @@ export default function QuotationDetails({
   const [showFollowUpModal, setShowFollowUpModal] = useState(false);
   const [showAdvancePaymentModal, setShowAdvancePaymentModal] = useState(false);
   const [internalSendTarget, setInternalSendTarget] = useState<{ quote: Quotation; mode: 'final' | 'draft' } | null>(null);
+  const isCustomerView = Boolean(
+    readOnly ||
+    ['school', 'organization', 'organisation', 'entity', 'student', 'member'].includes(
+      String(currentUser?.role || '').toLowerCase()
+    )
+  );
 
   // Activity and follow-up timeline scoped strictly to the currently viewed quotation (no cross-version quote history)
   const timelineActivities = useMemo(() => {
@@ -313,13 +319,13 @@ export default function QuotationDetails({
               divisionName = getCleanDivision(item.size_breakdown.department_name);
             }
 
-            const persons = deptMeta ? deptMeta.persons : Math.ceil(qty / 2);
-            const sets = deptMeta ? deptMeta.sets : 2;
+            const persons = Number(deptMeta?.persons) || 0;
+            const sets = Number(deptMeta?.sets) || 0;
             const divisionLabel = divisionName ? `Division: ${divisionName}` : 'Main Division';
-            const deptHeader = `${divisionLabel} (${persons} Persons × ${sets} Sets)`;
+            const deptHeader = persons > 0 && sets > 0 ? `${divisionLabel} (${persons} Persons × ${sets} Sets)` : divisionLabel;
             
             const designNotes = item.size_breakdown?.design_number || '';
-            const productLine = designNotes ? `* ${pTypeName} - ${designNotes}` : `* ${pTypeName}`;
+            const productLine = pTypeName;
             const itemMat = item.materials || item.size_breakdown?.materials;
             const specLine = formatSpecificationDisplay(itemMat, '');
             
@@ -599,75 +605,6 @@ export default function QuotationDetails({
               </div>
             </div>
           ` : ''}
-
-          <!-- DEPARTMENTS BREAKDOWN SECTION -->
-          ${(() => {
-            const depts = quote.metrics_summary?.departments || [];
-            if (depts.length === 0) return '';
-            
-            const sortOrder = [
-              'Class1', 'Class2', 'Class3', 'Class4', 'Class5', 'Class6',
-              'Class7', 'Class8', 'Class9', 'Class10', 'Class11', 'Class12',
-              'C1', 'C2', 'Corporate'
-            ];
-
-            const sortedDepts = [...depts].sort((a: any, b: any) => {
-              const nameA = (a.name || '').trim();
-              const nameB = (b.name || '').trim();
-              
-              const indexA = sortOrder.indexOf(nameA);
-              const indexB = sortOrder.indexOf(nameB);
-              
-              if (indexA !== -1 && indexB !== -1) {
-                return indexA - indexB;
-              }
-              if (indexA !== -1) return -1;
-              if (indexB !== -1) return 1;
-              
-              return nameA.localeCompare(nameB, undefined, { numeric: true, sensitivity: 'base' });
-            });
-
-            return `
-              <div class="py-8 border-b border-gray-100">
-                <p class="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-4">Target Departments Sizing Breakdown</p>
-                <div class="border border-gray-150 rounded-2xl overflow-hidden shadow-sm max-w-2xl bg-white">
-                  <table class="w-full text-left border-collapse">
-                    <thead>
-                      <tr class="bg-gray-50 border-b border-gray-150 text-[9px] font-black uppercase tracking-widest text-gray-500">
-                        <th class="py-3 px-4">Department Name</th>
-                        <th class="py-3 px-4">Division</th>
-                        <th class="py-3 px-4 text-center">No. of Persons</th>
-                        <th class="py-3 px-4 text-center">Sets per Person</th>
-                        <th class="py-3 px-4 text-center font-mono">Total Qty</th>
-                      </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-100 font-semibold text-xs text-gray-650">
-                      ${sortedDepts.map((dept: any) => `
-                        <tr class="hover:bg-gray-50/50 transition-colors">
-                          <td class="py-3 px-4 font-black text-gray-800">${dept.name}</td>
-                          <td class="py-3 px-4 text-gray-400">${dept.division || '—'}</td>
-                          <td class="py-3 px-4 text-right">${dept.persons}</td>
-                          <td class="py-3 px-4 text-right">${dept.sets}</td>
-                          <td class="py-3 px-4 text-right font-black text-[#C82A2B]">${dept.persons * dept.sets}</td>
-                        </tr>
-                      `).join('')}
-                      <!-- Total Row -->
-                      <tr class="bg-gray-50/30 border-t border-gray-150 text-[10px] font-black uppercase text-gray-800">
-                        <td class="py-3 px-4" colspan="2">Total</td>
-                        <td class="py-3 px-4 text-right">
-                          ${depts.reduce((sum: number, d: any) => sum + (d.persons || 0), 0)}
-                        </td>
-                        <td class="py-3 px-4"></td>
-                        <td class="py-3 px-4 text-right text-[#C82A2B]">
-                          ${depts.reduce((sum: number, d: any) => sum + ((d.persons || 0) * (d.sets || 0)), 0)}
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            `;
-          })()}
 
           <!-- SPECIFICATIONS TABLE -->
           <div class="page-break-before py-8" style="page-break-before: always; break-before: page;">
@@ -1054,9 +991,9 @@ export default function QuotationDetails({
 
 
         {/* TWO COLUMN DETAILS GRID */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
           {/* PRIMARY VARIABLES */}
-          <div className="md:col-span-2 space-y-6">
+          <div className="xl:col-span-8 space-y-6 min-w-0">
             {/* CORE SPECS CARD */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <Card className="p-6 border border-zinc-100 rounded-2xl bg-zinc-50/50">
@@ -1193,22 +1130,127 @@ export default function QuotationDetails({
                 </p>
               </div>
             )}
+          </div>
+
+          {/* REVENUE STATISTICS CARD */}
+          <Card className="xl:col-span-4 p-6 border border-[#C82A2B]/20 bg-[#FFF1F1] rounded-[2rem] flex flex-col justify-between">
+            <div className="space-y-4">
+              <div className="flex items-center gap-2 text-zinc-900">
+                <Scale size={18} />
+                <h4 className="text-xs font-black uppercase tracking-widest">Financial Audit</h4>
+              </div>
+
+              <div className="space-y-1 divide-y divide-zinc-200/50 text-xs font-semibold">
+                <div className="flex items-baseline justify-between gap-2 py-2 text-zinc-500">
+                  <span>Total Entities</span>
+                  <span className="text-zinc-900 font-black shrink-0">{selectedQuotation.metrics_summary?.total_entities || 0} Items</span>
+                </div>
+                <div className="flex items-baseline justify-between gap-2 py-2 text-zinc-500">
+                  <span>Accumulated Expenses</span>
+                  <span className="font-mono text-zinc-900 shrink-0">₹{Number(selectedQuotation.estimated_expenses).toFixed(2)}</span>
+                </div>
+                <div className="flex items-baseline justify-between gap-2 py-2 text-zinc-500">
+                  <span>Profit Margin</span>
+                  <span className="font-mono text-green-600 shrink-0">+{selectedQuotation.profit_margin_percent}%</span>
+                </div>
+                <div className="flex items-baseline justify-between gap-2 py-2 text-zinc-500">
+                  <span>Subtotal (Pre-Tax)</span>
+                  <span className="font-mono text-zinc-900 font-black shrink-0">₹{pricing.subtotal.toFixed(2)}</span>
+                </div>
+                {pricing.gstRate > 0 && (selectedQuotation.metrics_summary?.is_b2b || (selectedQuotation.organizations as any)?.is_b2b || selectedQuotation.metrics_summary?.customer_gstin) ? (
+                  <>
+                    <div className="flex items-baseline justify-between gap-2 py-1.5 text-zinc-500 text-[11px] pl-2">
+                      <span>CGST ({(pricing.gstRate / 2)}%)</span>
+                      <span className="font-mono text-zinc-600 shrink-0">₹{(pricing.gstValue / 2).toFixed(2)}</span>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-2 py-1.5 text-zinc-500 text-[11px] pl-2">
+                      <span>SGST ({(pricing.gstRate / 2)}%)</span>
+                      <span className="font-mono text-zinc-600 shrink-0">₹{(pricing.gstValue / 2).toFixed(2)}</span>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-2 py-2 text-red-500 font-bold">
+                      <span>Total GST ({pricing.gstRate}%)</span>
+                      <span className="font-mono font-black shrink-0">₹{pricing.gstValue.toFixed(2)}</span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex items-baseline justify-between gap-2 py-2 text-red-500">
+                    <span>GST Tax ({pricing.gstRate}%)</span>
+                    <span className="font-mono font-black shrink-0">₹{pricing.gstValue.toFixed(2)}</span>
+                  </div>
+                )}
+                <div className="flex items-baseline justify-between gap-2 py-2 text-zinc-500">
+                  <span>Retail / Item (Pre-Tax)</span>
+                  <span className="font-mono text-[#C82A2B] font-black shrink-0">
+                    ₹{(Number(pricing.subtotal) / (selectedQuotation.metrics_summary?.total_entities || 1)).toFixed(2)}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="border-t border-zinc-200 pt-4 mt-5">
+              <p className="text-[10px] font-black uppercase tracking-widest text-[#C82A2B]/70">
+                Total Contract Value (With GST)
+              </p>
+              <p className="text-2xl font-black italic tracking-tight text-[#C82A2B] font-mono mt-1 break-words">
+                ₹{Number(pricing.finalValue).toLocaleString(undefined, {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </p>
+            </div>
+
+            {/* Advance Payment Block for Approved Quotations */}
+            {selectedQuotation.status === 'Approved' && (
+              <div className="border-t border-emerald-200/80 pt-4 mt-4 bg-emerald-50/60 p-4 rounded-2xl border border-emerald-200 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div>
+                    <span className="text-[10px] font-black uppercase text-emerald-800 tracking-wider flex items-center gap-1">
+                      <CreditCard size={12} /> Advance Payment Status
+                    </span>
+                    <div className="flex items-center gap-3 text-xs font-mono mt-1">
+                      <span className="text-zinc-600">Paid: <strong className="text-emerald-700 font-bold">₹{parseFloat(String(selectedQuotation.paid_amount || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></span>
+                      <span className="text-zinc-300">•</span>
+                      <span className="text-zinc-600">Balance: <strong className="text-amber-700 font-bold">₹{Math.max(0, Number(pricing.finalValue) - parseFloat(String(selectedQuotation.paid_amount || 0))).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></span>
+                    </div>
+                  </div>
+                  {parseFloat(String(selectedQuotation.paid_amount || 0)) <= 0 ? (
+                    <Button
+                      onClick={() => setShowAdvancePaymentModal(true)}
+                      className="flex items-center gap-1.5 bg-[#C82A2B] hover:bg-[#A81D1E] text-white rounded-xl py-2 px-3 text-xs font-black uppercase tracking-wider shadow-md shrink-0 h-8 cursor-pointer"
+                    >
+                      <CreditCard size={12} />
+                      <span>Record Advance</span>
+                    </Button>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300">
+                      <CheckCircle2 size={12} className="text-emerald-700" />
+                      <span>Advance Received</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+          </Card>
+        </div>
+
+        {/* FULL-WIDTH TABLES BELOW HEADER & FINANCIAL AUDIT */}
+        <div className="w-full space-y-6">
 
             {/* PRODUCT ITEMS TABLE (FOR MANUAL MODE) OR SIZING MAP */}
             {selectedQuotation.items && selectedQuotation.items.some((item: any) => item.size_breakdown?.is_manual) ? (
               <div className="space-y-3">
                 <h4 className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Product Lines Breakdown</h4>
-                <div className="border border-zinc-150 rounded-2xl overflow-hidden text-xs bg-white shadow-sm">
+                <div className="border border-zinc-200 rounded-2xl overflow-x-auto text-xs bg-white shadow-sm">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="bg-zinc-50 text-[9px] font-black uppercase tracking-widest text-zinc-900 border-b border-zinc-100">
-                        <th className="p-3 text-center">Product Type</th>
-                        <th className="p-3 text-center">Fabric Options</th>
-                        <th className="p-3 text-center">SAM Cost</th>
-                        <th className="p-3 text-center">Design Number</th>
-                        <th className="p-3 text-center">Quantity</th>
-                        <th className="p-3 text-center">Unit Price</th>
-                        <th className="p-3 text-center">Total Price</th>
+                      <tr className="bg-zinc-50 text-[9px] font-black uppercase tracking-widest text-zinc-700 border-b border-zinc-200">
+                        <th className="p-3 text-left">Product Type</th>
+                        <th className="p-3 text-left">Fabric Options</th>
+                        <th className="p-3 text-right whitespace-nowrap">SAM Cost</th>
+                        <th className="p-3 text-center whitespace-nowrap">Design No</th>
+                        <th className="p-3 text-right whitespace-nowrap">Qty</th>
+                        <th className="p-3 text-right whitespace-nowrap">Unit Price</th>
+                        <th className="p-3 text-right whitespace-nowrap">Total Price</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-100 font-semibold text-zinc-600">
@@ -1247,15 +1289,14 @@ export default function QuotationDetails({
                                 divisionName = getCleanDivision(item.size_breakdown.department_name);
                               }
 
-                              const persons = deptMeta ? deptMeta.persons : Math.ceil(qty / 2);
-                              const sets = deptMeta ? deptMeta.sets : 2;
+                              const persons = Number(deptMeta?.persons) || 0;
+                              const sets = Number(deptMeta?.sets) || 0;
                               const divisionLabel = divisionName ? `Division: ${divisionName}` : 'Main Division';
-                              const deptHeader = `${divisionLabel} (${persons} Persons × ${sets} Sets)`;
+                              const deptHeader = persons > 0 && sets > 0 ? `${divisionLabel} (${persons} Persons × ${sets} Sets)` : divisionLabel;
 
-                              const designNotes = item.size_breakdown?.design_number || '';
                               const selectedSize = item.size_breakdown?.selected_size;
-                              const sizeLabel = selectedSize ? ` (Size: ${selectedSize})` : '';
-                              const productLine = designNotes ? `* ${pTypeName}${sizeLabel} - ${designNotes}` : `* ${pTypeName}${sizeLabel}`;
+                              const sizeLabel = selectedSize ? ` (${selectedSize})` : '';
+                              const productLine = `${pTypeName}${sizeLabel}`;
                               
                               const fabricId = item.size_breakdown?.fabric_id;
                               const fabric = fabricsList.find((f: any) => String(f.id) === String(fabricId));
@@ -1290,13 +1331,11 @@ export default function QuotationDetails({
                               const fabricStyleJSX = (
                                 <div className="space-y-1 py-1 text-left text-xs">
                                   {fabricId ? (
-                                    <div>
-                                      <div className="flex items-center gap-1.5">
-                                        <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[9px] font-black uppercase tracking-wider border border-amber-200/60">FAB(M)</span>
-                                        <span className="font-bold text-zinc-700">{getFabricTitle(fabric)}</span>
-                                      </div>
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[9px] font-black uppercase tracking-wider border border-amber-200/60 shrink-0">FAB(M)</span>
+                                      <span className="font-bold text-zinc-700">{getFabricTitle(fabric)}</span>
                                       {item.size_breakdown?.main_fabric_meters && (
-                                        <span className="text-[10px] text-zinc-400 pl-1">{item.size_breakdown.main_fabric_meters}m</span>
+                                        <span className="text-[10px] text-zinc-400 whitespace-nowrap">· {item.size_breakdown.main_fabric_meters}m</span>
                                       )}
                                     </div>
                                   ) : null}
@@ -1329,23 +1368,34 @@ export default function QuotationDetails({
                               );
 
                               const designNum = item.size_breakdown?.product_design_number || item.size_breakdown?.design_number || '—';
-                              const sam = item.size_breakdown?.sam_value ? `₹ ${Number(item.size_breakdown.sam_value).toFixed(2)}` : 'N/A';
+                              const samVal = item.size_breakdown?.final_sam_price ?? item.size_breakdown?.sam_value;
+                              const sam = samVal ? `₹ ${Number(samVal).toFixed(2)}` : 'N/A';
+                              const initialSam = item.size_breakdown?.initial_sam_price !== undefined ? Number(item.size_breakdown.initial_sam_price) : null;
                               const price = Number(item.unit_price) || 0;
+                              const initialPrice = item.size_breakdown?.initial_price !== undefined ? Number(item.size_breakdown.initial_price) : null;
                               const total = Number(item.total_price) || 0;
 
                               return (
                                 <tr key={`${cleanDeptName}-${item.id || idx}`} className="hover:bg-zinc-50/50 bg-white">
-                                  <td className="p-3">{firstCellJSX}</td>
-                                  <td className="p-3">{fabricStyleJSX}</td>
-                                  <td className="p-3 font-mono">
-                                    {sam}
+                                  <td className="p-3 align-top">{firstCellJSX}</td>
+                                  <td className="p-3 align-top">{fabricStyleJSX}</td>
+                                  <td className="p-3 text-right font-mono whitespace-nowrap align-top">
+                                    {!isCustomerView && initialSam !== null && samVal && Math.abs(initialSam - Number(samVal)) > 0.005 && (
+                                      <div className="text-[10px] text-zinc-400">Initial: ₹{initialSam.toFixed(2)}</div>
+                                    )}
+                                    <div>{sam}</div>
                                   </td>
-                                  <td className="p-3 text-zinc-550 text-xs">
+                                  <td className="p-3 text-center text-zinc-600 text-xs font-mono whitespace-nowrap align-top">
                                     {designNum}
                                   </td>
-                                  <td className="p-3 text-right font-black">{qty}</td>
-                                  <td className="p-3 text-right font-mono">₹{price.toFixed(2)}</td>
-                                  <td className="p-3 text-right font-black text-[#C82A2B] font-mono">₹{total.toFixed(2)}</td>
+                                  <td className="p-3 text-right font-black whitespace-nowrap align-top">{qty}</td>
+                                  <td className="p-3 text-right font-mono whitespace-nowrap align-top">
+                                    {!isCustomerView && initialPrice !== null && initialPrice > 0 && Math.abs(initialPrice - price) > 0.005 && (
+                                      <div className="text-[10px] text-zinc-400">Initial: ₹{initialPrice.toFixed(2)}</div>
+                                    )}
+                                    <div>₹{price.toFixed(2)}</div>
+                                  </td>
+                                  <td className="p-3 text-right font-black text-[#C82A2B] font-mono whitespace-nowrap align-top">₹{total.toFixed(2)}</td>
                                 </tr>
                               );
                             })
@@ -1386,8 +1436,11 @@ export default function QuotationDetails({
                             );
 
                             const designNum = item.size_breakdown?.product_design_number || item.size_breakdown?.design_number || '—';
-                            const sam = item.size_breakdown?.sam_value ? `₹ ${Number(item.size_breakdown.sam_value).toFixed(2)}` : 'N/A';
+                            const samVal = item.size_breakdown?.final_sam_price ?? item.size_breakdown?.sam_value;
+                            const sam = samVal ? `₹ ${Number(samVal).toFixed(2)}` : 'N/A';
+                            const initialSam = item.size_breakdown?.initial_sam_price !== undefined ? Number(item.size_breakdown.initial_sam_price) : null;
                             const price = Number(item.unit_price) || 0;
+                            const initialPrice = item.size_breakdown?.initial_price !== undefined ? Number(item.size_breakdown.initial_price) : null;
                             const total = Number(item.total_price) || 0;
 
                             return (
@@ -1395,7 +1448,10 @@ export default function QuotationDetails({
                                 <td className="p-3">{firstCellJSX}</td>
                                 <td className="p-3">{fabricStyleJSX}</td>
                                 <td className="p-3 font-mono">
-                                  {sam}
+                                  {!isCustomerView && initialSam !== null && samVal && Math.abs(initialSam - Number(samVal)) > 0.005 && (
+                                    <div className="text-[10px] text-zinc-400">Initial: ₹{initialSam.toFixed(2)}</div>
+                                  )}
+                                  <div>{sam}</div>
                                 </td>
                                 <td className="p-3">
                                   {item.size_breakdown?.product_design_number ? (
@@ -1406,7 +1462,12 @@ export default function QuotationDetails({
                                   ) : '—'}
                                 </td>
                                 <td className="p-3 text-right font-black">{item.quantity}</td>
-                                <td className="p-3 text-right font-mono">₹{price.toFixed(2)}</td>
+                                <td className="p-3 text-right font-mono">
+                                  {!isCustomerView && initialPrice !== null && initialPrice > 0 && Math.abs(initialPrice - price) > 0.005 && (
+                                    <div className="text-[10px] text-zinc-400">Initial: ₹{initialPrice.toFixed(2)}</div>
+                                  )}
+                                  <div>₹{price.toFixed(2)}</div>
+                                </td>
                                 <td className="p-3 text-right font-black text-[#C82A2B] font-mono">₹{total.toFixed(2)}</td>
                               </tr>
                             );
@@ -1435,7 +1496,7 @@ export default function QuotationDetails({
             {selectedQuotation.metrics_summary?.separate_fabrics && selectedQuotation.metrics_summary.separate_fabrics.length > 0 && (
               <div className="space-y-3 pt-4">
                 <h4 className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Separate Fabric Materials Supplied</h4>
-                <div className="border border-zinc-150 rounded-2xl overflow-hidden text-xs bg-white shadow-sm max-w-2xl">
+                <div className="border border-zinc-200 rounded-2xl overflow-x-auto text-xs bg-white shadow-sm">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="bg-zinc-50 text-[9px] font-black uppercase tracking-widest text-zinc-900 border-b border-zinc-100">
@@ -1468,148 +1529,6 @@ export default function QuotationDetails({
               </div>
             )}
 
-            {/* DEPARTMENTS BREAKDOWN TABLE */}
-            {selectedQuotation.metrics_summary?.departments && selectedQuotation.metrics_summary.departments.length > 0 && (
-              <div className="space-y-3 pt-4">
-                <h4 className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Departments Included</h4>
-                <div className="border border-zinc-150 rounded-2xl overflow-hidden text-xs bg-white shadow-sm max-w-2xl">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-zinc-50 text-[9px] font-black uppercase tracking-widest text-zinc-900 border-b border-zinc-100">
-                        <th className="p-3 pl-4 text-center">Department Name</th>
-                        <th className="p-3 text-center">Division</th>
-                        <th className="p-3 text-center">No. of Persons</th>
-                        <th className="p-3 text-center">Sets / Person</th>
-                        <th className="p-3 text-center pr-4">Total Qty</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-zinc-100 font-semibold text-zinc-650">
-                      {selectedQuotation.metrics_summary.departments.map((dept: any, idx: number) => (
-                        <tr key={idx} className="hover:bg-zinc-50/50 transition-colors">
-                          <td className="p-3 pl-4 font-black text-zinc-900">{dept.name}</td>
-                          <td className="p-3 text-zinc-400">{dept.division || '—'}</td>
-                          <td className="p-3 text-right">{dept.persons}</td>
-                          <td className="p-3 text-right">{dept.sets}</td>
-                          <td className="p-3 text-right font-black text-[#C82A2B] pr-4">{dept.persons * dept.sets}</td>
-                        </tr>
-                      ))}
-                      {/* Total Row */}
-                      <tr className="bg-zinc-50/50 border-t border-zinc-250/60 text-[10px] font-black uppercase text-zinc-900">
-                        <td className="p-3 pl-4" colSpan={2}>Total</td>
-                        <td className="p-3 text-right">
-                          {selectedQuotation.metrics_summary.departments.reduce((sum: number, d: any) => sum + (d.persons || 0), 0)}
-                        </td>
-                        <td className="p-3"></td>
-                        <td className="p-3 text-right text-[#C82A2B] pr-4">
-                          {selectedQuotation.metrics_summary.departments.reduce((sum: number, d: any) => sum + ((d.persons || 0) * (d.sets || 0)), 0)}
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* REVENUE STATISTICS CARD */}
-          <Card className="p-8 border border-[#C82A2B]/20 bg-[#FFF1F1] rounded-[2.5rem] flex flex-col justify-between">
-            <div className="space-y-4">
-              <div className="flex items-center gap-2 text-zinc-900">
-                <Scale size={18} />
-                <h4 className="text-xs font-black uppercase tracking-widest">Financial Audit</h4>
-              </div>
-
-              <div className="space-y-3 divide-y divide-zinc-200/50 text-sm font-semibold">
-                <div className="flex justify-between py-2 text-zinc-500">
-                  <span>Total Entities Quantity:</span>
-                  <span className="text-zinc-900 font-black">{selectedQuotation.metrics_summary?.total_entities || 0} Items</span>
-                </div>
-                <div className="flex justify-between py-2 text-zinc-500">
-                  <span>Accumulated Expenses:</span>
-                  <span className="font-mono text-zinc-900">₹{Number(selectedQuotation.estimated_expenses).toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between py-2 text-zinc-500">
-                  <span>Profit Markup Margin:</span>
-                  <span className="font-mono text-green-600">+{selectedQuotation.profit_margin_percent}%</span>
-                </div>
-                <div className="flex justify-between py-2 text-zinc-500">
-                  <span>Subtotal (Pre-Tax):</span>
-                  <span className="font-mono text-zinc-900 font-black">₹{pricing.subtotal.toFixed(2)}</span>
-                </div>
-                {pricing.gstRate > 0 && (selectedQuotation.metrics_summary?.is_b2b || (selectedQuotation.organizations as any)?.is_b2b || selectedQuotation.metrics_summary?.customer_gstin) ? (
-                  <>
-                    <div className="flex justify-between py-1 text-zinc-500 text-xs pl-2">
-                      <span>CGST ({(pricing.gstRate / 2)}%):</span>
-                      <span className="font-mono text-zinc-600">₹{(pricing.gstValue / 2).toFixed(2)}</span>
-                    </div>
-                    <div className="flex justify-between py-1 text-zinc-500 text-xs pl-2">
-                      <span>SGST ({(pricing.gstRate / 2)}%):</span>
-                      <span className="font-mono text-zinc-600">₹{(pricing.gstValue / 2).toFixed(2)}</span>
-                    </div>
-                    <div className="flex justify-between py-2 text-zinc-500 text-red-500 font-bold">
-                      <span>Total GST Tax ({pricing.gstRate}%):</span>
-                      <span className="font-mono font-black">₹{pricing.gstValue.toFixed(2)}</span>
-                    </div>
-                  </>
-                ) : (
-                  <div className="flex justify-between py-2 text-zinc-500 text-red-500">
-                    <span>GST Tax ({pricing.gstRate}%):</span>
-                    <span className="font-mono font-black">₹{pricing.gstValue.toFixed(2)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between py-2 text-zinc-500">
-                  <span>Suggested Retail/Item (Pre-Tax):</span>
-                  <span className="font-mono text-[#C82A2B] font-black">
-                    ₹{(Number(pricing.subtotal) / (selectedQuotation.metrics_summary?.total_entities || 1)).toFixed(2)}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="border-t border-zinc-200 pt-4 mt-6">
-              <p className="text-[10px] font-black uppercase tracking-widest text-[#C82A2B] opacity-60 font-black">
-                Total Contract Value (With GST)
-              </p>
-              <p className="text-4xl font-black italic tracking-tighter text-[#C82A2B] font-mono mt-1">
-                ₹{Number(pricing.finalValue).toLocaleString(undefined, {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </p>
-            </div>
-
-            {/* Advance Payment Block for Approved Quotations */}
-            {selectedQuotation.status === 'Approved' && (
-              <div className="border-t border-emerald-200/80 pt-4 mt-4 bg-emerald-50/60 p-4 rounded-2xl border border-emerald-200 space-y-2">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div>
-                    <span className="text-[10px] font-black uppercase text-emerald-800 tracking-wider flex items-center gap-1">
-                      <CreditCard size={12} /> Advance Payment Status
-                    </span>
-                    <div className="flex items-center gap-3 text-xs font-mono mt-1">
-                      <span className="text-zinc-600">Paid: <strong className="text-emerald-700 font-bold">₹{parseFloat(String(selectedQuotation.paid_amount || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></span>
-                      <span className="text-zinc-300">•</span>
-                      <span className="text-zinc-600">Balance: <strong className="text-amber-700 font-bold">₹{Math.max(0, Number(pricing.finalValue) - parseFloat(String(selectedQuotation.paid_amount || 0))).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></span>
-                    </div>
-                  </div>
-                  {parseFloat(String(selectedQuotation.paid_amount || 0)) <= 0 ? (
-                    <Button
-                      onClick={() => setShowAdvancePaymentModal(true)}
-                      className="flex items-center gap-1.5 bg-[#C82A2B] hover:bg-[#A81D1E] text-white rounded-xl py-2 px-3 text-xs font-black uppercase tracking-wider shadow-md shrink-0 h-8 cursor-pointer"
-                    >
-                      <CreditCard size={12} />
-                      <span>Record Advance</span>
-                    </Button>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300">
-                      <CheckCircle2 size={12} className="text-emerald-700" />
-                      <span>Advance Received</span>
-                    </span>
-                  )}
-                </div>
-              </div>
-            )}
-          </Card>
         </div>
 
         {/* FOLLOW-UP COMMUNICATIONS & MANUAL LOGS (Current Quotation Only) */}

@@ -585,9 +585,9 @@ export default function InvoicesPage() {
           </span>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="max-h-[calc(100vh-15rem)] min-h-[300px] overflow-auto custom-scrollbar">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#9E1B1D]/5 text-zinc-900 font-black uppercase text-[10px] tracking-wider border-b border-zinc-200">
+            <thead className="sticky top-0 z-10 bg-zinc-50 text-zinc-900 font-black uppercase text-[10px] tracking-wider border-b border-zinc-200">
               <tr>
                 <th className="px-5 py-3.5 text-center align-middle">Invoice Date</th>
                 <th className="px-5 py-3.5 text-center">Invoice No</th>

@@ -30,6 +30,8 @@ interface ItemLinesTableProps {
   setIsTaxInclusive?: (val: boolean) => void;
   gstPercent?: string;
   setGstPercent?: (val: string) => void;
+  extraCharges?: { label: string; quantity: string; rate: string; type?: 'product' | 'service' }[];
+  setExtraCharges?: React.Dispatch<React.SetStateAction<{ label: string; quantity: string; rate: string; type?: 'product' | 'service' }[]>>;
 }
 
 const KIND_OPTIONS: { kind: ItemKind; label: string; hint: string; icon: React.ReactNode }[] = [
@@ -65,6 +67,8 @@ export default function ItemLinesTable({
   setIsTaxInclusive,
   gstPercent = '5',
   setGstPercent,
+  extraCharges = [],
+  setExtraCharges,
 }: ItemLinesTableProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -137,70 +141,53 @@ export default function ItemLinesTable({
     },
     { base: 0, tax: 0, total: 0 }
   );
-  const grandBaseTotal = grandTotals.base;
-  const grandTaxTotal = grandTotals.tax;
-  const grandTotalWithTax = grandTotals.total;
+  const extraGstRate = parseFloat(gstPercent) || 0;
+  const extraTotals = extraCharges.reduce(
+    (acc, ec) => {
+      const q = parseFloat(ec.quantity || '1') || 0;
+      const r = parseFloat(ec.rate || '0') || 0;
+      const entered = q * r;
+      if (entered <= 0) return acc;
+      const { base, tax, total } = computeLine(entered, extraGstRate);
+      acc.base += base;
+      acc.tax += tax;
+      acc.total += total;
+      return acc;
+    },
+    { base: 0, tax: 0, total: 0 }
+  );
+
+  const grandBaseTotal = grandTotals.base + extraTotals.base;
+  const grandTaxTotal = grandTotals.tax + extraTotals.tax;
+  const grandTotalWithTax = grandTotals.total + extraTotals.total;
 
   return (
     <div className="space-y-4">
-      {(setGstPercent || setIsTaxInclusive) && (
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          {setGstPercent ? (
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <div className="flex flex-col">
-                <span className="text-[10px] font-black text-zinc-700 uppercase tracking-wider">
-                  GST Tax Slab (%)
-                </span>
-                <span className="text-[9px] font-semibold text-zinc-400">
-                  Applies to Extra Charges (item lines use HSN/custom %)
-                </span>
-              </div>
-              <div className="flex bg-zinc-100 border border-zinc-200 p-1 rounded-xl w-fit shrink-0">
-                {['0', '5', '12', '18', '28'].map((slab) => (
-                  <button
-                    key={slab}
-                    type="button"
-                    onClick={() => setGstPercent(slab)}
-                    className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
-                      (gstPercent || '5') === slab
-                        ? 'bg-[#C82A2B] text-white shadow-xs'
-                        : 'text-zinc-500 hover:text-zinc-800'
-                    }`}
-                  >
-                    {slab}%
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : <div />}
-
-          {setIsTaxInclusive && (
-            <div className="flex items-center gap-3 flex-wrap ml-auto">
-              <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">
-                {isTaxInclusive ? 'Prices include GST' : 'GST added on top'}
-              </span>
-              <div className="flex bg-zinc-100 border border-zinc-200 p-1 rounded-xl w-fit shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setIsTaxInclusive(false)}
-                  className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
-                    !isTaxInclusive ? 'bg-[#C82A2B] text-white shadow-xs' : 'text-zinc-500 hover:text-zinc-800'
-                  }`}
-                >
-                  Tax Exclusive
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsTaxInclusive(true)}
-                  className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
-                    isTaxInclusive ? 'bg-[#C82A2B] text-white shadow-xs' : 'text-zinc-500 hover:text-zinc-800'
-                  }`}
-                >
-                  Tax Inclusive
-                </button>
-              </div>
-            </div>
-          )}
+      {setIsTaxInclusive && (
+        <div className="flex items-center justify-end gap-3 flex-wrap">
+          <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">
+            {isTaxInclusive ? 'Prices include GST' : 'GST added on top'}
+          </span>
+          <div className="flex bg-zinc-100 border border-zinc-200 p-1 rounded-xl w-fit shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsTaxInclusive(false)}
+              className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                !isTaxInclusive ? 'bg-[#C82A2B] text-white shadow-xs' : 'text-zinc-500 hover:text-zinc-800'
+              }`}
+            >
+              Tax Exclusive
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsTaxInclusive(true)}
+              className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                isTaxInclusive ? 'bg-[#C82A2B] text-white shadow-xs' : 'text-zinc-500 hover:text-zinc-800'
+              }`}
+            >
+              Tax Inclusive
+            </button>
+          </div>
         </div>
       )}
 
@@ -284,6 +271,13 @@ export default function ItemLinesTable({
                       </div>
                     </td>
                     <td className="p-3">
+                      {l.item.size_breakdown?.initial_price !== undefined &&
+                        Number(l.item.size_breakdown.initial_price) > 0 &&
+                        Math.abs(Number(l.item.size_breakdown.initial_price) - (parseFloat(l.item.price) || 0)) > 0.005 && (
+                        <div className="text-[10px] font-mono text-zinc-400 text-right mb-0.5">
+                          Initial: ₹{Number(l.item.size_breakdown.initial_price).toFixed(2)}
+                        </div>
+                      )}
                       <input
                         type="number"
                         min="0"
@@ -356,23 +350,106 @@ export default function ItemLinesTable({
               })
             )}
           </tbody>
-          {lines.length > 0 && (
-            <tfoot>
-              <tr className="bg-zinc-50 border-t border-zinc-200">
-                <td colSpan={4} className="p-3 text-right text-[10px] font-black uppercase tracking-widest text-zinc-500">
-                  Subtotal (Taxable: ₹{grandBaseTotal.toFixed(2)})
-                </td>
-                <td className="p-3 text-right font-mono text-xs font-black text-zinc-700">
-                  ₹{grandTaxTotal.toFixed(2)}
-                </td>
-                <td className="p-3 text-right font-mono text-sm font-black text-[#C82A2B]">
-                  ₹{grandTotalWithTax.toFixed(2)}
-                </td>
-                <td />
-              </tr>
-            </tfoot>
-          )}
         </table>
+
+        {/* EXTRA CHARGES (JUST BEFORE SUBTOTAL) */}
+        {setExtraCharges && (
+          <div className="border-t border-zinc-200 bg-zinc-50/40 px-4 py-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-widest text-zinc-700">
+                Extra Charges
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setExtraCharges((prev) => [
+                    ...prev,
+                    { label: '', quantity: '1', rate: '0', type: 'product' },
+                  ])
+                }
+                className="px-2.5 py-1 bg-[#FFF1F1] hover:bg-red-100 text-[#C82A2B] rounded-lg font-black uppercase tracking-widest text-[9px] transition-all cursor-pointer"
+              >
+                + Add Extra Charge
+              </button>
+            </div>
+
+            {extraCharges.length > 0 && (
+              <div className="space-y-1.5">
+                {extraCharges.map((ec, idx) => (
+                  <div
+                    key={idx}
+                    className="grid grid-cols-[minmax(0,1fr)_8.5rem_2.25rem] gap-2 items-center"
+                  >
+                    <input
+                      type="text"
+                      placeholder="Charge Name (e.g. Packing, Delivery)"
+                      value={ec.label}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setExtraCharges((prev) =>
+                          prev.map((row, i) => (i === idx ? { ...row, label: val } : row))
+                        );
+                      }}
+                      className="w-full px-3 py-1.5 text-xs font-semibold border border-zinc-200 rounded-xl text-zinc-900 focus:outline-none focus:border-[#C82A2B] bg-white transition-all"
+                    />
+                    <div className="relative">
+                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-zinc-400">
+                        ₹
+                      </span>
+                      <input
+                        type="number"
+                        placeholder="0"
+                        value={ec.rate}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setExtraCharges((prev) =>
+                            prev.map((row, i) =>
+                              i === idx ? { ...row, quantity: '1', rate: val } : row
+                            )
+                          );
+                        }}
+                        className="w-full pl-6 pr-2.5 py-1.5 text-xs font-bold font-mono border border-zinc-200 rounded-xl text-zinc-900 text-right focus:outline-none focus:border-[#C82A2B] bg-white transition-all"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExtraCharges((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      title="Remove this charge"
+                      aria-label="Remove this charge"
+                      className="w-8 h-8 flex items-center justify-center text-red-400 bg-white hover:text-white hover:bg-red-500 rounded-lg border border-red-100 transition-all cursor-pointer"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {(lines.length > 0 || extraTotals.total > 0) && (
+          <div className="bg-zinc-50 border-t border-zinc-200 px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+            <span className="text-[10px] font-black uppercase tracking-widest text-zinc-500">
+              Subtotal
+            </span>
+            <div className="flex flex-wrap items-center gap-5">
+              <div className="text-right">
+                <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-400 block">Taxable</span>
+                <span className="font-mono text-xs font-black text-zinc-800">₹{grandBaseTotal.toFixed(2)}</span>
+              </div>
+              <div className="text-right">
+                <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-400 block">Total Tax</span>
+                <span className="font-mono text-xs font-black text-zinc-700">₹{grandTaxTotal.toFixed(2)}</span>
+              </div>
+              <div className="text-right pl-3 border-l border-zinc-200">
+                <span className="text-[9px] font-bold uppercase tracking-wider text-[#C82A2B] block">Total</span>
+                <span className="font-mono text-sm font-black text-[#C82A2B]">₹{grandTotalWithTax.toFixed(2)}</span>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
       {/* CUSTOM QUOTATION INPUT CARD */}
       <div className="bg-gradient-to-r from-zinc-50 via-white to-zinc-50 border-2 border-zinc-200 hover:border-[#C82A2B]/40 rounded-2xl p-5 shadow-sm space-y-3 transition-colors">

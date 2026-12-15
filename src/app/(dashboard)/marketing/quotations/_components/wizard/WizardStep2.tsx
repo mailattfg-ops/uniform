@@ -501,6 +501,8 @@ interface WizardStep2Props {
   onOpenSetFabricDraftsModal?: () => void;
   setFabricDraftsCount?: number;
   setFabricImportTick?: number;
+  extraCharges?: { label: string; quantity: string; rate: string; type?: 'product' | 'service' }[];
+  setExtraCharges?: React.Dispatch<React.SetStateAction<{ label: string; quantity: string; rate: string; type?: 'product' | 'service' }[]>>;
 }
 
 export default function WizardStep2({
@@ -540,6 +542,8 @@ export default function WizardStep2({
   onOpenSetFabricDraftsModal,
   setFabricDraftsCount = 0,
   setFabricImportTick = 0,
+  extraCharges = [],
+  setExtraCharges,
 }: WizardStep2Props) {
 
   // Master Items (Garment Items & Specifications from Art Number Hub)
@@ -1916,8 +1920,8 @@ export default function WizardStep2({
   };
 
   // Shared select style
-  const selectCls = "w-full px-2.5 py-2 text-xs font-semibold border border-zinc-200 rounded-xl text-zinc-900 focus:outline-none focus:border-[#C82A2B] focus:ring-1 focus:ring-[#C82A2B]/20 bg-white transition-all";
-  const inputCls = "px-2.5 py-2 text-xs font-bold border border-zinc-200 rounded-xl text-zinc-900 focus:outline-none focus:border-[#C82A2B] focus:ring-1 focus:ring-[#C82A2B]/20 text-center transition-all w-full disabled:opacity-40 disabled:cursor-not-allowed";
+  const selectCls = "w-full h-9 px-2.5 text-xs font-medium border border-zinc-300 rounded-lg text-zinc-900 focus:outline-none focus:border-[#C82A2B] bg-white transition-colors";
+  const inputCls = "h-9 px-2.5 text-xs font-semibold border border-zinc-300 rounded-lg text-zinc-900 focus:outline-none focus:border-[#C82A2B] text-center bg-white transition-colors w-full disabled:opacity-50 disabled:cursor-not-allowed";
 
   const renderManualItemCard = (item: ManualItem, index: number) => {
     const {
@@ -2038,23 +2042,23 @@ export default function WizardStep2({
       <div key={item.id} className="bg-white">
 
             {/* ── Card Header ── */}
-          <div className="pb-6 border-b border-zinc-100">
-            {/* ── TOP SECTION: ART NUMBER & DESIGN # BAR ── */}
-            <div className="mb-4 p-4 bg-zinc-50 border border-zinc-200/80 rounded-2xl grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
-              <div className="lg:col-span-8 min-w-0">
-                <div className="flex items-center justify-between mb-1.5 gap-2 flex-wrap">
-                  <label className="text-[10px] font-black uppercase tracking-wider text-sky-800 flex items-center gap-1.5">
-                    <Hash size={13} className="text-sky-600" />
-                    ART Number (Barcode Scan Ready)
+          <div className="pb-5 border-b border-zinc-200/80 space-y-4">
+            {/* ── BAND 1: IDENTIFY GARMENT (ART NO + DEPARTMENT + GENDER + ITEM + SPECIFICATION) ── */}
+            <div className="pb-4 border-b border-zinc-100 flex flex-wrap items-end gap-2.5">
+              <div className="w-full sm:w-56 shrink-0">
+                <div className="flex items-center justify-between mb-1 gap-1.5">
+                  <label className="text-xs font-medium text-zinc-600 flex items-center gap-1">
+                    <Hash size={12} className="text-[#C82A2B]" />
+                    Art Number
                   </label>
                   {matchedProduct && (
-                    <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 flex items-center gap-1">
-                      <CheckCircle2 size={10} className="text-emerald-600" /> Auto-loaded: {formatProductDisplayName(matchedProduct, masterItems) || matchedProduct.name}
+                    <span className="text-[10px] font-medium text-emerald-700 truncate max-w-[130px]" title={formatProductDisplayName(matchedProduct, masterItems) || matchedProduct.name}>
+                      ✓ {formatProductDisplayName(matchedProduct, masterItems) || matchedProduct.name}
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <div className="relative flex-1">
+                <div className="flex items-center gap-1">
+                  <div className="relative flex-1 min-w-0">
                     <input
                       ref={artInputRef}
                       type="text"
@@ -2071,11 +2075,11 @@ export default function WizardStep2({
                           commitScannedArtNumber(e.currentTarget.value, index, item);
                         }
                       }}
-                      placeholder={scanReadyMode ? 'Scan barcode now (waiting for scanner)...' : 'Scan barcode or enter ART #...'}
-                      className={`w-full px-3 py-2 text-xs font-mono font-black border rounded-xl text-sky-950 bg-white placeholder:text-zinc-400 placeholder:font-normal focus:outline-none transition-all shadow-2xs ${
+                      placeholder={scanReadyMode ? 'Scan now...' : 'Art #'}
+                      className={`w-full h-9 px-2.5 text-xs font-mono font-semibold border rounded-lg text-zinc-900 bg-white placeholder:text-zinc-400 placeholder:font-normal focus:outline-none transition-colors ${
                         scanReadyMode
-                          ? 'border-[#C82A2B] ring-2 ring-[#C82A2B]/30'
-                          : 'border-sky-300 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500'
+                          ? 'border-[#C82A2B] ring-2 ring-[#C82A2B]/20'
+                          : 'border-zinc-300 focus:border-[#C82A2B]'
                       }`}
                     />
                     <datalist id={`art-list-manual-${index}`}>
@@ -2095,78 +2099,29 @@ export default function WizardStep2({
                       toast.info('Ready for USB / Bluetooth barcode scanner — scan barcode label now');
                     }}
                     title="Focus for USB / Bluetooth barcode scanner"
-                    className={`h-[38px] px-3 rounded-xl border text-[10px] font-black uppercase tracking-wider flex items-center gap-1 transition-all cursor-pointer shrink-0 ${
+                    className={`h-9 px-2.5 rounded-lg border text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer shrink-0 ${
                       scanReadyMode
-                        ? 'bg-[#C82A2B] text-white border-[#C82A2B] shadow-sm'
-                        : 'bg-white text-sky-700 border-sky-300 hover:bg-sky-50'
+                        ? 'bg-[#C82A2B] text-white border-[#C82A2B]'
+                        : 'bg-white text-[#C82A2B] border-[#C82A2B]/30 hover:bg-[#FFF1F1]'
                     }`}
                   >
                     <ScanBarcode size={14} />
-                    <span className="hidden sm:inline">Scan</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setCameraScanOpen(true)}
                     title="Scan ART barcode with device camera"
-                    className="h-[38px] px-3 rounded-xl border border-sky-300 bg-white hover:bg-sky-50 text-sky-700 text-[10px] font-black uppercase tracking-wider flex items-center gap-1 transition-all cursor-pointer shrink-0"
+                    className="h-9 px-2.5 rounded-lg border border-zinc-300 bg-white hover:bg-zinc-50 text-zinc-700 flex items-center justify-center transition-colors cursor-pointer shrink-0"
                   >
                     <Camera size={14} />
                   </button>
                 </div>
               </div>
 
-              <div className="lg:col-span-4 min-w-0">
-                <label className="block text-[10px] font-black uppercase tracking-wider text-indigo-700 mb-1.5">
-                  Design # (DNS Code)
-                </label>
-                <div className="h-[38px] px-3 py-1.5 border border-indigo-200 rounded-xl bg-indigo-50/70 flex items-center justify-between gap-2 shadow-inner">
-                  <span className="text-xs font-mono font-black text-indigo-950 truncate">
-                    {item.design_number && !item.design_number.startsWith('Auto') ? item.design_number : 'Auto (BOM Mint)'}
-                  </span>
-                  <span className={`text-[8px] font-black uppercase px-2 py-0.5 rounded-md border tracking-wider shrink-0 ${
-                    item.design_number && !item.design_number.startsWith('Auto')
-                      ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                      : 'bg-indigo-100 text-indigo-700 border-indigo-200'
-                  }`}>
-                    {item.design_number && !item.design_number.startsWith('Auto') ? 'Matched' : 'Auto on Save'}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {cameraScanOpen && (
-              <div className="mb-4 p-4 rounded-2xl bg-zinc-900 text-white border border-zinc-700 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider">
-                    <Camera size={15} className="text-[#C82A2B]" />
-                    <span>Camera Barcode Scanner</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setCameraScanOpen(false)}
-                    className="p-1 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white cursor-pointer"
-                  >
-                    <X size={16} />
-                  </button>
-                </div>
-                {cameraError ? (
-                  <p className="text-xs text-amber-300 font-medium bg-amber-950/50 border border-amber-800/60 p-3 rounded-xl">
-                    {cameraError}
-                  </p>
-                ) : (
-                  <div className="relative rounded-xl overflow-hidden bg-black aspect-video max-h-64 mx-auto border border-zinc-700">
-                    <video ref={videoRef} playsInline muted className="w-full h-full object-cover" />
-                    <div className="pointer-events-none absolute inset-x-8 top-1/2 -translate-y-1/2 h-0.5 bg-[#C82A2B] shadow-[0_0_8px_#C82A2B]" />
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
               {/* Department Dropdown */}
               {orgDepartments && orgDepartments.length > 0 && (
-                <div className="sm:col-span-3 min-w-0">
-                  <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400 mb-1.5">Department</p>
+                <div className="w-full sm:w-40 shrink-0">
+                  <p className="text-xs font-medium text-zinc-600 mb-1">Department</p>
                   <Select
                     className={selectCls}
                     value={item.department_id || ''}
@@ -2241,9 +2196,8 @@ export default function WizardStep2({
               )}
 
               {/* Gender Dropdown */}
-              {/* Gender Dropdown */}
-              <div className="sm:col-span-3 min-w-0">
-                <p className="text-[9px] font-black uppercase tracking-widest text-zinc-900 mb-1.5 font-bold">Gender</p>
+              <div className="w-full sm:w-32 shrink-0">
+                <p className="text-xs font-medium text-zinc-600 mb-1">Gender</p>
                 <Select
                   className={selectCls}
                   value={effectiveGender}
@@ -2304,8 +2258,8 @@ export default function WizardStep2({
 
               {/* Item Dropdown (Readymades: strictly items that have products for the selected Gender) */}
               {!isAccessoryType && (
-                <div className="sm:col-span-3 min-w-0">
-                  <p className="text-[9px] font-black uppercase tracking-widest text-zinc-900 mb-1.5 font-bold">Item</p>
+                <div className="w-full sm:w-36 shrink-0">
+                  <p className="text-xs font-medium text-zinc-600 mb-1">Item</p>
                   <Select
                     className={`${selectCls} ${!effectiveGender ? 'opacity-50 cursor-not-allowed' : ''}`}
                     value={effectiveItemKey}
@@ -2363,8 +2317,8 @@ export default function WizardStep2({
               )}
 
               {/* Specification (Readymades: filtered strictly by Selected Gender + Selected Item) */}
-              <div className={`${isAccessoryType ? 'sm:col-span-6' : 'sm:col-span-3'} min-w-0`}>
-                <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400 mb-1.5">
+              <div className="flex-1 min-w-[200px]">
+                <p className="text-xs font-medium text-zinc-600 mb-1">
                   {isAccessoryType ? 'Product' : 'Specification'}
                 </p>
                 <Select
@@ -2583,12 +2537,45 @@ export default function WizardStep2({
                 </Select>
               </div>
 
+            </div>
+
+            {cameraScanOpen && (
+              <div className="p-4 rounded-xl bg-zinc-900 text-white border border-zinc-700 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider">
+                    <Camera size={15} className="text-[#C82A2B]" />
+                    <span>Camera Barcode Scanner</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCameraScanOpen(false)}
+                    className="p-1 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white cursor-pointer"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+                {cameraError ? (
+                  <p className="text-xs text-amber-300 font-medium bg-amber-950/50 border border-amber-800/60 p-3 rounded-xl">
+                    {cameraError}
+                  </p>
+                ) : (
+                  <div className="relative rounded-xl overflow-hidden bg-black aspect-video max-h-64 mx-auto border border-zinc-700">
+                    <video ref={videoRef} playsInline muted className="w-full h-full object-cover" />
+                    <div className="pointer-events-none absolute inset-x-8 top-1/2 -translate-y-1/2 h-0.5 bg-[#C82A2B] shadow-[0_0_8px_#C82A2B]" />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Band 2: Size, Rate & Qty (Compact Horizontal Row) */}
+            <div className="pt-1 flex flex-wrap items-end justify-between gap-4">
+              <div className="flex flex-wrap items-end gap-2.5">
               {/* Selected Size (for READYMADE: two-value Chest/Waist + Length selection; ACCESSORIES: single text) */}
               {(quotationType === 'MANUAL' || isAccessoryType || !isAccessoryType) && (
-                <div className="sm:col-span-6 min-w-0">
+                <div className="shrink-0">
                   {isAccessoryType ? (
-                    <>
-                      <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400 mb-1.5">Size</p>
+                    <div className="w-36">
+                      <p className="text-xs font-medium text-zinc-600 mb-1">Size</p>
                       <input
                         type="text"
                         placeholder="Free Size"
@@ -2598,7 +2585,7 @@ export default function WizardStep2({
                         })}
                         className={inputCls}
                       />
-                    </>
+                    </div>
                   ) : (() => {
                     const prod = allProducts.find((p: any) => String(p.id) === String(item.product_id));
                     const dims = getGarmentDimensions(prod?.name || item.product_name);
@@ -2636,9 +2623,9 @@ export default function WizardStep2({
                     };
 
                     return (
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400 mb-1.5">
+                      <div className="flex items-end gap-2.5">
+                        <div className="w-24">
+                          <p className="text-xs font-medium text-zinc-600 mb-1">
                             {dims.dim1.label} ({dims.dim1.unit})
                           </p>
                           <Select
@@ -2653,8 +2640,8 @@ export default function WizardStep2({
                           </Select>
                         </div>
                         {dims.dim2 && (
-                          <div>
-                            <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400 mb-1.5">
+                          <div className="w-24">
+                            <p className="text-xs font-medium text-zinc-600 mb-1">
                               {dims.dim2.label} ({dims.dim2.unit})
                             </p>
                             <Select
@@ -2677,13 +2664,13 @@ export default function WizardStep2({
 
               {/* Product SAM (Read-Only) */}
               {quotationType !== 'READYMADE' && !isAccessoryType && (
-                <div className="sm:col-span-3 min-w-0">
-                  <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400 mb-1.5">Product SAM</p>
+                <div className="w-24 shrink-0">
+                  <p className="text-xs font-medium text-zinc-600 mb-1">Product SAM</p>
                   <input
                     type="text"
                     readOnly
                     value={item.sam_value || '0'}
-                    className={`${inputCls} bg-zinc-100/90 text-zinc-500 cursor-not-allowed font-mono select-none`}
+                    className={`${inputCls} bg-zinc-50 border-zinc-200 text-zinc-500 cursor-not-allowed font-mono select-none`}
                     title="Product SAM is read-only. Edit Final SAM Price to override calculation."
                   />
                 </div>
@@ -2691,8 +2678,15 @@ export default function WizardStep2({
 
               {/* Final SAM Price (Editable) */}
               {quotationType !== 'READYMADE' && !isAccessoryType && (
-                <div className="sm:col-span-3 min-w-0">
-                  <p className="text-[9px] font-black uppercase tracking-widest text-zinc-500 mb-1.5 font-bold">Final SAM Price (₹)</p>
+                <div className="w-32 shrink-0">
+                  <div className="flex items-center justify-between gap-1 mb-0.5">
+                    <p className="text-xs font-medium text-[#9E1B1D]">Final SAM (₹)</p>
+                  </div>
+                  {(item.product_id || item.sam_value) && (
+                    <p className="text-[10px] font-mono text-zinc-400 mb-0.5">
+                      Initial: ₹{calcSamCost.toFixed(2)}
+                    </p>
+                  )}
                   <input
                     type="number"
                     step="0.01"
@@ -2705,7 +2699,7 @@ export default function WizardStep2({
                         updateItem(index, { final_sam_price: undefined });
                       }
                     }}
-                    className={`${inputCls} font-mono font-bold text-zinc-500 border-zinc-500/30 focus:border-[#C82A2B] focus:ring-[#C82A2B]/20`}
+                    className={`${inputCls} font-mono`}
                     title="Enter custom final SAM price or leave empty to use auto-calculated SAM cost"
                   />
                 </div>
@@ -2713,8 +2707,8 @@ export default function WizardStep2({
 
               {/* Unit Price (for READYMADE and ACCESSORIES) */}
               {(quotationType === 'READYMADE' || isAccessoryType) && (
-                <div className="sm:col-span-6 min-w-0">
-                  <p className="text-[9px] font-black uppercase tracking-widest text-[#C82A2B] mb-1.5 font-bold">Unit Price (₹)</p>
+                <div className="w-32 shrink-0">
+                  <p className="text-xs font-medium text-[#9E1B1D] mb-1">Unit Price (₹)</p>
                   <input
                     type="number" step="0.01" min="0" placeholder="0.00"
                     value={item.price}
@@ -2723,14 +2717,29 @@ export default function WizardStep2({
                   />
                 </div>
               )}
+                </div>
 
-              {/* Quantity Selection + Multi-line Item Description Side-by-Side */}
-              <div className="sm:col-span-12 w-full grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch pt-1">
-                <div className={`${isAccessoryType ? 'lg:col-span-12' : 'lg:col-span-5'} bg-zinc-50 p-3 rounded-2xl border border-zinc-200 space-y-2 flex flex-col justify-between`}>
-                <div className="flex items-center justify-between">
-                  <span className="text-[9px] font-black uppercase tracking-widest text-zinc-900">Qty Selection</span>
-                  <div className="flex items-center gap-2">
-                    <label className="flex items-center gap-1 text-[10px] font-bold text-zinc-600 cursor-pointer">
+              {/* Quantity Selection (Compact, No. of Products first, Members & Sets second) */}
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-3 flex-wrap">
+                  <span className="text-xs font-medium text-zinc-600">Qty</span>
+                  <div className="flex items-center gap-3">
+                    <label className="flex items-center gap-1.5 text-xs font-medium text-zinc-700 cursor-pointer">
+                      <input
+                        type="radio"
+                        name={`qty_mode_manual_${item.id || index}`}
+                        checked={item.qty_mode === 'direct_products'}
+                        onChange={() => {
+                          updateItem(index, {
+                            qty_mode: 'direct_products',
+                            quantity: item.quantity || '1'
+                          });
+                        }}
+                        className="accent-[#C82A2B] text-[#C82A2B] focus:ring-[#C82A2B]"
+                      />
+                      <span>No. of Products</span>
+                    </label>
+                    <label className="flex items-center gap-1.5 text-xs font-medium text-zinc-700 cursor-pointer">
                       <input
                         type="radio"
                         name={`qty_mode_manual_${item.id || index}`}
@@ -2745,37 +2754,32 @@ export default function WizardStep2({
                             quantity: String(m * s)
                           });
                         }}
-                        className="text-[#C82A2B] focus:ring-[#C82A2B]"
+                        className="accent-[#C82A2B] text-[#C82A2B] focus:ring-[#C82A2B]"
                       />
                       <span>Members &amp; Sets</span>
-                    </label>
-                    <span className="text-zinc-300 font-bold">|</span>
-                    <label className="flex items-center gap-1 text-[10px] font-bold text-zinc-600 cursor-pointer">
-                      <input
-                        type="radio"
-                        name={`qty_mode_manual_${item.id || index}`}
-                        checked={item.qty_mode === 'direct_products'}
-                        onChange={() => {
-                          updateItem(index, {
-                            qty_mode: 'direct_products',
-                            quantity: item.quantity || '1'
-                          });
-                        }}
-                        className="text-[#C82A2B] focus:ring-[#C82A2B]"
-                      />
-                      <span>No. of Products</span>
                     </label>
                   </div>
                 </div>
 
-                {item.qty_mode !== 'direct_products' ? (
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1">
-                      <p className="text-[8px] font-black uppercase text-zinc-400 mb-0.5">Members</p>
+                {item.qty_mode === 'direct_products' ? (
+                  <div className="w-28">
+                    <input
+                      type="number"
+                      min="1"
+                      placeholder="1"
+                      value={item.quantity}
+                      onChange={(e) => updateItem(index, { quantity: e.target.value })}
+                      className={inputCls}
+                    />
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-20">
                       <input
                         type="number"
                         min="1"
-                        placeholder="e.g. 50"
+                        placeholder="Members"
+                        title="No. of Members"
                         value={item.no_of_members || ''}
                         onChange={(e) => {
                           const m = e.target.value;
@@ -2789,13 +2793,13 @@ export default function WizardStep2({
                         className={inputCls}
                       />
                     </div>
-                    <span className="text-zinc-400 font-black text-xs pt-3">×</span>
+                    <span className="text-zinc-400 font-semibold text-xs">×</span>
                     <div className="w-16">
-                      <p className="text-[8px] font-black uppercase text-zinc-400 mb-0.5">Sets</p>
                       <input
                         type="number"
                         min="1"
-                        placeholder="2"
+                        placeholder="Sets"
+                        title="Sets per Member"
                         value={item.no_of_sets || '2'}
                         onChange={(e) => {
                           const s = e.target.value;
@@ -2809,66 +2813,51 @@ export default function WizardStep2({
                         className={inputCls}
                       />
                     </div>
-                    <span className="text-zinc-400 font-black text-xs pt-3">=</span>
-                    <div className="text-right pl-1 pt-3 min-w-[55px]">
-                      <span className="text-xs font-mono font-black text-[#C82A2B]">{item.quantity || 0} Units</span>
-                    </div>
-                  </div>
-                ) : (
-                  <div>
-                    <p className="text-[8px] font-black uppercase text-zinc-400 mb-0.5">No. of Products</p>
-                    <input
-                      type="number"
-                      min="1"
-                      placeholder="Total units"
-                      value={item.quantity}
-                      onChange={(e) => updateItem(index, { quantity: e.target.value })}
-                      className={inputCls}
-                    />
-                  </div>
-                )}
-                </div>
-
-                {!isAccessoryType && (
-                  <div className="lg:col-span-7 bg-zinc-50 p-3 rounded-2xl border border-zinc-200 flex flex-col">
-                    <label className="block text-[9px] font-black uppercase tracking-widest text-zinc-700 mb-1.5">
-                      Item Description
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={item.description || ''}
-                      onChange={(e) => patchLine(index, { description: e.target.value })}
-                      placeholder="Enter readymade item description / specification notes..."
-                      className="w-full flex-1 px-3 py-2 text-xs font-semibold border border-zinc-200 rounded-xl text-zinc-900 bg-white focus:outline-none focus:border-[#C82A2B] focus:ring-2 focus:ring-[#C82A2B]/15 resize-y transition-all leading-relaxed"
-                    />
+                    <span className="text-zinc-400 font-semibold text-xs">=</span>
+                    <span className="text-xs font-mono font-bold text-[#C82A2B] whitespace-nowrap">{item.quantity || 0} Units</span>
                   </div>
                 )}
               </div>
-
             </div>
+
+            {/* Band 3: Full-Width Drag-Expandable Item Description */}
+            {!isAccessoryType && (
+              <div className="pt-2">
+                <label className="block text-xs font-medium text-zinc-600 mb-1">
+                  Item Description
+                </label>
+                <textarea
+                  rows={3}
+                  value={item.description || ''}
+                  onChange={(e) => patchLine(index, { description: e.target.value })}
+                  placeholder="Enter readymade item description or specification notes..."
+                  className="w-full min-h-[76px] px-3 py-2 text-xs font-normal border border-zinc-300 rounded-lg text-zinc-900 bg-white focus:outline-none focus:border-[#C82A2B] resize-y transition-colors leading-relaxed"
+                />
+              </div>
+            )}
 
           </div>
 
         {/* ── Costing Breakdown Table ── */}
-        <div className="pt-6" style={{ display: (quotationType === 'READYMADE' || isAccessoryType) ? 'none' : 'block' }}>
-          <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
-            <div className="flex items-center gap-2 flex-wrap">
-              <p className="text-[9px] font-black uppercase tracking-widest text-zinc-400">Material Cost Breakdown</p>
+        <div className="pt-5" style={{ display: (quotationType === 'READYMADE' || isAccessoryType) ? 'none' : 'block' }}>
+          <div className="flex items-center justify-between flex-wrap gap-2 mb-2.5">
+            <div className="flex items-center gap-3 flex-wrap">
+              <p className="text-xs font-semibold text-[#9E1B1D]">Material Cost</p>
               {matrixMatchedRow && (
-                <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200 flex items-center gap-1">
-                  <CheckCircle2 size={11} className="text-emerald-600" />
+                <span className="text-[11px] text-emerald-700 font-medium flex items-center gap-1">
+                  <CheckCircle2 size={12} className="text-emerald-600" />
                   Matrix matched: {item.department_name} ({item.base_main_fabric_meters || item.main_fabric_meters || '—'} m @ 58&quot;)
                 </span>
               )}
             </div>
-            <span className="text-[10px] text-amber-700 font-bold bg-amber-50/80 px-2 py-0.5 rounded-lg border border-amber-200">
-              ℹ️ Base fabric length is calibrated for 58&quot; width
+            <span className="text-[11px] text-zinc-500">
+              Base fabric length calibrated for 58&quot; width
             </span>
           </div>
-          <div className="rounded-2xl border border-zinc-100 overflow-hidden">
+          <div className="rounded-lg border border-zinc-200 overflow-hidden bg-white">
             <table className="w-full text-xs border-collapse">
               <thead>
-                <tr className="bg-zinc-50 text-[9px] font-black uppercase tracking-widest text-zinc-400 border-b border-zinc-100">
+                <tr className="bg-zinc-50 text-[11px] font-semibold text-zinc-600 border-b border-zinc-200">
                   <th className="p-3 text-center w-32">Component</th>
                   <th className="p-3 text-center">Item Selection</th>
                   <th className="p-3 text-center w-24">Meters / Qty</th>
@@ -2957,6 +2946,11 @@ export default function WizardStep2({
                     )}
                   </td>
                   <td className="p-3 text-right">
+                    {item.fabric_id && (
+                      <div className="text-[10px] font-mono text-zinc-400 mb-0.5">
+                        Initial: ₹{calcMainFabricCost.toFixed(2)}
+                      </div>
+                    )}
                     <input
                       type="number"
                       step="0.01"
@@ -3063,6 +3057,11 @@ export default function WizardStep2({
                     )}
                   </td>
                   <td className="p-3 text-right">
+                    {item.attachment_fabric1_id && (
+                      <div className="text-[10px] font-mono text-zinc-400 mb-0.5 pr-6">
+                        Initial: ₹{calcAtt1Cost.toFixed(2)}
+                      </div>
+                    )}
                     <div className="flex items-center justify-end gap-1.5">
                       <input
                         type="number"
@@ -3180,6 +3179,11 @@ export default function WizardStep2({
                     )}
                   </td>
                   <td className="p-3 text-right">
+                    {item.attachment_fabric2_id && (
+                      <div className="text-[10px] font-mono text-zinc-400 mb-0.5 pr-6">
+                        Initial: ₹{calcAtt2Cost.toFixed(2)}
+                      </div>
+                    )}
                     <div className="flex items-center justify-end gap-1.5">
                       <input
                         type="number"
@@ -3294,6 +3298,11 @@ export default function WizardStep2({
                         )}
                       </td>
                       <td className="p-3 text-right">
+                        {ef.fabric_id && (
+                          <div className="text-[10px] font-mono text-zinc-400 mb-0.5 pr-6">
+                            Initial: ₹{calcEfCost.toFixed(2)}
+                          </div>
+                        )}
                         <div className="flex items-center justify-end gap-1.5">
                           <input
                             type="number"
@@ -3629,9 +3638,9 @@ export default function WizardStep2({
         {modalLine?.isNew && onOpenSetFabricDraftsModal && selectedOrgId && (
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-red-50/70 border border-red-200/80">
             <div className="text-xs font-bold text-zinc-900">
-              Have calculated Set Fabric Drafts for this customer?
+              Calculate &amp; import Set Fabric Drafts for this customer
               <span className="ml-1.5 font-normal text-zinc-600">
-                Fetch and import them directly as Fabric Item Lines.
+                Create new drafts or import existing ones as Fabric Item Lines.
               </span>
             </div>
             <button
@@ -3640,7 +3649,7 @@ export default function WizardStep2({
               className="px-3.5 py-1.5 rounded-xl bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-[11px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer shrink-0"
             >
               <Layers size={13} />
-              Fetch Set Fabric Drafts
+              Set Fabric Drafts
               {setFabricDraftsCount > 0 && (
                 <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-white text-[#C82A2B]">
                   {setFabricDraftsCount}
@@ -3698,7 +3707,14 @@ export default function WizardStep2({
           />
         </div>
         <div className="space-y-1.5">
-          <p className="text-[9px] font-black uppercase tracking-widest text-[#C82A2B]">Rate / Meter (₹)</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[9px] font-black uppercase tracking-widest text-[#C82A2B]">Rate / Meter (₹)</p>
+            {item.fabric_id && (
+              <span className="text-[10px] font-mono text-zinc-400">
+                Initial: ₹{getDefaultFabricRate(item.fabric_id, item.brand_tier)}
+              </span>
+            )}
+          </div>
           <input
             type="number" step="any" min="0"
             value={item.price}
@@ -3807,6 +3823,8 @@ export default function WizardStep2({
       setIsTaxInclusive={setIsTaxInclusive}
       gstPercent={gstPercent}
       setGstPercent={setGstPercent}
+      extraCharges={extraCharges}
+      setExtraCharges={setExtraCharges}
     />
     </div>
   );
@@ -3834,7 +3852,14 @@ export default function WizardStep2({
         )}
         {kind === 'READYMADE' ? (
           <label className="flex items-center gap-2">
-            Rate ₹
+            <span>
+              Rate ₹
+              {calculated !== null && (
+                <span className="block text-[10px] font-mono font-normal text-zinc-400">
+                  Initial: ₹{calculated.toFixed(2)}
+                </span>
+              )}
+            </span>
             <input
               type="number" step="0.01" min="0"
               placeholder={calculated !== null ? calculated.toFixed(2) : '0.00'}

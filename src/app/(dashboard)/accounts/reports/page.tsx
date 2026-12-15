@@ -282,9 +282,9 @@ export default function FinancialReportsPage() {
               {tb.is_balanced ? 'Balanced (Dr = Cr)' : 'Out of Balance'}
             </span>
           </div>
-          <div className="overflow-x-auto">
+          <div className="max-h-[calc(100vh-15rem)] min-h-[300px] overflow-auto custom-scrollbar">
             <table className="w-full text-sm">
-              <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500 font-semibold">
+              <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500 font-semibold">
                 <tr>
                   <th className="px-4 py-3 text-left">Code</th>
                   <th className="px-4 py-3 text-left">Account Head</th>

@@ -327,7 +327,7 @@ export default function PurchaseGrnApprovalPage() {
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
-              {st === 'ALL' ? 'All GRNs' : st}
+              {st === 'ALL' ? 'All GRNs' : st === 'Approved' ? 'Accounts Approved' : st}
             </button>
           ))}
         </div>
@@ -345,9 +345,9 @@ export default function PurchaseGrnApprovalPage() {
 
       {/* Table */}
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
-        <div className="overflow-x-auto">
+        <div className="max-h-[calc(100vh-15rem)] min-h-[300px] overflow-auto custom-scrollbar">
           <table className="w-full text-sm text-left">
-            <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+            <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
               <tr>
                 <th className="px-4 py-3 font-semibold">GRN No & Date</th>
                 <th className="px-4 py-3 font-semibold">Branch</th>
@@ -367,7 +367,7 @@ export default function PurchaseGrnApprovalPage() {
               ) : filteredGrns.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-10 text-center text-slate-400">
-                    No GRNs in &ldquo;{statusFilter}&rdquo;.
+                    No GRNs in &ldquo;{statusFilter === 'Approved' ? 'Accounts Approved' : statusFilter}&rdquo;.
                   </td>
                 </tr>
               ) : (
@@ -402,7 +402,7 @@ export default function PurchaseGrnApprovalPage() {
                         {g.status === 'Approved' && <CheckCircle2 className="w-3 h-3" />}
                         {g.status === 'Pending Purchase Approval' && <Clock className="w-3 h-3" />}
                         {g.status === 'Rejected' && <AlertTriangle className="w-3 h-3" />}
-                        {g.status}
+                        {g.status === 'Approved' ? 'Accounts Approved' : g.status}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">

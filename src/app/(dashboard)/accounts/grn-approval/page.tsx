@@ -278,7 +278,7 @@ export default function AccountsGrnApprovalPage() {
                   : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
               }`}
             >
-              {st === 'ALL' ? 'All GRNs' : st}
+              {st === 'ALL' ? 'All GRNs' : st === 'Approved' ? 'Accounts Approved' : st}
             </button>
           ))}
         </div>
@@ -296,9 +296,9 @@ export default function AccountsGrnApprovalPage() {
 
       {/* Table */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="max-h-[calc(100vh-15rem)] min-h-[300px] overflow-auto custom-scrollbar">
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500 font-semibold">
+            <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500 font-semibold">
               <tr>
                 <th className="px-4 py-3 text-left">GRN #</th>
                 <th className="px-4 py-3 text-left">Branch</th>
@@ -357,7 +357,7 @@ export default function AccountsGrnApprovalPage() {
                         {g.status === 'Approved' && <CheckCircle2 className="w-3 h-3" />}
                         {g.status === 'Pending Accounts Approval' && <Clock className="w-3 h-3" />}
                         {g.status === 'Rejected' && <AlertTriangle className="w-3 h-3" />}
-                        {g.status}
+                        {g.status === 'Approved' ? 'Accounts Approved' : g.status}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">

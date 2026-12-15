@@ -187,32 +187,38 @@ export default function WizardStep1({
           </div>
         )}
 
-        <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-5 pt-1">
-          <div className="space-y-2">
-            <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Sales Channel Type</label>
-            <Select
-              options={[
-                { label: 'Wholesale', value: 'WHOLESALE' },
-                { label: 'Retail', value: 'RETAIL' }
-              ]}
-              value={salesType}
-              onChange={setSalesType}
-              placeholder="Select Sales Type..."
-            />
-          </div>
+        <div className="md:col-span-2 pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-xl">
+            <div className="space-y-2">
+              <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">
+                Sales Channel
+              </label>
+              <Select
+                options={[
+                  { label: 'Retail', value: 'RETAIL' },
+                  { label: 'Wholesale', value: 'WHOLESALE' },
+                ]}
+                value={salesType || 'RETAIL'}
+                onChange={(val) => setSalesType(String(val || 'RETAIL'))}
+                placeholder="Select Sales Channel..."
+              />
+            </div>
 
-          <div className="space-y-2">
-            <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Customer Category</label>
-            <Select
-              options={[
-                { label: 'Direct', value: 'DIRECT' },
-                { label: 'Agent', value: 'AGENT' },
-                { label: 'Best', value: 'BEST' }
-              ]}
-              value={customerType}
-              onChange={setCustomerType}
-              placeholder="Select Customer Category..."
-            />
+            <div className="space-y-2">
+              <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">
+                Customer Category
+              </label>
+              <Select
+                options={[
+                  { label: 'Direct', value: 'DIRECT' },
+                  { label: 'Best', value: 'BEST' },
+                  { label: 'Agent', value: 'AGENT' },
+                ]}
+                value={customerType || 'DIRECT'}
+                onChange={(val) => setCustomerType(String(val || 'DIRECT'))}
+                placeholder="Select Customer Category..."
+              />
+            </div>
           </div>
         </div>
 

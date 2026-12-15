@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
@@ -16,7 +16,11 @@ import {
   Layers,
   Loader2,
   Users,
+  Plus,
+  Edit2,
+  Trash2,
 } from 'lucide-react';
+import { SetFabricCalculatorModal, SetFabricDraftEditable } from './SetFabricCalculatorModal';
 
 export interface SetFabricDraftRow {
   id: number;
@@ -162,8 +166,11 @@ interface SetFabricDraftsImportModalProps {
   onClose: () => void;
   orgId: string;
   orgName?: string;
+  departments?: Array<{ id: number | string; name: string }>;
+  entities?: Array<{ id: number | string; department_id?: number | string | null; gender?: string | null }>;
   fabricsList: any[];
   onImportDrafts: (lines: ManualItem[], importedDraftIds: number[]) => void;
+  onDraftsChanged?: () => void;
 }
 
 export const SetFabricDraftsImportModal: React.FC<SetFabricDraftsImportModalProps> = ({
@@ -171,30 +178,60 @@ export const SetFabricDraftsImportModal: React.FC<SetFabricDraftsImportModalProp
   onClose,
   orgId,
   orgName,
+  departments = [],
+  entities = [],
   fabricsList,
   onImportDrafts,
+  onDraftsChanged,
 }) => {
   const [drafts, setDrafts] = useState<SetFabricDraftRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
+  const [editingDraft, setEditingDraft] = useState<SetFabricDraftEditable | null>(null);
+
+  const fetchDrafts = useCallback(
+    (selectId?: number) => {
+      if (!orgId) return;
+      setLoading(true);
+      api
+        .get(`/set-fabric-drafts?organization_id=${orgId}`)
+        .then((res) => {
+          const rows: SetFabricDraftRow[] = (res.data || []).filter(
+            (d: SetFabricDraftRow) => d.status === 'Draft'
+          );
+          setDrafts(rows);
+          if (selectId) {
+            setSelectedIds((prev) => (prev.includes(selectId) ? prev : [...prev, selectId]));
+          } else {
+            setSelectedIds(rows.map((r) => r.id));
+          }
+        })
+        .catch(() => {
+          toast.error('Failed to load set fabric drafts for this customer.');
+        })
+        .finally(() => setLoading(false));
+    },
+    [orgId]
+  );
 
   useEffect(() => {
     if (!isOpen || !orgId) return;
-    setLoading(true);
-    api
-      .get(`/set-fabric-drafts?organization_id=${orgId}`)
-      .then((res) => {
-        const rows: SetFabricDraftRow[] = (res.data || []).filter(
-          (d: SetFabricDraftRow) => d.status === 'Draft'
-        );
-        setDrafts(rows);
-        setSelectedIds(rows.map((r) => r.id));
-      })
-      .catch(() => {
-        toast.error('Failed to load set fabric drafts for this customer.');
-      })
-      .finally(() => setLoading(false));
-  }, [isOpen, orgId]);
+    fetchDrafts();
+  }, [isOpen, orgId, fetchDrafts]);
+
+  const handleDeleteDraft = async (e: React.MouseEvent, id: number) => {
+    e.stopPropagation();
+    try {
+      await api.delete(`/set-fabric-drafts/${id}`);
+      setSelectedIds((prev) => prev.filter((x) => x !== id));
+      toast.success('Draft deleted');
+      fetchDrafts();
+      onDraftsChanged?.();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || 'Failed to delete draft');
+    }
+  };
 
   const selectedDrafts = useMemo(
     () => drafts.filter((d) => selectedIds.includes(d.id)),
@@ -232,20 +269,33 @@ export const SetFabricDraftsImportModal: React.FC<SetFabricDraftsImportModalProp
             </div>
             <div>
               <h3 className="text-sm font-black text-zinc-900">
-                Fetch Set Fabric Calculated Drafts
+                Set Fabric Drafts
               </h3>
               <p className="text-[11px] text-zinc-500">
-                {orgName || 'Customer'} · Import calculated fabric requirements as Fabric Item Lines
+                {orgName || 'Customer'} · Create or import calculated fabric requirements as Fabric Item Lines
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-xl text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 cursor-pointer"
-          >
-            <X size={18} />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setEditingDraft(null);
+                setIsCalculatorOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-[11px] font-black uppercase tracking-wider cursor-pointer"
+            >
+              <Plus size={13} />
+              Create Set Fabric Draft
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-xl text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
         {/* Body */}
@@ -256,8 +306,21 @@ export const SetFabricDraftsImportModal: React.FC<SetFabricDraftsImportModalProp
               Loading calculated set fabric drafts...
             </div>
           ) : drafts.length === 0 ? (
-            <div className="py-12 text-center bg-zinc-50 rounded-2xl border border-dashed border-zinc-200 text-xs text-zinc-500">
-              No unconverted Set Fabric Drafts found for this customer. Create them from the Customer Profile first.
+            <div className="py-12 text-center bg-zinc-50 rounded-2xl border border-dashed border-zinc-200 space-y-3">
+              <p className="text-xs text-zinc-500">
+                No unconverted Set Fabric Drafts found for this customer.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingDraft(null);
+                  setIsCalculatorOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+              >
+                <Plus size={14} />
+                Create Set Fabric Draft
+              </button>
             </div>
           ) : (
             <>
@@ -305,9 +368,31 @@ export const SetFabricDraftsImportModal: React.FC<SetFabricDraftsImportModalProp
                               <Users size={11} /> {d.members_count}
                             </span>
                           </div>
-                          <span className="font-mono font-black text-xs text-zinc-900">
-                            {Number(d.total_meters || 0).toFixed(2)} m
-                          </span>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="font-mono font-black text-xs text-zinc-900">
+                              {Number(d.total_meters || 0).toFixed(2)} m
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingDraft(d as unknown as SetFabricDraftEditable);
+                                setIsCalculatorOpen(true);
+                              }}
+                              className="p-1 rounded-lg text-zinc-400 hover:text-zinc-800 hover:bg-zinc-100 cursor-pointer"
+                              title="Edit Draft"
+                            >
+                              <Edit2 size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => handleDeleteDraft(e, d.id)}
+                              className="p-1 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              title="Delete Draft"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
                         </div>
                         <p className="text-[11px] text-zinc-600 mt-1">
                           {(d.components || [])
@@ -363,6 +448,22 @@ export const SetFabricDraftsImportModal: React.FC<SetFabricDraftsImportModalProp
           </button>
         </div>
       </div>
+
+      <SetFabricCalculatorModal
+        isOpen={isCalculatorOpen}
+        onClose={() => {
+          setIsCalculatorOpen(false);
+          setEditingDraft(null);
+        }}
+        organizationId={orgId}
+        departments={departments}
+        entities={entities}
+        editingDraft={editingDraft}
+        onSaved={(saved) => {
+          fetchDrafts(saved?.id ? Number(saved.id) : undefined);
+          onDraftsChanged?.();
+        }}
+      />
     </div>,
     document.body
   );

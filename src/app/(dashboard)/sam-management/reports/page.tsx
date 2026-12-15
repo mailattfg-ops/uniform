@@ -465,9 +465,9 @@ export default function SAMReports() {
                 </p>
               </div>
 
-              <div className="overflow-x-auto rounded-2xl border border-zinc-100">
+              <div className="max-h-[calc(100vh-15rem)] min-h-[260px] overflow-auto custom-scrollbar rounded-2xl border border-zinc-100">
                 <table className="w-full text-left text-xs font-semibold text-zinc-900">
-                  <thead>
+                  <thead className="sticky top-0 z-10 bg-zinc-50">
                     <tr className="bg-zinc-50 border-b border-zinc-100 text-[10px] font-black uppercase tracking-wider text-zinc-400">
                       <th className="p-4 text-center">Quantity Tier</th>
                       <th className="p-4 text-center">Wholesale Cost</th>

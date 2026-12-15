@@ -579,7 +579,7 @@ export function GlobalSideDock() {
             type="button"
             onClick={() => openDockTo('notifications')}
             title="Messages"
-            className={`w-full h-24 px-0.5 flex flex-col items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+            className={`w-full h-32 px-0.5 py-3 flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer ${
               isOpen && activeTab === 'notifications'
                 ? 'bg-[#9E1B1D] text-white'
                 : 'text-white/90 hover:bg-[#A81D1E] hover:text-white'
@@ -603,7 +603,7 @@ export function GlobalSideDock() {
             type="button"
             onClick={() => openDockTo('tasks')}
             title="Calendar"
-            className={`w-full h-24 px-0.5 flex flex-col items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+            className={`w-full h-32 px-0.5 py-3 flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer ${
               isOpen && activeTab === 'tasks'
                 ? 'bg-[#9E1B1D] text-white'
                 : 'text-white/90 hover:bg-[#A81D1E] hover:text-white'
@@ -627,7 +627,7 @@ export function GlobalSideDock() {
             type="button"
             onClick={() => openDockTo('todo')}
             title="To-Do List"
-            className={`w-full h-24 px-0.5 flex flex-col items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+            className={`w-full h-32 px-0.5 py-3 flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer ${
               isOpen && activeTab === 'todo'
                 ? 'bg-[#9E1B1D] text-white'
                 : 'text-white/90 hover:bg-[#A81D1E] hover:text-white'
@@ -652,7 +652,7 @@ export function GlobalSideDock() {
               type="button"
               onClick={() => openDockTo('measurements')}
               title="Sizing & Measurements"
-              className={`w-full h-24 px-0.5 flex flex-col items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              className={`w-full h-32 px-0.5 py-3 flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer ${
                 isOpen && activeTab === 'measurements'
                   ? 'bg-[#9E1B1D] text-white'
                   : 'text-white/90 hover:bg-[#A81D1E] hover:text-white'
@@ -667,7 +667,7 @@ export function GlobalSideDock() {
                 )}
               </div>
               <span className="[writing-mode:vertical-rl] text-[9.5px] font-black uppercase tracking-[0.14em] rotate-180">
-                Measure
+                Measurement
               </span>
             </button>
           )}

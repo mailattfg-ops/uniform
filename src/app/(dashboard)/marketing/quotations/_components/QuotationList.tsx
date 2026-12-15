@@ -680,8 +680,8 @@ export default function QuotationList({
               </button>
             </div>
           ) : (
-            <div className="flex items-center justify-center">
-              <span className="text-[9px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 mx-auto">
+            <div className="flex items-center justify-center text-center">
+              <span className="text-[10px] font-bold text-zinc-400 italic">
                 Converted to Deals
               </span>
             </div>
