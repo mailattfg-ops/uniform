@@ -188,9 +188,9 @@ export default function HsnManagementPage() {
 
       {/* Main Table */}
       <div className="bg-white rounded-3xl border border-zinc-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="max-h-[calc(100vh-15rem)] min-h-[300px] overflow-auto custom-scrollbar">
           <table className="w-full text-left border-collapse text-xs">
-            <thead>
+            <thead className="sticky top-0 z-10 bg-zinc-50">
               <tr className="bg-zinc-50 border-b border-zinc-200 text-[10px] font-black uppercase text-zinc-500 tracking-wider">
                 <th className="p-4 w-16 text-center">SL No</th>
                 <th className="p-4 w-36">HSN Code</th>

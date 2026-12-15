@@ -63,7 +63,6 @@ import {
   ShieldAlert,
   Loader2
 } from 'lucide-react';
-import { DepartmentSetFabricSection } from './_components/DepartmentSetFabricSection';
 import { useArtGenders, matchesGenderValue, matchesHubGender } from '@/lib/artGenders';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
 import { DynamicForm, FormField } from '@/components/ui/DynamicForm';
@@ -808,13 +807,36 @@ function OrganizationDetailsPageContent() {
     isSubmitting: false
   });
 
+  const [deptExpectedCount, setDeptExpectedCount] = useState<string>('');
+  const [deptExpectedGenderCounts, setDeptExpectedGenderCounts] = useState<Record<string, string>>({});
+  const [deptSelectedGenders, setDeptSelectedGenders] = useState<string[]>([]);
+
   useEffect(() => {
     if (editingDept) {
       setSelectedDeptName(editingDept.grade || '');
       setCustomDeptName(editingDept.name || '');
+      const exp = Number(editingDept.expected_count || 0);
+      setDeptExpectedCount(exp > 0 ? String(exp) : '');
+      const rawG = editingDept.expected_gender_counts || {};
+      const nextG: Record<string, string> = {};
+      const nextSelected: string[] = [];
+      if (rawG && typeof rawG === 'object') {
+        Object.entries(rawG).forEach(([k, v]) => {
+          const n = Number(v || 0);
+          if (n > 0) {
+            nextG[k] = String(n);
+            nextSelected.push(k);
+          }
+        });
+      }
+      setDeptExpectedGenderCounts(nextG);
+      setDeptSelectedGenders(nextSelected);
     } else {
       setSelectedDeptName('');
       setCustomDeptName('');
+      setDeptExpectedCount('');
+      setDeptExpectedGenderCounts({});
+      setDeptSelectedGenders([]);
     }
   }, [editingDept, isAddingDept]);
 
@@ -834,7 +856,6 @@ function OrganizationDetailsPageContent() {
   const [openMenuDeptId, setOpenMenuDeptId] = useState<string | null>(null);
   const [openMenuDept, setOpenMenuDept] = useState<any | null>(null);
   const [deptMenuPos, setDeptMenuPos] = useState<{ top: number; right: number } | null>(null);
-  const [setFabricTrigger, setSetFabricTrigger] = useState<{ deptId: string; nonce: number } | null>(null);
 
   // Entity directory states inside tab
   const [entities, setEntities] = useState<any[]>([]);
@@ -1563,18 +1584,18 @@ function OrganizationDetailsPageContent() {
         setCustomDeptName(val);
       },
       options: [
-        { label: 'Class1', value: 'Class1' },
-        { label: 'Class2', value: 'Class2' },
-        { label: 'Class3', value: 'Class3' },
-        { label: 'Class4', value: 'Class4' },
-        { label: 'Class5', value: 'Class5' },
-        { label: 'Class6', value: 'Class6' },
-        { label: 'Class7', value: 'Class7' },
-        { label: 'Class8', value: 'Class8' },
-        { label: 'Class9', value: 'Class9' },
-        { label: 'Class10', value: 'Class10' },
-        { label: 'Class11', value: 'Class11' },
-        { label: 'Class12', value: 'Class12' },
+        { label: 'Class 1', value: 'Class 1' },
+        { label: 'Class 2', value: 'Class 2' },
+        { label: 'Class 3', value: 'Class 3' },
+        { label: 'Class 4', value: 'Class 4' },
+        { label: 'Class 5', value: 'Class 5' },
+        { label: 'Class 6', value: 'Class 6' },
+        { label: 'Class 7', value: 'Class 7' },
+        { label: 'Class 8', value: 'Class 8' },
+        { label: 'Class 9', value: 'Class 9' },
+        { label: 'Class 10', value: 'Class 10' },
+        { label: 'Class 11', value: 'Class 11' },
+        { label: 'Class 12', value: 'Class 12' },
         { label: 'C1', value: 'C1' },
         { label: 'C2', value: 'C2' },
         { label: 'Corporate', value: 'Corporate' }
@@ -1584,7 +1605,7 @@ function OrganizationDetailsPageContent() {
       name: 'name',
       label: 'Custom Department Name',
       type: 'text',
-      placeholder: 'e.g. Class1 or Sales',
+      placeholder: 'e.g. Class 1 or Sales',
       required: true,
       maxLength: 20,
       value: customDeptName,
@@ -1604,6 +1625,127 @@ function OrganizationDetailsPageContent() {
           placeholder="e.g. A, B, North, South (press Enter or click Add)"
         />
       )
+    },
+    {
+      name: 'expected_counts_panel',
+      label: 'Expected Students / Entities (Optional)',
+      type: 'custom',
+      render: () => {
+        const hubGenders = (artGenders || []).filter(
+          (ag) => ag?.name && ag.name.trim().toLowerCase() !== 'all'
+        );
+        const genderTotal = deptSelectedGenders.reduce(
+          (sum, gName) => sum + Math.max(0, parseInt(deptExpectedGenderCounts[gName] || '0', 10) || 0),
+          0
+        );
+        const toggleGender = (gName: string) => {
+          const exists = deptSelectedGenders.includes(gName);
+          const nextSelected = exists
+            ? deptSelectedGenders.filter((g) => g !== gName)
+            : [...deptSelectedGenders, gName];
+          setDeptSelectedGenders(nextSelected);
+          if (exists) {
+            const nextCounts = { ...deptExpectedGenderCounts };
+            delete nextCounts[gName];
+            setDeptExpectedGenderCounts(nextCounts);
+            const nextSum = Object.values(nextCounts).reduce(
+              (s, v) => s + Math.max(0, parseInt(v || '0', 10) || 0),
+              0
+            );
+            setDeptExpectedCount(nextSum > 0 ? String(nextSum) : '');
+          }
+        };
+
+        return (
+          <div className="space-y-3 p-3.5 rounded-2xl bg-zinc-50 border border-zinc-200">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-zinc-600">
+                Select genders &amp; specify expected counts (used as default in Set Fabric)
+              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="text-[10px] font-black uppercase text-zinc-400">Total:</span>
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="0"
+                  value={deptSelectedGenders.length > 0 ? String(genderTotal) : deptExpectedCount}
+                  disabled={deptSelectedGenders.length > 0}
+                  onChange={(e) => setDeptExpectedCount(e.target.value)}
+                  className="w-20 px-2.5 py-1 text-xs font-mono font-black text-center bg-white border border-zinc-200 rounded-lg disabled:bg-zinc-100 disabled:text-zinc-700"
+                />
+              </div>
+            </div>
+
+            {hubGenders.length > 0 && (
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap gap-1.5">
+                  {hubGenders.map((ag) => {
+                    const selected = deptSelectedGenders.includes(ag.name);
+                    return (
+                      <button
+                        key={String(ag.id)}
+                        type="button"
+                        onClick={() => toggleGender(ag.name)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition cursor-pointer border inline-flex items-center gap-1.5 ${
+                          selected
+                            ? 'bg-[#C82A2B] text-white border-[#C82A2B] shadow-xs'
+                            : 'bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-100'
+                        }`}
+                      >
+                        {ag.code && (
+                          <span
+                            className={`text-[9px] font-mono px-1 rounded ${
+                              selected ? 'bg-white/20 text-white' : 'bg-zinc-100 text-zinc-500'
+                            }`}
+                          >
+                            {ag.code}
+                          </span>
+                        )}
+                        <span>{ag.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {deptSelectedGenders.length === 0 ? (
+                  <p className="text-[10px] text-zinc-400 italic">
+                    Select one or more genders above to enter gender-wise counts, or enter Total directly.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {hubGenders
+                      .filter((ag) => deptSelectedGenders.includes(ag.name))
+                      .map((ag) => (
+                        <div key={String(ag.id)} className="bg-white border border-zinc-200 rounded-xl px-2.5 py-1.5">
+                          <label className="text-[9px] font-black uppercase tracking-wider text-zinc-400 block mb-0.5">
+                            {ag.name}
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            placeholder="0"
+                            value={deptExpectedGenderCounts[ag.name] || ''}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              const next = { ...deptExpectedGenderCounts, [ag.name]: val };
+                              setDeptExpectedGenderCounts(next);
+                              const nextSum = deptSelectedGenders.reduce(
+                                (s, gName) => s + Math.max(0, parseInt(next[gName] || '0', 10) || 0),
+                                0
+                              );
+                              setDeptExpectedCount(nextSum > 0 ? String(nextSum) : '');
+                            }}
+                            className="w-full text-xs font-mono font-bold text-zinc-900 focus:outline-none"
+                          />
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      }
     }
   ];
 
@@ -1612,8 +1754,20 @@ function OrganizationDetailsPageContent() {
     migrationOptions?: { replaceMainDept: boolean; migrateMembersFromMain: boolean; mainDeptId: any }
   ) => {
     const loadingToast = toast.loading(editingDept ? 'Updating department...' : 'Setting up department...');
+    const sanitizedGenderCounts: Record<string, number> = {};
+    let genderSum = 0;
+    Object.entries(deptExpectedGenderCounts).forEach(([k, v]) => {
+      const n = Math.max(0, parseInt(v || '0', 10) || 0);
+      if (n > 0) {
+        sanitizedGenderCounts[k] = n;
+        genderSum += n;
+      }
+    });
+    const finalExpectedCount = genderSum > 0 ? genderSum : Math.max(0, parseInt(deptExpectedCount || '0', 10) || 0);
     const payload = {
       ...formData,
+      expected_count: finalExpectedCount,
+      expected_gender_counts: sanitizedGenderCounts,
       orgId: String(orgId),
       ...(migrationOptions ? { migration: migrationOptions } : {})
     };
@@ -3891,7 +4045,23 @@ function OrganizationDetailsPageContent() {
             <div className="space-y-6">
               <DataTable
                 title="Departments & Sections"
-                subtitle={`Active segments inside ${org.name}`}
+                subtitle={`Active segments inside ${org.name}${!isClientUser ? ' · Drag rows to reorder' : ''}`}
+                onReorder={!isClientUser ? async (reorderedDepts) => {
+                  setDepartments(reorderedDepts);
+                  const numericIds = reorderedDepts
+                    .map((d: any) => d.id)
+                    .filter((did: any) => did && String(did) !== 'main');
+                  if (numericIds.length > 0 && org?.id) {
+                    try {
+                      await api.put('/departments/reorder', {
+                        organization_id: org.id,
+                        ordered_ids: numericIds,
+                      });
+                    } catch (err: any) {
+                      toast.error(err?.response?.data?.error || 'Failed to save department order');
+                    }
+                  }
+                } : undefined}
                 onRowClick={(d) => {
                   setSelectedDepartmentForMembers(d);
                   setEntityView('list');
@@ -3910,8 +4080,9 @@ function OrganizationDetailsPageContent() {
                   },
                   {
                     header: 'Department / Unit',
+                    className: 'text-center',
                     accessor: (d) => (
-                      <div className="flex items-center gap-3">
+                      <div className="inline-flex items-center justify-start gap-3 w-48 text-left mx-auto">
                         <div
                           className="w-9 h-9 bg-zinc-100 group-hover:bg-[#FFF1F1] rounded-xl flex items-center justify-center text-zinc-600 group-hover:text-[#C82A2B] transition-colors border border-zinc-200/60 shrink-0"
                           title="Click row to view members"
@@ -3940,18 +4111,34 @@ function OrganizationDetailsPageContent() {
                   },
                   {
                     header: 'Members / Students',
+                    className: 'text-center',
                     accessor: (d) => {
                       const count = entities.filter(e => {
                         if (String(e.department_id) === String(d.id)) return true;
                         if ((d.name || '').trim().toLowerCase() === 'main' && (!e.department_id || !e.departments)) return true;
                         return false;
                       }).length;
+                      const expected = Number(d.expected_count || 0);
+                      const genderBreakdown = d.expected_gender_counts && typeof d.expected_gender_counts === 'object'
+                        ? Object.entries(d.expected_gender_counts).filter(([, v]) => Number(v) > 0)
+                        : [];
 
                       return (
-                        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-100 group-hover:bg-[#C82A2B] text-zinc-700 group-hover:text-white font-bold text-xs transition-all shadow-2xs border border-zinc-200 group-hover:border-[#C82A2B]">
-                          <Users size={13} />
-                          <span>{count} Nos</span>
-                          <ChevronRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
+                        <div className="flex flex-col items-center space-y-1">
+                          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-100 group-hover:bg-[#C82A2B] text-zinc-700 group-hover:text-white font-bold text-xs transition-all shadow-2xs border border-zinc-200 group-hover:border-[#C82A2B]">
+                            <Users size={13} />
+                            <span>{expected > 0 ? `${count} / ${expected} Nos` : `${count} Nos`}</span>
+                            <ChevronRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
+                          </div>
+                          {genderBreakdown.length > 0 && (
+                            <div className="flex flex-wrap justify-center gap-1">
+                              {genderBreakdown.map(([gName, gVal]) => (
+                                <span key={gName} className="text-[9px] font-bold text-zinc-500 bg-zinc-50 border border-zinc-200 px-1.5 py-0.5 rounded">
+                                  {gName}: {String(gVal)}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       );
                     }
@@ -3960,21 +4147,6 @@ function OrganizationDetailsPageContent() {
                     header: 'Actions',
                     accessor: (d: any) => (
                       <div className="relative flex items-center justify-end gap-1.5" data-prevent-row-click="true" onClick={(e) => e.stopPropagation()}>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSetFabricTrigger({
-                              deptId: String(d.id),
-                              nonce: Date.now(),
-                            });
-                          }}
-                          className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 text-[10px] font-black uppercase tracking-wider transition-all shadow-xs cursor-pointer"
-                          title="Calculate Set Fabric for this department"
-                        >
-                          <Layers size={12} />
-                          <span>Set Fabric</span>
-                        </button>
                         <button
                           type="button"
                           onClick={(e) => {
@@ -4009,19 +4181,6 @@ function OrganizationDetailsPageContent() {
                 rightAction={!isClientUser ? (
                   <div className="flex items-center gap-2">
                     <Button
-                      onClick={() =>
-                        setSetFabricTrigger({
-                          deptId: departments[0] ? String(departments[0].id) : '',
-                          nonce: Date.now(),
-                        })
-                      }
-                      variant="secondary"
-                      className="h-10 px-3.5 bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100 rounded-xl font-black uppercase tracking-wider text-[10px] shadow-2xs gap-1.5 shrink-0 transition-all cursor-pointer"
-                    >
-                      <Layers size={14} />
-                      Set Fabric Draft
-                    </Button>
-                    <Button
                       onClick={() => {
                         setEntityView('bulk');
                         setBulkFile(null);
@@ -4044,15 +4203,6 @@ function OrganizationDetailsPageContent() {
                 ) : undefined}
               />
 
-              <DepartmentSetFabricSection
-                organizationId={org.id}
-                departments={departments}
-                entities={entities}
-                isClientUser={isClientUser}
-                onQuotationCreated={(qId) => handleOpenQuoteModal(qId)}
-                presetDeptTrigger={setFabricTrigger}
-              />
-
               {typeof document !== 'undefined' && openMenuDept && deptMenuPos && createPortal(
                 <>
                   <div
@@ -4069,25 +4219,6 @@ function OrganizationDetailsPageContent() {
                     className="fixed w-44 bg-white rounded-xl shadow-2xl border border-zinc-200 py-1.5 z-[9999] text-left"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        const targetDept = openMenuDept;
-                        setOpenMenuDeptId(null);
-                        setOpenMenuDept(null);
-                        setDeptMenuPos(null);
-                        setSetFabricTrigger({
-                          deptId: String(targetDept.id),
-                          nonce: Date.now(),
-                        });
-                      }}
-                      className="w-full px-3 py-2 text-xs font-bold text-[#9E1B1D] hover:bg-[#FFF1F1] flex items-center gap-2 transition-colors cursor-pointer"
-                    >
-                      <Layers size={13} className="text-[#C82A2B]" />
-                      <span>Set Fabric Calculation</span>
-                    </button>
-
                     <button
                       type="button"
                       onClick={(e) => {
@@ -6209,9 +6340,9 @@ function OrganizationDetailsPageContent() {
               </div>
 
               {/* Statement Table */}
-              <div className="overflow-x-auto">
+              <div className="max-h-[calc(100vh-14rem)] min-h-[280px] overflow-auto custom-scrollbar">
                 <table className="w-full text-left text-xs border-collapse">
-                  <thead>
+                  <thead className="sticky top-0 z-10 bg-white shadow-[0_2px_0_0_rgba(24,24,27,1)]">
                     <tr className="border-b-2 border-zinc-900 text-zinc-600 uppercase text-[9px] font-black tracking-wider">
                       <th className="py-2.5 px-2 text-center align-middle">Date</th>
                       <th className="py-2.5 px-2 text-center">Voucher Type</th>

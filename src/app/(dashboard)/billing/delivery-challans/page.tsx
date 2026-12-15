@@ -522,9 +522,9 @@ export default function DeliveryChallansPage() {
           </span>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="max-h-[calc(100vh-15rem)] min-h-[300px] overflow-auto custom-scrollbar">
           <table className="w-full text-left text-xs border-collapse">
-            <thead className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+            <thead className="sticky top-0 z-10 bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
               <tr>
                 <th className="p-3 text-center align-middle">Dispatch Date</th>
                 <th className="p-3 text-center">Challan No</th>

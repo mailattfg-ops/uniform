@@ -288,9 +288,9 @@ export default function BranchTransfersPage() {
           </h2>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="max-h-[calc(100vh-15rem)] min-h-[300px] overflow-auto custom-scrollbar">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-100/70 text-slate-600 font-semibold uppercase text-xs">
+            <thead className="sticky top-0 z-10 bg-slate-100 text-slate-600 font-semibold uppercase text-xs">
               <tr>
                 <th className="px-6 py-3">Transfer No</th>
                 <th className="px-6 py-3">Source Branch</th>

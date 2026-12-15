@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import toast from '@/components/ui/toast';
 import api from '@/lib/api';
 import { Card } from '@/components/ui/Card';
@@ -167,23 +167,23 @@ export default function QuotationWizard({
   const [selectedGroupDesignId, setSelectedGroupDesignId] = useState<string>('');
   const [coverLetter, setCoverLetter] = useState('');
   const [gstPercent, setGstPercent] = useState('5');
-  const [salesType, setSalesType] = useState<string>('WHOLESALE');
+  const [salesType, setSalesType] = useState<string>('RETAIL');
   const [customerType, setCustomerType] = useState<string>('DIRECT');
   const [brandTier, setBrandTier] = useState<string>('BRANDED');
   const [orgDepartments, setOrgDepartments] = useState<any[]>([]);
   const [orgClasses, setOrgClasses] = useState<any[]>([
-    { id: 'Class1', name: 'Class1', selected: false, persons: '', sets: '2' },
-    { id: 'Class2', name: 'Class2', selected: false, persons: '', sets: '2' },
-    { id: 'Class3', name: 'Class3', selected: false, persons: '', sets: '2' },
-    { id: 'Class4', name: 'Class4', selected: false, persons: '', sets: '2' },
-    { id: 'Class5', name: 'Class5', selected: false, persons: '', sets: '2' },
-    { id: 'Class6', name: 'Class6', selected: false, persons: '', sets: '2' },
-    { id: 'Class7', name: 'Class7', selected: false, persons: '', sets: '2' },
-    { id: 'Class8', name: 'Class8', selected: false, persons: '', sets: '2' },
-    { id: 'Class9', name: 'Class9', selected: false, persons: '', sets: '2' },
-    { id: 'Class10', name: 'Class10', selected: false, persons: '', sets: '2' },
-    { id: 'Class11', name: 'Class11', selected: false, persons: '', sets: '2' },
-    { id: 'Class12', name: 'Class12', selected: false, persons: '', sets: '2' },
+    { id: 'Class 1', name: 'Class 1', selected: false, persons: '', sets: '2' },
+    { id: 'Class 2', name: 'Class 2', selected: false, persons: '', sets: '2' },
+    { id: 'Class 3', name: 'Class 3', selected: false, persons: '', sets: '2' },
+    { id: 'Class 4', name: 'Class 4', selected: false, persons: '', sets: '2' },
+    { id: 'Class 5', name: 'Class 5', selected: false, persons: '', sets: '2' },
+    { id: 'Class 6', name: 'Class 6', selected: false, persons: '', sets: '2' },
+    { id: 'Class 7', name: 'Class 7', selected: false, persons: '', sets: '2' },
+    { id: 'Class 8', name: 'Class 8', selected: false, persons: '', sets: '2' },
+    { id: 'Class 9', name: 'Class 9', selected: false, persons: '', sets: '2' },
+    { id: 'Class 10', name: 'Class 10', selected: false, persons: '', sets: '2' },
+    { id: 'Class 11', name: 'Class 11', selected: false, persons: '', sets: '2' },
+    { id: 'Class 12', name: 'Class 12', selected: false, persons: '', sets: '2' },
     { id: 'C1', name: 'C1', selected: false, persons: '', sets: '2' },
     { id: 'C2', name: 'C2', selected: false, persons: '', sets: '2' },
     { id: 'Corporate', name: 'Corporate', selected: false, persons: '', sets: '2' }
@@ -533,7 +533,7 @@ export default function QuotationWizard({
   const [setFabricImportTick, setSetFabricImportTick] = useState(0);
   const autoImportedRef = useRef<string | null>(null);
 
-  useEffect(() => {
+  const refreshSetFabricDrafts = useCallback(() => {
     if (!selectedOrgId) {
       setAvailableSetFabricDrafts([]);
       return;
@@ -548,6 +548,10 @@ export default function QuotationWizard({
       })
       .catch(() => setAvailableSetFabricDrafts([]));
   }, [selectedOrgId]);
+
+  useEffect(() => {
+    refreshSetFabricDrafts();
+  }, [refreshSetFabricDrafts]);
 
   const handleImportSetFabricDrafts = (lines: ManualItem[], importedDraftIds: number[]) => {
     setManualItems((prev) => [...prev, ...lines]);
@@ -1171,6 +1175,7 @@ export default function QuotationWizard({
         const resolvedFabricTier = fabric?.brand_type ? normalizeBrandTier(fabric.brand_type) : (item.brand_tier || 'NON_BRANDED');
         const lineTaxPct = getLineTaxPercent(item, allProducts, fabricsList, hsnList);
         const lineTaxVal = Math.round(qty * rate * (lineTaxPct / 100) * 100) / 100;
+        const initialFabRate = calculateFabricCost(item.fabric_id, '1', '6.777', '', resolvedFabricTier);
         payloadItems.push({
           product_type_id: null,
           product_type_name: `Fabric: ${fabricName}`,
@@ -1188,6 +1193,7 @@ export default function QuotationWizard({
             brand_tier: resolvedFabricTier,
             meters: qty,
             rate: rate,
+            initial_price: Number(item.size_breakdown?.initial_price ?? initialFabRate),
             hsn_code: item.hsn_code || fabric?.hsn_code || undefined,
             tax_percent: lineTaxPct,
             tax_amount: lineTaxVal,
@@ -1336,6 +1342,14 @@ export default function QuotationWizard({
 
       // READYMADE (in-house): the line rate is what the customer is quoted
       const unitCost = item.price !== '' && !isNaN(parseFloat(item.price)) ? rate : computeItemUnitCost(item);
+      const calcInitialUnitCost = computeItemUnitCost({
+        ...item,
+        final_sam_price: undefined,
+        main_fabric_cost: undefined,
+        attachment_fabric1_cost: undefined,
+        attachment_fabric2_cost: undefined,
+      });
+      const calcInitialSamCost = calculateProductSAMCost(item.sam_value || '0', item.quantity || '1');
       const lineTaxVal = Math.round(qty * unitCost * (lineTaxPct / 100) * 100) / 100;
       const mainFabricObj = fabricsList.find((f: any) => String(f.id) === String(item.fabric_id));
       const resolvedReadymadeTier = mainFabricObj?.brand_type ? normalizeBrandTier(mainFabricObj.brand_type) : (item.brand_tier || 'NON_BRANDED');
@@ -1394,9 +1408,12 @@ export default function QuotationWizard({
           thread_count: parseFloat(item.thread_count) || null,
           trims: item.trims || [],
           sam_value: item.sam_value ? parseFloat(item.sam_value) : null,
+          final_sam_price: item.final_sam_price !== undefined && item.final_sam_price !== '' ? parseFloat(item.final_sam_price) : null,
+          initial_sam_price: Number(item.size_breakdown?.initial_sam_price ?? calcInitialSamCost),
           design_number: item.design_number || null,
           art_number: artNumber,
           computed_unit_cost: unitCost,
+          initial_price: Number(item.size_breakdown?.initial_price ?? calcInitialUnitCost),
           selected_size: item.size_breakdown?.selected_size || null,
           class_name: item.size_breakdown?.class_name || null,
           gender: item.gender || null,
@@ -1414,14 +1431,30 @@ export default function QuotationWizard({
 
     // Departments referenced by the item lines (department is now chosen per line)
     const lineDepartments = Array.from(
-      new Map(
-        manualItems
-          .filter(it => it.department_id)
-          .map(it => {
-            const d = (orgDepartments || []).find((od: any) => String(od.id) === String(it.department_id));
-            return [String(it.department_id), { id: it.department_id, name: d?.name || it.department_name || '', division: d?.division || '' }] as const;
-          })
-      ).values()
+      manualItems
+        .filter(it => it.department_id)
+        .reduce((map, it) => {
+          const key = String(it.department_id);
+          const d = (orgDepartments || []).find((od: any) => String(od.id) === key);
+          const qtyVal = parseQty(it);
+          const isMembersMode = it.qty_mode !== 'direct_products';
+          const pVal = isMembersMode ? (parseInt(it.no_of_members || '0', 10) || 0) : 0;
+          const sVal = isMembersMode ? (parseInt(it.no_of_sets || '0', 10) || 0) : 0;
+          const prev = map.get(key) || {
+            id: it.department_id,
+            name: d?.name || it.department_name || '',
+            division: d?.division || '',
+            persons: 0,
+            sets: 0,
+            total_qty: 0,
+          };
+          prev.persons = Math.max(prev.persons, pVal);
+          prev.sets = Math.max(prev.sets, sVal);
+          prev.total_qty += qtyVal;
+          map.set(key, prev);
+          return map;
+        }, new Map<string, any>())
+        .values()
     );
       const selectedOrg = organizations.find(o => String(o.id) === String(selectedOrgId));
       const isB2bOrder = salesType === 'B2B' || Boolean(selectedOrg?.is_b2b || selectedOrg?.gst_number);
@@ -1554,22 +1587,24 @@ Forma Apparels Co.`;
     setSelectedOrgId('');
     setOrgDepartments([]);
     setOrgClasses([
-      { id: 'Class1', name: 'Class1', selected: false, persons: '', sets: '2' },
-      { id: 'Class2', name: 'Class2', selected: false, persons: '', sets: '2' },
-      { id: 'Class3', name: 'Class3', selected: false, persons: '', sets: '2' },
-      { id: 'Class4', name: 'Class4', selected: false, persons: '', sets: '2' },
-      { id: 'Class5', name: 'Class5', selected: false, persons: '', sets: '2' },
-      { id: 'Class6', name: 'Class6', selected: false, persons: '', sets: '2' },
-      { id: 'Class7', name: 'Class7', selected: false, persons: '', sets: '2' },
-      { id: 'Class8', name: 'Class8', selected: false, persons: '', sets: '2' },
-      { id: 'Class9', name: 'Class9', selected: false, persons: '', sets: '2' },
-      { id: 'Class10', name: 'Class10', selected: false, persons: '', sets: '2' },
-      { id: 'Class11', name: 'Class11', selected: false, persons: '', sets: '2' },
-      { id: 'Class12', name: 'Class12', selected: false, persons: '', sets: '2' },
+      { id: 'Class 1', name: 'Class 1', selected: false, persons: '', sets: '2' },
+      { id: 'Class 2', name: 'Class 2', selected: false, persons: '', sets: '2' },
+      { id: 'Class 3', name: 'Class 3', selected: false, persons: '', sets: '2' },
+      { id: 'Class 4', name: 'Class 4', selected: false, persons: '', sets: '2' },
+      { id: 'Class 5', name: 'Class 5', selected: false, persons: '', sets: '2' },
+      { id: 'Class 6', name: 'Class 6', selected: false, persons: '', sets: '2' },
+      { id: 'Class 7', name: 'Class 7', selected: false, persons: '', sets: '2' },
+      { id: 'Class 8', name: 'Class 8', selected: false, persons: '', sets: '2' },
+      { id: 'Class 9', name: 'Class 9', selected: false, persons: '', sets: '2' },
+      { id: 'Class 10', name: 'Class 10', selected: false, persons: '', sets: '2' },
+      { id: 'Class 11', name: 'Class 11', selected: false, persons: '', sets: '2' },
+      { id: 'Class 12', name: 'Class 12', selected: false, persons: '', sets: '2' },
       { id: 'C1', name: 'C1', selected: false, persons: '', sets: '2' },
       { id: 'C2', name: 'C2', selected: false, persons: '', sets: '2' },
       { id: 'Corporate', name: 'Corporate', selected: false, persons: '', sets: '2' }
     ]);
+    setSalesType('RETAIL');
+    setCustomerType('DIRECT');
     setSelectedProductTypeId('');
     setBaseFabricCost('15.00');
     setAccCost('3.00');
@@ -1583,7 +1618,7 @@ Forma Apparels Co.`;
     setExtraCharges([
       { label: '', quantity: '1', rate: '0' }
     ]);
-    setSalesType('WHOLESALE');
+    setSalesType('RETAIL');
     setCustomerType('DIRECT');
     setBrandTier('BRANDED');
     setTemplateLineItems([]);
@@ -1721,113 +1756,14 @@ Forma Apparels Co.`;
                 onOpenSetFabricDraftsModal={() => setIsSetFabricDraftsModalOpen(true)}
                 setFabricDraftsCount={availableSetFabricDrafts.length}
                 setFabricImportTick={setFabricImportTick}
+                extraCharges={extraCharges}
+                setExtraCharges={setExtraCharges}
               />
-
-              {/* EXTRA CHARGES (ABOVE PRICE BREAKDOWN) */}
-              <div className="pt-6 border-t border-zinc-100 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Extra Charges</h4>
-                  <button
-                    type="button"
-                    onClick={() => setExtraCharges([...extraCharges, { label: '', quantity: '1', rate: '0', type: 'product' }])}
-                    className="px-3 py-1.5 bg-[#FFF1F1] hover:bg-red-100 text-[#C82A2B] rounded-lg font-black uppercase tracking-widest text-[9px] transition-all cursor-pointer"
-                  >
-                    + Add Extra Charge
-                  </button>
-                </div>
-
-                {extraCharges.length === 0 ? (
-                  <p className="text-[10px] text-zinc-400 font-bold italic">No extra charges added yet.</p>
-                ) : (
-                  <div className="space-y-2">
-                    <div className="hidden sm:grid grid-cols-[minmax(0,1fr)_7rem_4.5rem_6rem_2.25rem] gap-2 px-3 text-[9px] font-black uppercase tracking-widest text-zinc-400">
-                      <span>Charge</span><span>Type</span><span className="text-center">Qty</span><span className="text-center">Rate (₹)</span><span />
-                    </div>
-                    {extraCharges.map((ec, idx) => (
-                      <div key={idx} className="grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_7rem_4.5rem_6rem_2.25rem] gap-2 items-center bg-zinc-50/50 p-2.5 border border-zinc-200/80 rounded-2xl">
-                        <div className="min-w-0 col-span-2 sm:col-span-1">
-                          <input
-                            type="text"
-                            placeholder="Charge Name (e.g. Packing, Delivery)"
-                            value={ec.label}
-                            onChange={(e) => {
-                              const updated = [...extraCharges];
-                              updated[idx].label = e.target.value;
-                              setExtraCharges(updated);
-                            }}
-                            className="w-full px-3 py-2 text-xs font-semibold border border-zinc-200 rounded-xl text-zinc-900 focus:outline-none focus:border-[#C82A2B] bg-white transition-all"
-                          />
-                        </div>
-                        <div className="min-w-0">
-                          <Select
-                            value={ec.type || 'product'}
-                            onChange={(val) => {
-                              const updated = [...extraCharges];
-                              const newType = val as 'product' | 'service';
-                              updated[idx].type = newType;
-                              if (newType === 'service') {
-                                updated[idx].quantity = '1';
-                              }
-                              setExtraCharges(updated);
-                            }}
-                            options={[
-                              { label: 'Product', value: 'product' },
-                              { label: 'Service', value: 'service' },
-                            ]}
-                            placeholder="Type..."
-                            className="!py-2 !rounded-xl !border border-zinc-200"
-                          />
-                        </div>
-                        <div className="min-w-0">
-                          <input
-                            type="number"
-                            placeholder="Qty"
-                            value={ec.quantity}
-                            disabled={ec.type === 'service'}
-                            onChange={(e) => {
-                              const updated = [...extraCharges];
-                              updated[idx].quantity = e.target.value;
-                              setExtraCharges(updated);
-                            }}
-                            className={`w-full px-3 py-2 text-xs font-bold border rounded-xl text-zinc-900 text-center focus:outline-none focus:border-[#C82A2B] transition-all ${
-                              ec.type === 'service'
-                                ? 'bg-zinc-100 border-zinc-200 text-zinc-400 cursor-not-allowed'
-                                : 'bg-white border-zinc-200 text-zinc-900'
-                            }`}
-                          />
-                        </div>
-                        <div className="min-w-0">
-                          <input
-                            type="number"
-                            placeholder="Rate"
-                            value={ec.rate}
-                            onChange={(e) => {
-                              const updated = [...extraCharges];
-                              updated[idx].rate = e.target.value;
-                              setExtraCharges(updated);
-                            }}
-                            className="w-full px-3 py-2 text-xs font-bold border border-zinc-200 rounded-xl text-zinc-900 text-center focus:outline-none focus:border-[#C82A2B] bg-white transition-all"
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setExtraCharges(extraCharges.filter((_, i) => i !== idx))}
-                          title="Remove this charge"
-                          aria-label="Remove this charge"
-                          className="w-9 h-9 flex items-center justify-center text-red-500 bg-white hover:text-white hover:bg-red-500 rounded-xl border border-red-200 transition-all cursor-pointer"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
 
               {/* PRICE BREAKDOWN BELOW ITEM LINES */}
               <div className="pt-6 border-t border-zinc-100">
                 <div className="bg-gradient-to-br from-zinc-50/80 via-white to-zinc-50/50 rounded-2xl border border-zinc-200 p-6 shadow-sm space-y-5">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-zinc-200 gap-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-zinc-200 gap-2">
                     <div>
                       <h4 className="text-xs font-black uppercase tracking-wider text-zinc-900 flex flex-wrap items-center gap-2">
                         <span>Quotation Price Breakdown</span>
@@ -1846,28 +1782,11 @@ Forma Apparels Co.`;
                         Taxes calculated per line according to item HSN codes and custom tax rates
                       </p>
                     </div>
-
-                    <div className="flex items-center gap-3">
-                      <Button
-                        disabled={!canSave}
-                        onClick={onSave}
-                        className="h-11 px-6 bg-[#C82A2B] hover:bg-[#A81D1E] text-white rounded-xl font-black uppercase tracking-widest text-[11px] shadow-lg shadow-[#C82A2B]/20 disabled:opacity-50 transition-all cursor-pointer"
-                      >
-                        {isSaving ? 'Saving...' : editingQuotationId && !isRevisionMode ? 'Update Quotation' : 'Save Quotation'}
-                      </Button>
-                      <button
-                        type="button"
-                        onClick={onClose}
-                        className="h-11 px-5 rounded-xl border border-zinc-200 text-xs font-bold text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer"
-                      >
-                        Cancel
-                      </button>
-                    </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
                     {/* 1. Taxable Base Subtotal */}
-                    <div className="bg-white p-4 rounded-xl border border-zinc-200/80 shadow-xs space-y-1">
+                    <div className="bg-white p-4 rounded-xl border border-zinc-200/80 shadow-xs flex flex-col justify-between gap-1.5">
                       <span className="text-[9px] font-black uppercase tracking-widest text-zinc-400 block">Taxable Base Subtotal</span>
                       <span className="font-mono font-black text-xl text-zinc-900 block">{money(totals.subtotal)}</span>
                       <span className="text-[10px] text-zinc-400 font-semibold block">
@@ -1876,7 +1795,7 @@ Forma Apparels Co.`;
                     </div>
 
                     {/* 2. Total Tax / GST */}
-                    <div className="bg-white p-4 rounded-xl border border-zinc-200/80 shadow-xs space-y-1">
+                    <div className="bg-white p-4 rounded-xl border border-zinc-200/80 shadow-xs flex flex-col justify-between gap-1.5">
                       <span className="text-[9px] font-black uppercase tracking-widest text-zinc-400 block">Total GST</span>
                       <span className="font-mono font-black text-xl text-zinc-900 block">
                         {totals.isTaxInclusive ? '' : '+'}{money(totals.gstValue)}
@@ -1887,7 +1806,7 @@ Forma Apparels Co.`;
                     </div>
 
                     {/* 3. Delivery & Extra Charges */}
-                    <div className="bg-white p-4 rounded-xl border border-zinc-200/80 shadow-xs space-y-1">
+                    <div className="bg-white p-4 rounded-xl border border-zinc-200/80 shadow-xs flex flex-col justify-between gap-1.5">
                       <span className="text-[9px] font-black uppercase tracking-widest text-zinc-400 block">Delivery & Extra Charges</span>
                       <span className="font-mono font-black text-xl text-zinc-900 block">
                         {money(extraCharges.reduce((sum, ec) => sum + (parseFloat(ec.quantity) || 0) * (parseFloat(ec.rate) || 0), 0))}
@@ -1898,12 +1817,14 @@ Forma Apparels Co.`;
                     </div>
 
                     {/* 4. Grand Total */}
-                    <div className="bg-[#FFF1F1] p-4 rounded-xl border border-[#C82A2B]/20 shadow-xs space-y-1">
+                    <div className="bg-[#FFF1F1] p-4 rounded-xl border border-[#C82A2B]/20 shadow-xs flex flex-col justify-between gap-1.5">
                       <span className="text-[9px] font-black uppercase tracking-widest text-[#C82A2B] block">
-                        {totals.isTaxInclusive ? 'Total Contract Value (GST Inclusive)' : 'Total Contract Value (With GST)'}
+                        Total Contract Value
                       </span>
                       <span className="font-mono font-black text-2xl text-[#C82A2B] block">{money(totals.finalValue)}</span>
-                      <span className="text-[10px] text-[#C82A2B]/80 font-bold block">Grand Total Incl. Taxes</span>
+                      <span className="text-[10px] text-[#C82A2B]/80 font-bold block">
+                        {totals.isTaxInclusive ? 'Grand Total (GST Inclusive)' : 'Grand Total With GST'}
+                      </span>
                     </div>
                   </div>
 
@@ -2022,8 +1943,11 @@ Forma Apparels Co.`;
         onClose={() => setIsSetFabricDraftsModalOpen(false)}
         orgId={selectedOrgId}
         orgName={organizations.find((o) => String(o.id) === String(selectedOrgId))?.name}
+        departments={orgDepartments}
+        entities={orgAnalysis.entities || []}
         fabricsList={fabricsList}
         onImportDrafts={handleImportSetFabricDrafts}
+        onDraftsChanged={refreshSetFabricDrafts}
       />
     </div>
   );

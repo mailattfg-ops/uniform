@@ -519,7 +519,7 @@ export default function ArtNumberHubPage() {
       header: 'Gender Code',
       className: 'text-center',
       accessor: (g) => (
-        <div className="inline-flex items-center justify-center gap-3">
+        <div className="inline-flex items-center justify-start gap-3 w-32 text-left">
           <div className="w-11 h-11 bg-[#FFF1F1] rounded-2xl flex items-center justify-center text-[#C82A2B] border border-[#C82A2B]/15 shadow-sm font-black text-base shrink-0">
             {g.code}
           </div>

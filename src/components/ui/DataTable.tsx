@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Search, ChevronLeft, ChevronRight, ChevronDown, Check, Info, ArrowUp, ArrowDown, ArrowUpDown, X, CalendarCheck } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, ChevronDown, Check, Info, ArrowUp, ArrowDown, ArrowUpDown, X, CalendarCheck, GripVertical } from 'lucide-react';
 import { Button } from './Button';
 import { UserActivityReportModal } from './UserActivityReportModal';
 
@@ -54,6 +54,7 @@ export interface DataTableProps<T> {
   enableUserReport?: boolean;
   hidePageSizeSelector?: boolean;
   hidePageSizeDropdown?: boolean;
+  onReorder?: (reorderedItems: T[]) => void;
 }
 
 function extractTextFromReactNode(node: React.ReactNode): string {
@@ -206,7 +207,7 @@ export function DataTable<T extends { id: string | number }>({
   rightAction,
   pageSize = 10,
   pageSizeOptions = [10, 20, 30, 50],
-  minHeight = 'min-h-[calc(100vh-13.5rem)] md:min-h-[calc(100vh-11.25rem)]',
+  minHeight = 'h-[calc(100vh-13.5rem)] md:h-[calc(100vh-11.25rem)] min-h-[380px]',
   emptyMessage,
   defaultSortIndex = null,
   defaultSortDirection = 'asc',
@@ -221,7 +222,10 @@ export function DataTable<T extends { id: string | number }>({
   enableUserReport = true,
   hidePageSizeSelector = false,
   hidePageSizeDropdown = true,
+  onReorder,
 }: DataTableProps<T>) {
+  const [draggedId, setDraggedId] = useState<string | number | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | number | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const searchContainerRef = useRef<HTMLDivElement>(null);
@@ -441,7 +445,7 @@ export function DataTable<T extends { id: string | number }>({
     <div className={`bg-white rounded-2xl md:rounded-3xl border border-zinc-200 overflow-hidden shadow-sm transition-all duration-300 flex flex-col ${minHeight}`}>
       {/* Table Header Section - Unified One-Line Toolbar */}
       {(title || subtitle || searchPlaceholder || headerAction || rightAction || (onPrint && !hideTablePrint)) && (
-        <div className="px-4 py-2.5 md:px-6 md:py-3 border-b border-zinc-200 flex flex-wrap items-center justify-between gap-2.5 bg-zinc-50/70 min-w-0">
+        <div className="px-4 py-2.5 md:px-6 md:py-3 border-b border-zinc-200 flex flex-wrap items-center justify-between gap-2.5 bg-zinc-50/70 min-w-0 shrink-0">
           {/* Left: Title & Subtitle Info (if provided) + All Filters aligned to left side */}
           <div className="flex items-center gap-2.5 flex-wrap min-w-0 flex-1">
             {(title || subtitle) && (
@@ -613,9 +617,9 @@ export function DataTable<T extends { id: string | number }>({
       )}
 
       {/* Table Body */}
-      <div className="overflow-x-auto relative flex-1 flex flex-col justify-between">
+      <div className="flex-1 min-h-0 overflow-auto relative custom-scrollbar">
         <table className="w-full text-left border-collapse min-w-full">
-          <thead>
+          <thead className="sticky top-0 z-20 bg-zinc-50 shadow-[0_1px_0_0_rgba(228,228,231,1)]">
             {(() => {
               const renderHeaderCell = (col: Column<T>, idx: number, rowSpan?: number) => {
                 const isAction = typeof col.header === 'string' && (col.header.toLowerCase() === 'actions' || col.header.toLowerCase() === 'action');
@@ -650,7 +654,7 @@ export function DataTable<T extends { id: string | number }>({
                         ? 'bg-[#FFF1F1] text-[#9E1B1D] border-b-2 border-b-[#C82A2B]' 
                         : 'text-zinc-600'
                     } ${
-                      isSticky ? 'sticky right-0 bg-zinc-50 z-10 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.06)]' : ''
+                      isSticky ? 'sticky right-0 bg-zinc-50 z-30 shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.06)]' : ''
                     } ${cleanedHeaderClass}`}
                   >
                     <div className={`flex items-center ${isRightAligned ? 'justify-end' : isLeftAligned ? 'justify-start' : 'justify-center'} gap-1.5 w-full ${isRightAligned ? 'text-right' : isLeftAligned ? 'text-left' : 'text-center'}`}>
@@ -728,6 +732,7 @@ export function DataTable<T extends { id: string | number }>({
 
               return (
                 <tr className="bg-zinc-100/70 border-b border-zinc-200">
+                  {onReorder && <th className="w-9 px-2 py-2.5" />}
                   {columns.map((col, idx) => renderHeaderCell(col, idx))}
                 </tr>
               );
@@ -737,6 +742,7 @@ export function DataTable<T extends { id: string | number }>({
             {isLoading ? (
               [...Array(5)].map((_, i) => (
                 <tr key={i} className="animate-pulse border-b border-zinc-200/50">
+                  {onReorder && <td className="w-9 px-2" />}
                   {columns.map((col, j) => {
                     const isAction = typeof col.header === 'string' && (col.header.toLowerCase() === 'actions' || col.header.toLowerCase() === 'action');
                     const isLast = j === columns.length - 1;
@@ -763,9 +769,40 @@ export function DataTable<T extends { id: string | number }>({
                 const customRowClass = rowClassName ? (rowClassName(item) || '') : '';
                 const hasRedShade = customRowClass.includes('rose') || customRowClass.includes('red');
                 const isClickable = Boolean(onRowClick);
+                const canDrag = Boolean(onReorder) && !searchTerm.trim() && sortColumnIndex === null;
+                const isDragOver = canDrag && dragOverId === item.id && draggedId !== item.id;
                 return (
                   <tr 
                     key={item.id} 
+                    draggable={canDrag}
+                    onDragStart={(e) => {
+                      if (!canDrag) return;
+                      setDraggedId(item.id);
+                      e.dataTransfer.effectAllowed = 'move';
+                    }}
+                    onDragOver={(e) => {
+                      if (!canDrag || draggedId === null) return;
+                      e.preventDefault();
+                      if (dragOverId !== item.id) setDragOverId(item.id);
+                    }}
+                    onDrop={(e) => {
+                      if (!canDrag || draggedId === null || !onReorder) return;
+                      e.preventDefault();
+                      const fromIdx = data.findIndex((d) => d.id === draggedId);
+                      const toIdx = data.findIndex((d) => d.id === item.id);
+                      if (fromIdx >= 0 && toIdx >= 0 && fromIdx !== toIdx) {
+                        const next = [...data];
+                        const [moved] = next.splice(fromIdx, 1);
+                        next.splice(toIdx, 0, moved);
+                        onReorder(next);
+                      }
+                      setDraggedId(null);
+                      setDragOverId(null);
+                    }}
+                    onDragEnd={() => {
+                      setDraggedId(null);
+                      setDragOverId(null);
+                    }}
                     onClick={(e) => {
                       const target = e.target as HTMLElement;
                       if (target.closest('button, a, input, select, textarea, [data-prevent-row-click]')) {
@@ -777,8 +814,17 @@ export function DataTable<T extends { id: string | number }>({
                       isClickable 
                         ? 'cursor-pointer hover:bg-[#FFE5E5] hover:shadow-2xs' 
                         : 'hover:bg-zinc-100/90 hover:shadow-2xs'
-                    } ${customRowClass}`}
+                    } ${isDragOver ? 'border-t-2 border-t-[#C82A2B] bg-red-50/40' : ''} ${customRowClass}`}
                   >
+                    {onReorder && (
+                      <td
+                        className="w-9 px-2 py-1.5 text-center align-middle text-zinc-400 hover:text-zinc-700 cursor-grab active:cursor-grabbing"
+                        data-prevent-row-click="true"
+                        title={canDrag ? 'Drag to reorder' : 'Clear search/sort to reorder'}
+                      >
+                        <GripVertical size={15} className="mx-auto" />
+                      </td>
+                    )}
                     {columns.map((col, idx) => {
                       const isAction = typeof col.header === 'string' && (col.header.toLowerCase() === 'actions' || col.header.toLowerCase() === 'action');
                       const isLast = idx === columns.length - 1;

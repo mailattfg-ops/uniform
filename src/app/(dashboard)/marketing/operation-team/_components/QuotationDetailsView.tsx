@@ -839,6 +839,13 @@ Forma Apparels Co.`;
 
                             {/* SELLING PRICE */}
                             <td className="p-2">
+                              {item.size_breakdown?.initial_price !== undefined &&
+                                Number(item.size_breakdown.initial_price) > 0 &&
+                                Math.abs(Number(item.size_breakdown.initial_price) - (Number(item.unit_price) || 0)) > 0.005 && (
+                                <div className="text-[10px] font-mono text-zinc-400 text-right mb-0.5">
+                                  Initial: ₹{Number(item.size_breakdown.initial_price).toFixed(2)}
+                                </div>
+                              )}
                               <Input
                                 type="number"
                                 value={item.unit_price}
@@ -1003,18 +1010,31 @@ Forma Apparels Co.`;
                               );
 
                               const designNum = item.size_breakdown?.product_design_number || item.size_breakdown?.design_number || '—';
-                              const sam = item.size_breakdown?.sam_value ? `₹ ${Number(item.size_breakdown.sam_value).toFixed(2)}` : 'N/A';
+                              const samVal = item.size_breakdown?.final_sam_price ?? item.size_breakdown?.sam_value;
+                              const sam = samVal ? `₹ ${Number(samVal).toFixed(2)}` : 'N/A';
+                              const initialSam = item.size_breakdown?.initial_sam_price !== undefined ? Number(item.size_breakdown.initial_sam_price) : null;
                               const price = Number(item.unit_price) || 0;
+                              const initialPrice = item.size_breakdown?.initial_price !== undefined ? Number(item.size_breakdown.initial_price) : null;
                               const total = Number(item.total_price) || 0;
 
                               return (
                                 <tr key={`${cleanDeptName}-${item.id || idx}`} className="hover:bg-zinc-50/50 bg-white">
                                   <td className="p-3">{firstCellJSX}</td>
                                   <td className="p-3">{fabricStyleJSX}</td>
-                                  <td className="p-3 font-mono">{sam}</td>
+                                  <td className="p-3 font-mono">
+                                    {initialSam !== null && samVal && Math.abs(initialSam - Number(samVal)) > 0.005 && (
+                                      <div className="text-[10px] text-zinc-400">Initial: ₹{initialSam.toFixed(2)}</div>
+                                    )}
+                                    <div>{sam}</div>
+                                  </td>
                                   <td className="p-3 text-zinc-550 text-xs">{designNum}</td>
                                   <td className="p-3 text-right font-black">{qty}</td>
-                                  <td className="p-3 text-right font-mono">₹{price.toFixed(2)}</td>
+                                  <td className="p-3 text-right font-mono">
+                                    {initialPrice !== null && initialPrice > 0 && Math.abs(initialPrice - price) > 0.005 && (
+                                      <div className="text-[10px] text-zinc-400">Initial: ₹{initialPrice.toFixed(2)}</div>
+                                    )}
+                                    <div>₹{price.toFixed(2)}</div>
+                                  </td>
                                   <td className="p-3 text-right font-black text-[#C82A2B] font-mono">₹{total.toFixed(2)}</td>
                                 </tr>
                               );
@@ -1047,7 +1067,16 @@ Forma Apparels Co.`;
                               <tr key={item.id || idx} className="hover:bg-zinc-50/50 bg-white">
                                 <td className="p-3">{firstCellJSX}</td>
                                 <td className="p-3">{fabricStyleJSX}</td>
-                                <td className="p-3 font-mono">{sam}</td>
+                                <td className="p-3 font-mono">
+                                  {item.size_breakdown?.initial_sam_price !== undefined &&
+                                    (item.size_breakdown?.final_sam_price ?? item.size_breakdown?.sam_value) &&
+                                    Math.abs(Number(item.size_breakdown.initial_sam_price) - Number(item.size_breakdown?.final_sam_price ?? item.size_breakdown?.sam_value)) > 0.005 && (
+                                    <div className="text-[10px] text-zinc-400">
+                                      Initial: ₹{Number(item.size_breakdown.initial_sam_price).toFixed(2)}
+                                    </div>
+                                  )}
+                                  <div>{sam}</div>
+                                </td>
                                 <td className="p-3">
                                   {item.size_breakdown?.product_design_number ? (
                                     <span className="font-bold text-[#C82A2B] block">{item.size_breakdown.product_design_number}</span>
@@ -1057,7 +1086,16 @@ Forma Apparels Co.`;
                                   ) : '—'}
                                 </td>
                                 <td className="p-3 text-right font-black">{item.quantity}</td>
-                                <td className="p-3 text-right font-mono">₹{price.toFixed(2)}</td>
+                                <td className="p-3 text-right font-mono">
+                                  {item.size_breakdown?.initial_price !== undefined &&
+                                    Number(item.size_breakdown.initial_price) > 0 &&
+                                    Math.abs(Number(item.size_breakdown.initial_price) - price) > 0.005 && (
+                                    <div className="text-[10px] text-zinc-400">
+                                      Initial: ₹{Number(item.size_breakdown.initial_price).toFixed(2)}
+                                    </div>
+                                  )}
+                                  <div>₹{price.toFixed(2)}</div>
+                                </td>
                                 <td className="p-3 text-right font-black text-[#C82A2B] font-mono">₹{total.toFixed(2)}</td>
                               </tr>
                             );

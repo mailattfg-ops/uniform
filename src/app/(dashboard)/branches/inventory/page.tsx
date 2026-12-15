@@ -282,9 +282,9 @@ export default function BranchInventoryPage() {
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
           </div>
-          <div className="overflow-x-auto">
+          <div className="max-h-[calc(100vh-15rem)] min-h-[300px] overflow-auto custom-scrollbar">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-100/70 text-slate-600 font-semibold uppercase text-xs">
+              <thead className="sticky top-0 z-10 bg-slate-100 text-slate-600 font-semibold uppercase text-xs">
                 <tr>
                   <th className="px-4 py-3">Branch</th>
                   <th className="px-4 py-3">Category</th>
@@ -366,9 +366,9 @@ export default function BranchInventoryPage() {
           </button>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="max-h-[calc(100vh-15rem)] min-h-[300px] overflow-auto custom-scrollbar">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-100/70 text-slate-600 font-semibold uppercase text-xs">
+            <thead className="sticky top-0 z-10 bg-slate-100 text-slate-600 font-semibold uppercase text-xs">
               <tr>
                 <th className="px-6 py-3 text-center">Category</th>
                 <th className="px-6 py-3 text-center">Item Name</th>
