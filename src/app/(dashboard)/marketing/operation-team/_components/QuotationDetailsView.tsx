@@ -13,6 +13,7 @@ import toast from '@/components/ui/toast';
 import { formatDate } from '@/lib/formatters';
 import { formatFabricDisplayName } from '@/lib/fabricFormatter';
 import { Quotation, QuotationItem, Fabric, getSelectedQuotePricing, compileQuotationHTML } from '../_lib/compileQuotationHTML';
+import { ItemLineAuditModal } from '../../quotations/_components/ItemLineAuditModal';
 
 // Helpers for department, division, and fabric cleanup
 const getCleanDeptName = (name: string) => {
@@ -81,6 +82,7 @@ export const QuotationDetailsView: React.FC<QuotationDetailsViewProps> = ({
   const [editedItems, setEditedItems] = useState<QuotationItem[]>([]);
   const [editedCoverLetter, setEditedCoverLetter] = useState('');
   const [editedGstPercent, setEditedGstPercent] = useState('18');
+  const [auditItem, setAuditItem] = useState<any | null>(null);
 
   // Load details to editable states on starting edit mode
   const startEditing = () => {
@@ -910,7 +912,6 @@ Forma Apparels Co.`;
                         <th className="p-3 text-center">Product Type</th>
                         <th className="p-3 text-center">Fabric Options</th>
                         <th className="p-3 text-center">SAM Cost</th>
-                        <th className="p-3 text-center">Design Number</th>
                         <th className="p-3 text-center">Quantity</th>
                         <th className="p-3 text-center">Unit Price</th>
                         <th className="p-3 text-center">Total Price</th>
@@ -934,7 +935,7 @@ Forma Apparels Co.`;
 
                           return Object.entries(groups).flatMap(([cleanDeptName, groupItems]) => [
                             <tr key={`header-${cleanDeptName}`} className="bg-zinc-50/80 border-t border-b border-zinc-150 text-[10px] font-black uppercase text-zinc-900 tracking-wider">
-                              <td colSpan={7} className="p-3 font-black">DEPARTMENT: {cleanDeptName}</td>
+                              <td colSpan={6} className="p-3 font-black">DEPARTMENT: {cleanDeptName}</td>
                             </tr>,
                             ...groupItems.map((item: any, idx: number) => {
                               const pTypeName = item.product_name || item.size_breakdown?.product_name || item.manual_item_name || item.product_types?.name || item.product_type_name || productTypes.find(p => p.id === item.product_type_id)?.name || 'Uniform Item';
@@ -957,10 +958,9 @@ Forma Apparels Co.`;
                               const divisionLabel = divisionName ? `Division: ${divisionName}` : 'Main Division';
                               const deptHeader = `${divisionLabel} (${persons} Persons × ${sets} Sets)`;
 
-                              const designNotes = item.size_breakdown?.design_number || '';
                               const selectedSize = item.size_breakdown?.selected_size;
                               const sizeLabel = selectedSize ? ` (Size: ${selectedSize})` : '';
-                              const productLine = designNotes ? `* ${pTypeName}${sizeLabel} - ${designNotes}` : `* ${pTypeName}${sizeLabel}`;
+                              const productLine = `* ${pTypeName}${sizeLabel}`;
                               
                               const fabricId = item.size_breakdown?.fabric_id;
                               const fabric = fabricsList.find((f: any) => String(f.id) === String(fabricId));
@@ -1018,7 +1018,12 @@ Forma Apparels Co.`;
                               const total = Number(item.total_price) || 0;
 
                               return (
-                                <tr key={`${cleanDeptName}-${item.id || idx}`} className="hover:bg-zinc-50/50 bg-white">
+                                <tr
+                                  key={`${cleanDeptName}-${item.id || idx}`}
+                                  onClick={() => setAuditItem(item)}
+                                  className="hover:bg-rose-50/40 bg-white cursor-pointer transition-colors"
+                                  title="Click to inspect Product SAM, Fabric SAM & Cost Breakdown"
+                                >
                                   <td className="p-3">{firstCellJSX}</td>
                                   <td className="p-3">{fabricStyleJSX}</td>
                                   <td className="p-3 font-mono">
@@ -1027,7 +1032,6 @@ Forma Apparels Co.`;
                                     )}
                                     <div>{sam}</div>
                                   </td>
-                                  <td className="p-3 text-zinc-550 text-xs">{designNum}</td>
                                   <td className="p-3 text-right font-black">{qty}</td>
                                   <td className="p-3 text-right font-mono">
                                     {initialPrice !== null && initialPrice > 0 && Math.abs(initialPrice - price) > 0.005 && (
@@ -1064,7 +1068,12 @@ Forma Apparels Co.`;
                             const total = Number(item.total_price) || 0;
 
                             return (
-                              <tr key={item.id || idx} className="hover:bg-zinc-50/50 bg-white">
+                              <tr
+                                key={item.id || idx}
+                                onClick={() => setAuditItem(item)}
+                                className="hover:bg-rose-50/40 bg-white cursor-pointer transition-colors"
+                                title="Click to inspect Product SAM, Fabric SAM & Cost Breakdown"
+                              >
                                 <td className="p-3">{firstCellJSX}</td>
                                 <td className="p-3">{fabricStyleJSX}</td>
                                 <td className="p-3 font-mono">
@@ -1076,14 +1085,6 @@ Forma Apparels Co.`;
                                     </div>
                                   )}
                                   <div>{sam}</div>
-                                </td>
-                                <td className="p-3">
-                                  {item.size_breakdown?.product_design_number ? (
-                                    <span className="font-bold text-[#C82A2B] block">{item.size_breakdown.product_design_number}</span>
-                                  ) : null}
-                                  {item.size_breakdown?.design_number ? (
-                                    <span className="text-zinc-500 text-[10px] font-semibold">{item.size_breakdown.design_number}</span>
-                                  ) : '—'}
                                 </td>
                                 <td className="p-3 text-right font-black">{item.quantity}</td>
                                 <td className="p-3 text-right font-mono">
@@ -1130,6 +1131,7 @@ Forma Apparels Co.`;
                     <thead>
                       <tr className="bg-zinc-50 text-[9px] font-black uppercase tracking-widest text-zinc-900 border-b border-zinc-100">
                         <th className="p-3 pl-4 text-center">Fabric Details</th>
+                        <th className="p-3 text-right">Fabric SAM</th>
                         <th className="p-3 text-center">Meters</th>
                         <th className="p-3 text-center">Rate/Meter</th>
                         <th className="p-3 text-center pr-4">Total Price</th>
@@ -1141,14 +1143,34 @@ Forma Apparels Co.`;
                         const fabricName = formatFabricDisplayName(fabric) || 'Custom Fabric';
                         const meters = Number(sf.meters) || 0;
                         const rate = Number(sf.rate) || 0;
-                        const total = meters * rate;
+                        const total = sf.total !== undefined && sf.total !== '' ? Number(sf.total) : (meters * rate);
+                        const initRate = sf.initial_rate !== undefined && sf.initial_rate !== '' ? Number(sf.initial_rate) : null;
+                        const initTotal = sf.initial_total !== undefined && sf.initial_total !== '' ? Number(sf.initial_total) : (initRate !== null ? meters * initRate : null);
+                        const samVal = sf.sam !== undefined && sf.sam !== '' ? Number(sf.sam) : ((fabric as any)?.sam_value ?? (fabric as any)?.latest_sam ?? null);
+                        const initSamVal = sf.initial_sam !== undefined && sf.initial_sam !== '' ? Number(sf.initial_sam) : null;
 
                         return (
                           <tr key={idx} className="hover:bg-zinc-50/50 transition-colors">
                             <td className="p-3 pl-4 font-black text-zinc-900">{fabricName}</td>
+                            <td className="p-3 text-right font-mono">
+                              {initSamVal !== null && samVal !== null && Math.abs(initSamVal - Number(samVal)) > 0.005 && (
+                                <div className="text-[10px] text-zinc-400">Initial: {initSamVal.toFixed(2)}</div>
+                              )}
+                              <div>{samVal !== null ? Number(samVal).toFixed(2) : '—'}</div>
+                            </td>
                             <td className="p-3 text-right">{meters} m</td>
-                            <td className="p-3 text-right font-mono">₹{rate.toFixed(2)}</td>
-                            <td className="p-3 text-right font-black text-[#C82A2B] pr-4 font-mono">₹{total.toFixed(2)}</td>
+                            <td className="p-3 text-right font-mono">
+                              {initRate !== null && Math.abs(initRate - rate) > 0.005 && (
+                                <div className="text-[10px] text-zinc-400">Initial: ₹{initRate.toFixed(2)}</div>
+                              )}
+                              <div>₹{rate.toFixed(2)}</div>
+                            </td>
+                            <td className="p-3 text-right font-black text-[#C82A2B] pr-4 font-mono">
+                              {initTotal !== null && Math.abs(initTotal - total) > 0.005 && (
+                                <div className="text-[10px] font-normal text-zinc-400">Initial: ₹{initTotal.toFixed(2)}</div>
+                              )}
+                              <div>₹{total.toFixed(2)}</div>
+                            </td>
                           </tr>
                         );
                       })}
@@ -1340,6 +1362,13 @@ Forma Apparels Co.`;
         </div>
 
       </Card>
+
+      <ItemLineAuditModal
+        isOpen={Boolean(auditItem)}
+        onClose={() => setAuditItem(null)}
+        item={auditItem}
+        fabricsList={fabricsList}
+      />
 
     </div>
   );

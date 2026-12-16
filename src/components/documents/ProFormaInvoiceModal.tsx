@@ -77,6 +77,7 @@ const DEFAULT_COMPANY = {
 };
 
 import { printInvoiceElement } from '@/lib/printUtils';
+import { formatFabricDisplayName } from '@/lib/fabricFormatter';
 import EmailDocumentButton from './EmailDocumentButton';
 
 export default function ProFormaInvoiceModal({ 
@@ -90,6 +91,7 @@ export default function ProFormaInvoiceModal({
   const [company, setCompany] = React.useState<any>(DEFAULT_COMPANY);
   const [fetchedItems, setFetchedItems] = React.useState<any[] | null>(null);
   const [allProducts, setAllProducts] = React.useState<any[]>([]);
+  const [allFabrics, setAllFabrics] = React.useState<any[]>([]);
   const [isConverting, setIsConverting] = React.useState(false);
 
   const isActuallyConverted = Boolean(isConverted || data?.is_converted || data?.converted_to_invoice);
@@ -120,6 +122,15 @@ export default function ProFormaInvoiceModal({
         .then(res => {
           if (Array.isArray(res.data)) {
             setAllProducts(res.data);
+          }
+        })
+        .catch(() => {});
+
+      api.get('/fabrics')
+        .then(res => {
+          const list = res.data?.data || res.data;
+          if (Array.isArray(list)) {
+            setAllFabrics(list);
           }
         })
         .catch(() => {});
@@ -195,6 +206,11 @@ export default function ProFormaInvoiceModal({
       const pId = qi.product_id || qi.size_breakdown?.product_id;
       const rawArt = qi.art_number || qi.size_breakdown?.art_number || qi.raw?.art_number;
       const rawName = qi.product_name || qi.manual_item_name || qi.size_breakdown?.product_name || qi.name;
+      const fabricId = qi.fabric_id || qi.size_breakdown?.fabric_id || qi.fabrics?.id;
+      const matchedFabric = qi.fabrics || (fabricId ? allFabrics.find((f: any) => String(f.id) === String(fabricId)) : null);
+      const resolvedFabricName = qi.size_breakdown?.fabric_name || qi.fabric_name || (matchedFabric ? formatFabricDisplayName(matchedFabric) : '');
+      const isSeparateFabric = Boolean(qi.size_breakdown?.is_separate_fabric || qi.size_breakdown?.fabric_name || (!pId && fabricId));
+      const separateFabricName = resolvedFabricName || qi.description || qi.item_description;
 
       const matchedProd = allProducts.find((p: any) => 
         (pId && String(p.id) === String(pId)) ||
@@ -202,7 +218,7 @@ export default function ProFormaInvoiceModal({
         (rawName && String(p.name).trim().toLowerCase() === String(rawName).trim().toLowerCase())
       );
 
-      // 1. Resolve Specification
+      // 1. Resolve Specification / Clean Item Name
       let spec = 
         rawName || 
         matchedProd?.name || 
@@ -210,64 +226,21 @@ export default function ProFormaInvoiceModal({
         qi.pattern_fit ||
         qi.sub_details || 
         qi.item_description || 
+        qi.description ||
         'Standard Specification';
       spec = spec.replace(/^\[.*?\]/, '').trim() || spec;
 
-      // 2. Resolve Product Type
-      let pType = 
-        qi.product_types?.name || 
-        qi.product_type_name || 
-        matchedProd?.product_types?.name || 
-        (matchedProd?.category ? matchedProd.category.replace('_', ' ') : '') || 
-        '';
-      if (!pType) {
-        const checkStr = `${rawName || ''} ${spec || ''}`.toLowerCase();
-        if (checkStr.includes('shirt')) pType = 'Shirt';
-        else if (checkStr.includes('trouser') || checkStr.includes('pant')) pType = 'Trouser';
-        else if (checkStr.includes('blazer') || checkStr.includes('coat')) pType = 'Blazer';
-        else if (checkStr.includes('skirt')) pType = 'Skirt';
-        else pType = 'Shirt';
-      }
-      if (pType.toLowerCase() === 'top_wear' || pType.toLowerCase() === 'shirting') pType = 'Shirt';
-      if (pType.toLowerCase() === 'bottom_wear' || pType.toLowerCase() === 'suiting') pType = 'Trouser';
-
-      // 3. Resolve ART Number
+      // 2. Resolve ART Number
       const artNum = rawArt || matchedProd?.art_number || qi.size_breakdown?.art_number || '';
 
-      // 4. Resolve Gender
-      let gender = 
-        matchedProd?.gender || 
-        qi.gender || 
-        qi.size_breakdown?.gender || 
-        '';
-
-      if (!gender && artNum) {
-        const parts = artNum.split('-');
-        if (parts.length >= 2) {
-          const gCode = parts[1].charAt(0);
-          if (gCode === '1') gender = 'Male';
-          else if (gCode === '2') gender = 'Female';
-          else if (gCode === '3') gender = 'Boys';
-          else if (gCode === '4') gender = 'Girls';
-          else if (gCode === '0') gender = 'Unisex';
-        }
-      }
-
-      if (!gender) {
-        const combined = `${spec} ${pType}`.toLowerCase();
-        if (combined.includes('women') || combined.includes('female') || combined.includes('girl')) {
-          gender = 'Female';
-        } else if (combined.includes('boy')) {
-          gender = 'Boys';
-        } else {
-          gender = 'Male';
-        }
-      }
-
-      // Format: [Product type][Specification]-[Gender] (or Set Fabric breakdown)
+      // Format cleanly without [...] brackets
       const isSetFabric = Boolean(qi.size_breakdown?.is_set_fabric || qi.size_breakdown?.item_kind === 'SET_FABRIC');
       const sfData = qi.size_breakdown?.set_fabric;
-      let formattedDescription = `[${pType}][${spec}]-[${gender}]`;
+      let formattedDescription = isSeparateFabric
+        ? (separateFabricName || spec)
+        : (!pId && !matchedProd && (qi.item_description || qi.description))
+          ? (qi.item_description || qi.description)
+          : spec;
       let resolvedArt = artNum || '—';
 
       if (isSetFabric && sfData) {
@@ -276,7 +249,7 @@ export default function ProFormaInvoiceModal({
           .map((c: any) => `${c.pieces_per_set || 1}× ${c.product_name || c.art_number || 'Item'} (${Number(c.meters_per_piece || 0).toFixed(2)}m/pc)`)
           .join(' + ');
         const perSetM = Number(sfData.meters_per_set || 0);
-        formattedDescription = `${rawName || 'Set Fabric'}${compText ? ` — ${compText}` : ''}${perSetM > 0 ? ` [${perSetM.toFixed(2)}m/set]` : ''}`;
+        formattedDescription = `${rawName || 'Set Fabric'}${compText ? ` — ${compText}` : ''}${perSetM > 0 ? ` (${perSetM.toFixed(2)}m/set)` : ''}`;
         const compArts = comps.map((c: any) => c.art_number).filter(Boolean);
         if (compArts.length > 0) resolvedArt = compArts.join(', ');
       }
@@ -306,7 +279,7 @@ export default function ProFormaInvoiceModal({
     lineItems = [
       {
         id: 1,
-        item_description: `[Shirt][${title}]-[Male]`,
+        item_description: title,
         art_number: '—',
         quantity: 1,
         unit_price: assumedSubtotal,

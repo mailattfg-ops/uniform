@@ -2899,6 +2899,8 @@ export default function WizardStep2({
                           if (!item.main_fabric_sam) {
                             updates.main_fabric_sam = '6.777';
                           }
+                          updates.initial_main_fabric_sam = updates.main_fabric_sam || item.main_fabric_sam || '';
+                          updates.initial_main_fabric_rate = selFab?.cost_per_meter ? String(selFab.cost_per_meter) : '0.00';
                         } else {
                           updates.main_fabric_meters = item.base_main_fabric_meters || '';
                           updates.main_fabric_sam = '';
@@ -3668,10 +3670,15 @@ export default function WizardStep2({
               const fabricId = e.target.value;
               const fabObj = fabricsList.find((f: any) => String(f.id) === String(fabricId));
               const nextTier = fabObj?.brand_type ? normalizeBrandTier(fabObj.brand_type) : '';
+              const defaultRate = getDefaultFabricRate(fabricId, nextTier);
+              const fabSam = String(fabObj?.sam_value ?? fabObj?.latest_sam ?? '');
               patchLine(index, {
                 fabric_id: fabricId,
                 brand_tier: nextTier,
-                price: item.rate_manual && item.price !== '' ? item.price : getDefaultFabricRate(fabricId, nextTier),
+                main_fabric_sam: fabSam,
+                initial_main_fabric_sam: fabSam,
+                initial_main_fabric_rate: defaultRate,
+                price: item.rate_manual && item.price !== '' ? item.price : defaultRate,
               });
             }}
           >

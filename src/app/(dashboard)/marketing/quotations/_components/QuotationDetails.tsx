@@ -38,6 +38,7 @@ import { PROPOSAL_PRINT_CSS, proposalDraftMarkup, proposalDraftNote, isDraftProp
 import { QuotationFollowUpModal } from './QuotationList';
 import { CustomerRiskFavBadge } from '@/components/ui/CustomerRiskFavBadge';
 import { RecordAdvancePaymentModal } from './RecordAdvancePaymentModal';
+import { ItemLineAuditModal } from './ItemLineAuditModal';
 import { MessageModal } from '../../operation-team/_components/MessageModal';
 
 interface QuotationDetailsProps {
@@ -94,6 +95,7 @@ export default function QuotationDetails({
 }: QuotationDetailsProps) {
   const [showFollowUpModal, setShowFollowUpModal] = useState(false);
   const [showAdvancePaymentModal, setShowAdvancePaymentModal] = useState(false);
+  const [auditItem, setAuditItem] = useState<any | null>(null);
   const [internalSendTarget, setInternalSendTarget] = useState<{ quote: Quotation; mode: 'final' | 'draft' } | null>(null);
   const isCustomerView = Boolean(
     readOnly ||
@@ -297,12 +299,12 @@ export default function QuotationDetails({
         Object.entries(groups).forEach(([cleanDeptName, groupItems]) => {
           itemsHtml += `
             <tr class="bg-gray-50/80 border-t border-b border-gray-150 text-[10px] font-black uppercase text-zinc-900 tracking-wider">
-              <td colspan="4" class="py-2.5 px-4 font-black">DEPARTMENT: ${cleanDeptName}</td>
+              <td colspan="5" class="py-2.5 px-4 font-black">DEPARTMENT: ${cleanDeptName}</td>
             </tr>
           `;
 
           groupItems.forEach((item: any) => {
-            const pTypeName = item.product_types?.name || item.product_type_name || 'Uniform Item';
+            const pTypeName = item.product_name || item.size_breakdown?.product_name || item.manual_item_name || item.product_types?.name || item.product_type_name || 'Uniform Item';
             const deptId = item.size_breakdown?.department_id;
             const qty = Number(item.quantity) || 0;
             
@@ -321,45 +323,46 @@ export default function QuotationDetails({
 
             const persons = Number(deptMeta?.persons) || 0;
             const sets = Number(deptMeta?.sets) || 0;
+            const showDivHeader = Boolean(divisionName) || (persons > 0 && sets > 0);
             const divisionLabel = divisionName ? `Division: ${divisionName}` : 'Main Division';
-            const deptHeader = persons > 0 && sets > 0 ? `${divisionLabel} (${persons} Persons × ${sets} Sets)` : divisionLabel;
+            const deptHeader = showDivHeader
+              ? (persons > 0 && sets > 0 ? `${divisionLabel} (${persons} Persons × ${sets} Sets)` : divisionLabel)
+              : '';
             
-            const designNotes = item.size_breakdown?.design_number || '';
             const productLine = pTypeName;
             const itemMat = item.materials || item.size_breakdown?.materials;
             const specLine = formatSpecificationDisplay(itemMat, '');
             
-            const fabricId = item.size_breakdown?.fabric_id;
+            const fabricId = item.fabric_id || item.size_breakdown?.fabric_id;
             const fabric = fabricsList.find((f: any) => String(f.id) === String(fabricId));
             const fabricBrand = formatFabricDisplayName(fabric) || 'Custom Fabric';
-            const mainFabricLine = fabricId ? `FAB(M) - ${fabricBrand}` : '';
+            const mainFabricLine = fabricId ? `Fabric (M): ${fabricBrand}` : '';
             
             const att1Id = item.size_breakdown?.attachment_fabric1_id;
             const att1Fabric = fabricsList.find((f: any) => String(f.id) === String(att1Id));
             const att1Brand = formatFabricDisplayName(att1Fabric);
-            const att1Line = att1Id ? `FAB(A) - ${att1Brand}` : '';
+            const att1Line = att1Id ? `Fabric (A1): ${att1Brand}` : '';
             
             const att2Id = item.size_breakdown?.attachment_fabric2_id;
             const att2Fabric = fabricsList.find((f: any) => String(f.id) === String(att2Id));
             const att2Brand = formatFabricDisplayName(att2Fabric);
-            const att2Line = att2Id ? `FAB(A) - ${att2Brand}` : '';
+            const att2Line = att2Id ? `Fabric (A2): ${att2Brand}` : '';
             const extraAttLines = (Array.isArray(item.size_breakdown?.extra_attachment_fabrics) ? item.size_breakdown.extra_attachment_fabrics : [])
               .filter((ef: any) => ef?.fabric_id)
-              .map((ef: any) => {
+              .map((ef: any, efIdx: number) => {
                 const f = fabricsList.find((fab: any) => String(fab.id) === String(ef.fabric_id));
-                return `FAB(A) - ${formatFabricDisplayName(f) || 'Custom Fabric'}`;
+                return `Fabric (A${efIdx + 3}): ${formatFabricDisplayName(f) || 'Custom Fabric'}`;
               });
             
             firstCellHtml = `
               <div class="py-0.5 text-left">
-                <div class="font-bold text-gray-500 uppercase text-[9px] tracking-wider">${deptHeader}</div>
+                ${deptHeader ? `<div class="font-bold text-gray-500 uppercase text-[9px] tracking-wider">${deptHeader}</div>` : ''}
                 <div class="font-bold text-gray-800 text-xs">${productLine}</div>
-                <div class="text-gray-500 text-[10px] font-semibold mt-0.5">Quantity: <span class="font-bold text-gray-800">${qty} pcs</span></div>
-                ${specLine ? `<div class="text-gray-500 text-[10px] pl-2 font-medium italic">${specLine}</div>` : ''}
-                ${mainFabricLine ? `<div class="text-gray-400 text-[10px] pl-2 font-medium">${mainFabricLine}</div>` : ''}
-                ${att1Line ? `<div class="text-gray-400 text-[10px] pl-2 font-medium">${att1Line}</div>` : ''}
-                ${att2Line ? `<div class="text-gray-400 text-[10px] pl-2 font-medium">${att2Line}</div>` : ''}
-                ${extraAttLines.map((l: string) => `<div class="text-gray-400 text-[10px] pl-2 font-medium">${l}</div>`).join('')}
+                ${mainFabricLine ? `<div class="text-gray-500 text-[10px] font-medium mt-0.5">${mainFabricLine}</div>` : ''}
+                ${att1Line ? `<div class="text-gray-500 text-[10px] font-medium">${att1Line}</div>` : ''}
+                ${att2Line ? `<div class="text-gray-500 text-[10px] font-medium">${att2Line}</div>` : ''}
+                ${extraAttLines.map((l: string) => `<div class="text-gray-500 text-[10px] font-medium">${l}</div>`).join('')}
+                ${specLine ? `<div class="text-gray-500 text-[10px] font-medium italic mt-0.5">${specLine}</div>` : ''}
               </div>
             `;
 
@@ -370,6 +373,7 @@ export default function QuotationDetails({
               <tr class="border-b border-gray-100 hover:bg-gray-50 transition-colors">
                 <td class="py-3 px-4 text-center text-xs font-bold text-gray-600 align-top">${itemIndex++}</td>
                 <td class="py-3 px-4 align-top">${firstCellHtml}</td>
+                <td class="py-3 px-4 text-gray-800 text-xs text-right font-bold font-mono whitespace-nowrap align-top">${qty} pcs</td>
                 <td class="py-3 px-4 text-gray-700 text-xs text-right font-mono whitespace-nowrap align-top">₹ ${price.toFixed(2)}</td>
                 <td class="py-3 px-4 text-[#C82A2B] text-xs text-right font-black font-mono whitespace-nowrap align-top">₹ ${total.toFixed(2)}</td>
               </tr>
@@ -378,8 +382,8 @@ export default function QuotationDetails({
         });
       } else {
         standardItems.forEach((item: any) => {
-          const pTypeName = item.product_types?.name || item.product_type_name || 'Uniform Item';
-          const fabricId = item.size_breakdown?.fabric_id;
+          const pTypeName = item.product_name || item.size_breakdown?.product_name || item.manual_item_name || item.product_types?.name || item.product_type_name || 'Uniform Item';
+          const fabricId = item.fabric_id || item.size_breakdown?.fabric_id;
           const fabric = fabricsList.find((f: any) => String(f.id) === String(fabricId));
           const fabricBrand = formatFabricDisplayName(fabric) || 'Custom Fabric';
           const itemMat = item.materials || item.size_breakdown?.materials;
@@ -391,10 +395,9 @@ export default function QuotationDetails({
 
           const firstCellHtml = `
             <div class="py-0.5 text-left">
-              <span class="font-bold text-gray-800 text-xs">${pTypeName}</span>
-              <div class="text-gray-500 text-[10px] font-semibold mt-0.5">Quantity: <span class="font-bold text-gray-800">${qty} pcs</span></div>
-              ${specLine ? `<div class="text-gray-500 text-[10px] font-medium italic">${specLine}</div>` : ''}
-              ${fabricBrand && fabricBrand !== 'Custom Fabric' ? `<div class="text-gray-400 text-[10px] font-medium">${fabricBrand}</div>` : ''}
+              <div class="font-bold text-gray-800 text-xs">${pTypeName}</div>
+              ${fabricId && fabricBrand && fabricBrand !== 'Custom Fabric' ? `<div class="text-gray-500 text-[10px] font-medium mt-0.5">Fabric (M): ${fabricBrand}</div>` : ''}
+              ${specLine ? `<div class="text-gray-500 text-[10px] font-medium italic mt-0.5">${specLine}</div>` : ''}
             </div>
           `;
 
@@ -402,6 +405,7 @@ export default function QuotationDetails({
             <tr class="border-b border-gray-100 hover:bg-gray-50 transition-colors">
               <td class="py-3 px-4 text-center text-xs font-bold text-gray-600 align-top">${itemIndex++}</td>
               <td class="py-3 px-4 align-top">${firstCellHtml}</td>
+              <td class="py-3 px-4 text-gray-800 text-xs text-right font-bold font-mono whitespace-nowrap align-top">${qty} pcs</td>
               <td class="py-3 px-4 text-gray-700 text-xs text-right font-mono whitespace-nowrap align-top">₹ ${price.toFixed(2)}</td>
               <td class="py-3 px-4 text-[#C82A2B] text-xs text-right font-black font-mono whitespace-nowrap align-top">₹ ${total.toFixed(2)}</td>
             </tr>
@@ -544,7 +548,7 @@ export default function QuotationDetails({
           </div>
 
           <!-- CLIENT & TARGET INFO -->
-          <div class="grid grid-cols-3 gap-6 py-6 border-b border-gray-100 text-xs">
+          <div class="grid grid-cols-2 gap-6 py-6 border-b border-gray-100 text-xs">
             <div>
               <div class="flex items-center gap-2 mb-1">
                 <p class="text-[9px] font-black text-gray-400 uppercase tracking-widest">Prepared For</p>
@@ -575,11 +579,6 @@ export default function QuotationDetails({
                   Billing: ${quote.organizations.address}${quote.organizations.city ? `, ${quote.organizations.city}` : ''}
                 </p>
               ` : ''}
-            </div>
-            <div class="text-center">
-              <p class="text-[9px] font-black text-gray-400 uppercase tracking-widest">Group Design Number</p>
-              <p class="text-sm font-black text-[#C82A2B] mt-1">${quote.group_design_number?.code || '—'}</p>
-              <p class="text-gray-500 mt-0.5 font-medium">Auto-generated Design Collection</p>
             </div>
             <div class="text-right space-y-2">
               <div>
@@ -615,6 +614,7 @@ export default function QuotationDetails({
                   <tr class="bg-gray-50 border-b border-gray-150 text-[9px] font-black uppercase tracking-widest text-gray-500">
                     <th class="py-3 px-4 text-center w-14 whitespace-nowrap">Sl. No.</th>
                     <th class="py-3 px-4">Item Name</th>
+                    <th class="py-3 px-4 text-right whitespace-nowrap w-24">Qty</th>
                     <th class="py-3 px-4 text-right whitespace-nowrap w-32">Rate</th>
                     <th class="py-3 px-4 text-right whitespace-nowrap w-36">Total Price</th>
                   </tr>
@@ -1246,8 +1246,7 @@ export default function QuotationDetails({
                       <tr className="bg-zinc-50 text-[9px] font-black uppercase tracking-widest text-zinc-700 border-b border-zinc-200">
                         <th className="p-3 text-left">Product Type</th>
                         <th className="p-3 text-left">Fabric Options</th>
-                        <th className="p-3 text-right whitespace-nowrap">SAM Cost</th>
-                        <th className="p-3 text-center whitespace-nowrap">Design No</th>
+                        {!isCustomerView && <th className="p-3 text-right whitespace-nowrap">SAM Cost</th>}
                         <th className="p-3 text-right whitespace-nowrap">Qty</th>
                         <th className="p-3 text-right whitespace-nowrap">Unit Price</th>
                         <th className="p-3 text-right whitespace-nowrap">Total Price</th>
@@ -1271,7 +1270,7 @@ export default function QuotationDetails({
 
                           return Object.entries(groups).flatMap(([cleanDeptName, groupItems]) => [
                             <tr key={`header-${cleanDeptName}`} className="bg-zinc-50/80 border-t border-b border-zinc-150 text-[10px] font-black uppercase text-zinc-900 tracking-wider">
-                              <td colSpan={7} className="p-3 font-black">DEPARTMENT: {cleanDeptName}</td>
+                              <td colSpan={isCustomerView ? 5 : 6} className="p-3 font-black">DEPARTMENT: {cleanDeptName}</td>
                             </tr>,
                             ...groupItems.map((item: any, idx: number) => {
                               const pTypeName = item.product_name || item.size_breakdown?.product_name || item.manual_item_name || item.product_types?.name || item.product_type_name || 'Uniform Item';
@@ -1376,18 +1375,22 @@ export default function QuotationDetails({
                               const total = Number(item.total_price) || 0;
 
                               return (
-                                <tr key={`${cleanDeptName}-${item.id || idx}`} className="hover:bg-zinc-50/50 bg-white">
+                                <tr
+                                  key={`${cleanDeptName}-${item.id || idx}`}
+                                  onClick={() => !isCustomerView && setAuditItem(item)}
+                                  className={`hover:bg-zinc-50/80 bg-white ${!isCustomerView ? 'cursor-pointer' : ''}`}
+                                  title={!isCustomerView ? 'Click to inspect Product SAM, Fabric SAM & Cost Breakdown' : undefined}
+                                >
                                   <td className="p-3 align-top">{firstCellJSX}</td>
                                   <td className="p-3 align-top">{fabricStyleJSX}</td>
-                                  <td className="p-3 text-right font-mono whitespace-nowrap align-top">
-                                    {!isCustomerView && initialSam !== null && samVal && Math.abs(initialSam - Number(samVal)) > 0.005 && (
-                                      <div className="text-[10px] text-zinc-400">Initial: ₹{initialSam.toFixed(2)}</div>
-                                    )}
-                                    <div>{sam}</div>
-                                  </td>
-                                  <td className="p-3 text-center text-zinc-600 text-xs font-mono whitespace-nowrap align-top">
-                                    {designNum}
-                                  </td>
+                                  {!isCustomerView && (
+                                    <td className="p-3 text-right font-mono whitespace-nowrap align-top">
+                                      {initialSam !== null && samVal && Math.abs(initialSam - Number(samVal)) > 0.005 && (
+                                        <div className="text-[10px] text-zinc-400">Initial: ₹{initialSam.toFixed(2)}</div>
+                                      )}
+                                      <div>{sam}</div>
+                                    </td>
+                                  )}
                                   <td className="p-3 text-right font-black whitespace-nowrap align-top">{qty}</td>
                                   <td className="p-3 text-right font-mono whitespace-nowrap align-top">
                                     {!isCustomerView && initialPrice !== null && initialPrice > 0 && Math.abs(initialPrice - price) > 0.005 && (
@@ -1444,23 +1447,22 @@ export default function QuotationDetails({
                             const total = Number(item.total_price) || 0;
 
                             return (
-                              <tr key={item.id || idx}>
+                              <tr
+                                key={item.id || idx}
+                                onClick={() => !isCustomerView && setAuditItem(item)}
+                                className={!isCustomerView ? 'hover:bg-zinc-50/80 cursor-pointer' : ''}
+                                title={!isCustomerView ? 'Click to inspect Product SAM, Fabric SAM & Cost Breakdown' : undefined}
+                              >
                                 <td className="p-3">{firstCellJSX}</td>
                                 <td className="p-3">{fabricStyleJSX}</td>
-                                <td className="p-3 font-mono">
-                                  {!isCustomerView && initialSam !== null && samVal && Math.abs(initialSam - Number(samVal)) > 0.005 && (
-                                    <div className="text-[10px] text-zinc-400">Initial: ₹{initialSam.toFixed(2)}</div>
-                                  )}
-                                  <div>{sam}</div>
-                                </td>
-                                <td className="p-3">
-                                  {item.size_breakdown?.product_design_number ? (
-                                    <span className="font-bold text-[#C82A2B] block">{item.size_breakdown.product_design_number}</span>
-                                  ) : null}
-                                  {item.size_breakdown?.design_number ? (
-                                    <span className="text-zinc-500 text-[10px] font-semibold">{item.size_breakdown.design_number}</span>
-                                  ) : '—'}
-                                </td>
+                                {!isCustomerView && (
+                                  <td className="p-3 font-mono">
+                                    {initialSam !== null && samVal && Math.abs(initialSam - Number(samVal)) > 0.005 && (
+                                      <div className="text-[10px] text-zinc-400">Initial: ₹{initialSam.toFixed(2)}</div>
+                                    )}
+                                    <div>{sam}</div>
+                                  </td>
+                                )}
                                 <td className="p-3 text-right font-black">{item.quantity}</td>
                                 <td className="p-3 text-right font-mono">
                                   {!isCustomerView && initialPrice !== null && initialPrice > 0 && Math.abs(initialPrice - price) > 0.005 && (
@@ -1501,6 +1503,7 @@ export default function QuotationDetails({
                     <thead>
                       <tr className="bg-zinc-50 text-[9px] font-black uppercase tracking-widest text-zinc-900 border-b border-zinc-100">
                         <th className="p-3 pl-4 text-center">Fabric Details</th>
+                        {!isCustomerView && <th className="p-3 text-right">Fabric SAM</th>}
                         <th className="p-3 text-center">Meters</th>
                         <th className="p-3 text-center">Rate/Meter</th>
                         <th className="p-3 text-center pr-4">Total Price</th>
@@ -1512,14 +1515,36 @@ export default function QuotationDetails({
                         const fabricName = formatFabricDisplayName(fabric) || 'Custom Fabric';
                         const meters = Number(sf.meters) || 0;
                         const rate = Number(sf.rate) || 0;
-                        const total = meters * rate;
+                        const total = sf.total !== undefined && sf.total !== '' ? Number(sf.total) : (meters * rate);
+                        const initRate = sf.initial_rate !== undefined && sf.initial_rate !== '' ? Number(sf.initial_rate) : null;
+                        const initTotal = sf.initial_total !== undefined && sf.initial_total !== '' ? Number(sf.initial_total) : (initRate !== null ? meters * initRate : null);
+                        const samVal = sf.sam !== undefined && sf.sam !== '' ? Number(sf.sam) : (fabric?.sam_value ?? fabric?.latest_sam ?? null);
+                        const initSamVal = sf.initial_sam !== undefined && sf.initial_sam !== '' ? Number(sf.initial_sam) : null;
 
                         return (
                           <tr key={idx} className="hover:bg-zinc-50/50 transition-colors">
                             <td className="p-3 pl-4 font-black text-zinc-900">{fabricName}</td>
+                            {!isCustomerView && (
+                              <td className="p-3 text-right font-mono">
+                                {initSamVal !== null && samVal !== null && Math.abs(initSamVal - Number(samVal)) > 0.005 && (
+                                  <div className="text-[10px] text-zinc-400">Initial: {initSamVal.toFixed(2)}</div>
+                                )}
+                                <div>{samVal !== null ? Number(samVal).toFixed(2) : '—'}</div>
+                              </td>
+                            )}
                             <td className="p-3 text-right">{meters} m</td>
-                            <td className="p-3 text-right font-mono">₹{rate.toFixed(2)}</td>
-                            <td className="p-3 text-right font-black text-[#C82A2B] pr-4 font-mono">₹{total.toFixed(2)}</td>
+                            <td className="p-3 text-right font-mono">
+                              {!isCustomerView && initRate !== null && Math.abs(initRate - rate) > 0.005 && (
+                                <div className="text-[10px] text-zinc-400">Initial: ₹{initRate.toFixed(2)}</div>
+                              )}
+                              <div>₹{rate.toFixed(2)}</div>
+                            </td>
+                            <td className="p-3 text-right font-black text-[#C82A2B] pr-4 font-mono">
+                              {!isCustomerView && initTotal !== null && Math.abs(initTotal - total) > 0.005 && (
+                                <div className="text-[10px] font-normal text-zinc-400">Initial: ₹{initTotal.toFixed(2)}</div>
+                              )}
+                              <div>₹{total.toFixed(2)}</div>
+                            </td>
                           </tr>
                         );
                       })}
@@ -1759,6 +1784,13 @@ export default function QuotationDetails({
             companySettings={companySettings}
           />
         )}
+
+        <ItemLineAuditModal
+          isOpen={Boolean(auditItem)}
+          onClose={() => setAuditItem(null)}
+          item={auditItem}
+          fabricsList={fabricsList}
+        />
       </Card>
     </div>
   );

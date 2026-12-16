@@ -4,6 +4,7 @@ import { DatePicker } from '@/components/ui/DatePicker';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import api from '@/lib/api';
+import Link from 'next/link';
 import {
   CreditCard,
   Plus,
@@ -24,7 +25,10 @@ import {
   ArrowRight,
   ShieldAlert,
   Layers,
-  FileCheck
+  FileCheck,
+  UserPlus,
+  ArrowRightLeft,
+  X
 } from 'lucide-react';
 import toast from '@/components/ui/toast';
 import { formatCurrency, formatDate } from '@/lib/formatters';
@@ -36,6 +40,8 @@ import { DashboardStatCard } from '@/components/dashboard/DashboardStatCard';
 import { CustomerRiskFavBadge } from '@/components/ui/CustomerRiskFavBadge';
 import { DashboardCardGroup } from '@/components/dashboard/DashboardCardGroup';
 import TaxInvoiceModal from '@/components/documents/TaxInvoiceModal';
+import ProFormaInvoiceModal, { ProFormaInvoiceData } from '@/components/documents/ProFormaInvoiceModal';
+import { CustomerFormModal } from '@/components/entities/CustomerFormModal';
 
 interface InvoiceItem {
   id?: number;
@@ -108,11 +114,44 @@ export default function InvoicesPage() {
   const [orders, setOrders] = useState<SalesOrderOption[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
 
-  // Modals state
+  // Tabs & Modals state
+  const [activeTab, setActiveTab] = useState<'tax' | 'proforma'>('tax');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [createMode, setCreateMode] = useState<'order' | 'retail'>('order');
   const [selectedInvoiceForModal, setSelectedInvoiceForModal] = useState<any | null>(null);
   const [showTaxInvoiceModal, setShowTaxInvoiceModal] = useState(false);
+
+  // Proforma & Customer creation state
+  const [quotations, setQuotations] = useState<any[]>([]);
+  const [customers, setCustomers] = useState<any[]>([]);
+  const [industries, setIndustries] = useState<{ id: number; name: string }[]>([]);
+  const [branches, setBranches] = useState<{ id: number; name: string; code?: string }[]>([]);
+  const [zones, setZones] = useState<{ id: number; name: string; code?: string; branch_id: number }[]>([]);
+  const [showCreateProformaModal, setShowCreateProformaModal] = useState(false);
+  const [piOrgId, setPiOrgId] = useState<string>('');
+  const [piCustomerName, setPiCustomerName] = useState('');
+  const [piCustomerPhone, setPiCustomerPhone] = useState('');
+  const [piCustomerAddress, setPiCustomerAddress] = useState('');
+  const [piCustomerGstin, setPiCustomerGstin] = useState('');
+  const [piDate, setPiDate] = useState<string>(new Date().toISOString().slice(0, 10));
+  const [piValidityDays, setPiValidityDays] = useState<number>(30);
+  const [piIsTaxInclusive, setPiIsTaxInclusive] = useState<boolean>(false);
+  const [piNotes, setPiNotes] = useState<string>('');
+  const [piItems, setPiItems] = useState<InvoiceItem[]>([
+    { item_description: '', quantity: 1, unit_price: 0, tax_rate: 5 }
+  ]);
+  const [isSubmittingProforma, setIsSubmittingProforma] = useState(false);
+  const [showProformaDocModal, setShowProformaDocModal] = useState(false);
+  const [selectedProformaData, setSelectedProformaData] = useState<ProFormaInvoiceData | null>(null);
+
+  // Direct "Add Customer" from manual invoice/proforma
+  const [customerModalInvoiceTarget, setCustomerModalInvoiceTarget] = useState<{
+    id: number;
+    name: string;
+    phone?: string;
+    address?: string;
+    branch_id?: number | string | null;
+  } | null>(null);
 
   // Search & Filters
   const [searchTerm, setSearchTerm] = useState('');
@@ -185,6 +224,11 @@ export default function InvoicesPage() {
     fetchInvoices();
     fetchSalesOrders();
     fetchTaxMasters();
+    api.get('/quotations').then(r => setQuotations(Array.isArray(r.data) ? r.data : [])).catch(() => {});
+    api.get('/customers').then(r => setCustomers(Array.isArray(r.data) ? r.data : [])).catch(() => {});
+    api.get('/industries').then(r => setIndustries(Array.isArray(r.data) ? r.data : [])).catch(() => {});
+    api.get('/branches').then(r => setBranches(Array.isArray(r.data) ? r.data : [])).catch(() => {});
+    api.get('/zones').then(r => setZones(Array.isArray(r.data) ? r.data : [])).catch(() => {});
   }, []);
 
   // Selected order details
@@ -218,9 +262,96 @@ export default function InvoicesPage() {
     });
   }, [orders, orderSearchTerm]);
 
+  // Separate Tax Invoices vs Manual Proforma Invoices
+  const taxInvoices = useMemo(() => invoices.filter(i => i.sale_type !== 'proforma'), [invoices]);
+  const manualProformas = useMemo(() => invoices.filter(i => i.sale_type === 'proforma'), [invoices]);
+
+  // Unified Proforma Invoices list (Manual Proformas + Quotation-derived Proformas)
+  const proformaRows = useMemo(() => {
+    const manualRows = manualProformas.map((inv: any) => {
+      const cust = inv.organizations || inv.customer || null;
+      return {
+        id: `manual-${inv.id}`,
+        rawId: inv.id,
+        isManual: true,
+        pi_no: inv.invoice_no,
+        date: inv.invoice_date || inv.created_at,
+        valid_until: inv.due_date,
+        validity_days: inv.credit_period_days || 30,
+        customer_name: cust?.name || inv.customer_name || 'Walk-in Customer',
+        organization_id: inv.organization_id || cust?.id || null,
+        customer: cust,
+        source: 'Manual',
+        branch_id: inv.branch_id || null,
+        subtotal: Number(inv.subtotal ?? (Number(inv.total_amount || 0) - Number(inv.tax_amount || 0))),
+        tax_amount: Number(inv.tax_amount || 0),
+        total_amount: Number(inv.total_amount || 0),
+        is_tax_inclusive: Boolean(inv.is_tax_inclusive),
+        status: (inv.status || inv.payment_status || 'Proforma') === 'Converted' ? 'Converted' : 'Active PI',
+        notes: inv.notes || '',
+        items: (inv.invoice_items || inv.items || []).map((it: any) => ({
+          id: it.id,
+          item_description: it.description || it.item_description || 'Item',
+          quantity: Number(it.quantity || 1),
+          unit_price: Number(it.unit_price || 0),
+          total_price: Number(it.total_price ?? Number(it.quantity || 1) * Number(it.unit_price || 0))
+        }))
+      };
+    });
+
+    const quoteRows = (quotations || [])
+      .filter((q: any) => q.quotation_no && !['Draft', 'Rejected', 'Cancelled', 'Replaced'].includes(q.status))
+      .map((q: any) => {
+        const piNo = String(q.quotation_no || '').replace(/^QT/i, 'PR');
+        const cust = q.organizations || null;
+        return {
+          id: `quote-${q.id}`,
+          rawId: q.id,
+          isManual: false,
+          pi_no: piNo,
+          date: q.created_at,
+          valid_until: q.valid_until || null,
+          validity_days: 30,
+          customer_name: cust?.name || q.customer_name || 'Client',
+          organization_id: q.organization_id || cust?.id || null,
+          customer: cust,
+          source: q.quotation_no,
+          branch_id: q.branch_id || null,
+          subtotal: Number(q.subtotal_amount || q.final_quote_value || 0),
+          tax_amount: Number(q.tax_amount || 0),
+          total_amount: Number(q.final_quote_value || 0),
+          is_tax_inclusive: Boolean(q.is_tax_inclusive),
+          status: q.status === 'Converted' || q.status === 'Confirmed' ? 'Converted' : 'Active PI',
+          notes: q.notes || '',
+          items: Array.isArray(q.quotation_items)
+            ? q.quotation_items.map((it: any) => ({
+                id: it.id,
+                item_description: it.item_name || it.description || 'Garment Item',
+                art_number: it.art_number || undefined,
+                quantity: Number(it.quantity || 1),
+                unit_price: Number(it.unit_price || 0),
+                total_price: Number(it.total_price ?? Number(it.quantity || 1) * Number(it.unit_price || 0))
+              }))
+            : []
+        };
+      });
+
+    return [...manualRows, ...quoteRows].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  }, [manualProformas, quotations]);
+
+  const filteredProformas = useMemo(() => {
+    const s = searchTerm.toLowerCase().trim();
+    if (!s) return proformaRows;
+    return proformaRows.filter(p =>
+      (p.pi_no || '').toLowerCase().includes(s) ||
+      (p.customer_name || '').toLowerCase().includes(s) ||
+      (p.source || '').toLowerCase().includes(s)
+    );
+  }, [proformaRows, searchTerm]);
+
   // Filtered invoices
   const filteredInvoices = useMemo(() => {
-    return invoices.filter(inv => {
+    return taxInvoices.filter(inv => {
       // Search
       const search = searchTerm.toLowerCase();
       const matchSearch =
@@ -245,16 +376,16 @@ export default function InvoicesPage() {
 
       return matchSearch && matchStatus && matchType;
     });
-  }, [invoices, searchTerm, statusFilter, typeFilter]);
+  }, [taxInvoices, searchTerm, statusFilter, typeFilter]);
 
   // Dashboard Summary Metrics
   const stats = useMemo(() => {
-    const totalInvoices = invoices.length;
-    const bulkInvoices = invoices.filter(i => i.sale_type === 'bulk' || i.order_id || i.orders?.order_no).length;
-    const retailInvoices = invoices.filter(i => i.sale_type === 'retail' || (!i.order_id && !i.orders?.order_no)).length;
-    const totalValue = invoices.reduce((s, i) => s + parseFloat(String(i.total_amount || 0)), 0);
-    const totalPaid = invoices.reduce((s, i) => s + parseFloat(String(i.paid_amount || (i.payment_status === 'Fully Paid' ? i.total_amount : 0))), 0);
-    const overdueInvoices = invoices.filter(i => i.due_status === 'Overdue');
+    const totalInvoices = taxInvoices.length;
+    const bulkInvoices = taxInvoices.filter(i => i.sale_type === 'bulk' || i.order_id || i.orders?.order_no).length;
+    const retailInvoices = taxInvoices.filter(i => i.sale_type === 'retail' || (!i.order_id && !i.orders?.order_no)).length;
+    const totalValue = taxInvoices.reduce((s, i) => s + parseFloat(String(i.total_amount || 0)), 0);
+    const totalPaid = taxInvoices.reduce((s, i) => s + parseFloat(String(i.paid_amount || (i.payment_status === 'Fully Paid' ? i.total_amount : 0))), 0);
+    const overdueInvoices = taxInvoices.filter(i => i.due_status === 'Overdue');
     const overdueCount = overdueInvoices.length;
     const overdueAmount = overdueInvoices.reduce((s, i) => {
       const bal = Math.max(0, parseFloat(String(i.total_amount || 0)) - parseFloat(String(i.paid_amount || 0)));
@@ -411,18 +542,185 @@ export default function InvoicesPage() {
     setShowTaxInvoiceModal(true);
   };
 
+  // Open Proforma Invoice Modal
+  const openProformaModal = (row: any) => {
+    setSelectedProformaData({
+      id: row.rawId,
+      pi_no: row.pi_no,
+      quote_no: row.isManual ? undefined : row.source,
+      date: row.date,
+      valid_until: row.valid_until,
+      validity_days: row.validity_days || 30,
+      customer: row.customer || { name: row.customer_name },
+      items: row.items || [],
+      subtotal: row.subtotal,
+      tax_amount: row.tax_amount,
+      grand_total: row.total_amount,
+      notes: row.notes || undefined
+    });
+    setShowProformaDocModal(true);
+  };
+
+  // Create Manual Proforma Invoice
+  const handleCreateProformaInvoice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const chosenOrg = piOrgId ? customers.find(c => String(c.id) === String(piOrgId)) : null;
+    const finalName = chosenOrg?.name || piCustomerName.trim();
+    if (!finalName) {
+      toast.error('Please select an existing customer or enter a customer name');
+      return;
+    }
+    const validItems = piItems.filter(it => (it.item_description || '').trim() && Number(it.quantity) > 0);
+    if (validItems.length === 0) {
+      toast.error('Please add at least one line item with description and quantity');
+      return;
+    }
+
+    setIsSubmittingProforma(true);
+    const loadingToast = toast.loading('Creating proforma invoice...');
+    try {
+      const noteParts = [
+        piCustomerPhone.trim() ? `Phone: ${piCustomerPhone.trim()}` : '',
+        piCustomerAddress.trim() ? `Address: ${piCustomerAddress.trim()}` : '',
+        piCustomerGstin.trim() ? `GSTIN: ${piCustomerGstin.trim()}` : '',
+        piNotes.trim()
+      ].filter(Boolean);
+
+      const res = await api.post('/invoices', {
+        organization_id: chosenOrg ? chosenOrg.id : null,
+        customer_name: finalName,
+        sale_type: 'proforma',
+        document_type: 'proforma',
+        invoice_date: piDate,
+        credit_period_days: piValidityDays,
+        is_tax_inclusive: piIsTaxInclusive,
+        notes: noteParts.join(' | '),
+        items: validItems
+      });
+
+      toast.success('Proforma Invoice created successfully!', { id: loadingToast });
+      setShowCreateProformaModal(false);
+      setPiOrgId('');
+      setPiCustomerName('');
+      setPiCustomerPhone('');
+      setPiCustomerAddress('');
+      setPiCustomerGstin('');
+      setPiNotes('');
+      setPiItems([{ item_description: '', quantity: 1, unit_price: 0, tax_rate: 5 }]);
+      setActiveTab('proforma');
+      await fetchInvoices();
+
+      if (res.data) {
+        openProformaModal({
+          rawId: res.data.id,
+          isManual: true,
+          pi_no: res.data.invoice_no || res.data.invoice_number,
+          date: res.data.invoice_date || res.data.created_at,
+          valid_until: res.data.due_date,
+          validity_days: res.data.credit_period_days || piValidityDays,
+          customer: res.data.customer || { name: finalName, phone: piCustomerPhone, address: piCustomerAddress, gst_number: piCustomerGstin },
+          customer_name: finalName,
+          items: validItems.map(it => ({
+            item_description: it.item_description,
+            quantity: it.quantity,
+            unit_price: it.unit_price,
+            total_price: it.quantity * it.unit_price
+          })),
+          subtotal: res.data.subtotal,
+          tax_amount: res.data.tax_amount,
+          total_amount: res.data.total_amount,
+          notes: res.data.notes
+        });
+      }
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Failed to create proforma invoice', { id: loadingToast });
+    } finally {
+      setIsSubmittingProforma(false);
+    }
+  };
+
+  // Convert Manual Proforma -> Tax Invoice
+  const handleConvertProformaToTax = async (rawId: number) => {
+    if (!confirm('Convert this Proforma Invoice into an official GST Tax Invoice?')) return;
+    const loadingToast = toast.loading('Converting to Tax Invoice...');
+    try {
+      const res = await api.post(`/invoices/${rawId}/convert-to-tax`);
+      toast.success(`Converted to Tax Invoice ${res.data?.invoice_no || ''}`, { id: loadingToast });
+      await fetchInvoices();
+      setActiveTab('tax');
+      if (res.data) {
+        setSelectedInvoiceForModal(res.data);
+        setShowTaxInvoiceModal(true);
+      }
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Failed to convert proforma', { id: loadingToast });
+    }
+  };
+
+  // Create Customer from Manual Invoice/Proforma and link organization_id
+  const handleCreateAndLinkCustomer = async (formData: any) => {
+    if (!customerModalInvoiceTarget) return;
+    try {
+      const custRes = await api.post('/customers', formData);
+      const created = custRes.data?.customer || custRes.data;
+      if (created?.id) {
+        await api.put(`/invoices/${customerModalInvoiceTarget.id}`, {
+          organization_id: created.id,
+          customer_name: created.name || formData.name
+        });
+      }
+      toast.success(`Customer "${created?.name || formData.name}" created and linked!`);
+      setCustomerModalInvoiceTarget(null);
+      api.get('/customers').then(r => setCustomers(Array.isArray(r.data) ? r.data : [])).catch(() => {});
+      await fetchInvoices();
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Failed to create customer');
+      throw err;
+    }
+  };
+
   return (
     <div className="space-y-8 animate-in fade-in duration-500 pb-12">
       {/* ── 1. HEADER ──────────────────────────────────────────────────────── */}
       <DashboardHeader
-        title="Customer Invoices"
-        subtitle="Official GST tax invoices generated against confirmed sales orders, retail counter sales, and commercial receivables."
+        title="Invoices & Proforma"
+        subtitle="Official GST tax invoices, standalone manual proforma invoices, and commercial receivables."
         icon={Receipt}
         badge="BILLING & INVOICING"
         category={null}
         onRefresh={fetchInvoices}
         isRefreshing={loading}
       />
+
+      {/* ── TABS SWITCHER: TAX INVOICES / PROFORMA INVOICES ────────────────── */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center p-1.5 rounded-2xl bg-white border border-zinc-200 shadow-xs gap-1">
+          <button
+            type="button"
+            onClick={() => setActiveTab('tax')}
+            className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer flex items-center gap-2 ${
+              activeTab === 'tax'
+                ? 'bg-[#C82A2B] text-white shadow-sm'
+                : 'text-zinc-600 hover:bg-zinc-100'
+            }`}
+          >
+            <Receipt size={14} />
+            <span>Tax Invoices ({taxInvoices.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('proforma')}
+            className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer flex items-center gap-2 ${
+              activeTab === 'proforma'
+                ? 'bg-[#C82A2B] text-white shadow-sm'
+                : 'text-zinc-600 hover:bg-zinc-100'
+            }`}
+          >
+            <FileText size={14} />
+            <span>Proforma Invoices ({proformaRows.length})</span>
+          </button>
+        </div>
+      </div>
 
       {/* ── 2. OVERDUE RECEIVABLES ALERT BANNER (IF APPLICABLE) ─────────────── */}
       {stats.overdueCount > 0 && (
@@ -459,47 +757,6 @@ export default function InvoicesPage() {
           </button>
         </div>
       )}
-
-      {/* ── 3. SUMMARY STAT CARDS ───────────────────────────────────────────── */}
-      <DashboardCardGroup
-        title="Invoicing & Receivables Telemetry"
-        description="Comprehensive summary of sales order tax invoices, retail sales, and collection balances."
-        targetHref="/marketing/order-placement"
-        targetLabel="Manage Orders"
-        columns="4"
-        badge="Commercial Accounts"
-      >
-        <DashboardStatCard
-          label="Total Invoices"
-          value={loading ? '—' : stats.totalInvoices}
-          subValue={`${stats.bulkInvoices} Sales Order • ${stats.retailInvoices} Counter`}
-          icon={Receipt}
-          variant="default"
-        />
-        <DashboardStatCard
-          label="Sales Order Invoices"
-          value={loading ? '—' : stats.bulkInvoices}
-          subValue="Institutional orders billed"
-          icon={ShoppingBag}
-          variant="indigo"
-          badge="GST Invoices"
-        />
-        <DashboardStatCard
-          label="Total Invoiced Value"
-          value={loading ? '—' : formatCurrency(stats.totalValue)}
-          subValue={`Collected: ${formatCurrency(stats.totalPaid)}`}
-          icon={DollarSign}
-          variant="emerald"
-        />
-        <DashboardStatCard
-          label="Outstanding Receivables"
-          value={loading ? '—' : formatCurrency(stats.receivables)}
-          subValue={stats.overdueCount > 0 ? `${stats.overdueCount} overdue past credit date` : 'All within credit terms'}
-          icon={Clock}
-          variant={stats.overdueCount > 0 ? 'rose' : 'amber'}
-          badge={stats.overdueCount > 0 ? 'Overdue Alert' : 'Active Balance'}
-        />
-      </DashboardCardGroup>
 
       {/* ── 4. ACTION BAR & CONTROLS ────────────────────────────────────────── */}
       <div className="bg-white rounded-[2rem] border border-[#C82A2B]/15 p-5 shadow-xs space-y-4">
@@ -545,7 +802,15 @@ export default function InvoicesPage() {
           </div>
 
           {/* Action Buttons */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              onClick={() => setShowCreateProformaModal(true)}
+              className="flex items-center gap-2 px-4 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-black uppercase tracking-wider shadow-xs transition cursor-pointer"
+            >
+              <Plus size={16} />
+              <span>Create Proforma Invoice</span>
+            </button>
+
             <button
               onClick={() => {
                 setCreateMode('order');
@@ -571,13 +836,14 @@ export default function InvoicesPage() {
         </div>
       </div>
 
-      {/* ── 5. INVOICES REGISTER TABLE ──────────────────────────────────────── */}
+      {/* ── 5. INVOICES / PROFORMA REGISTER TABLE ───────────────────────────── */}
+      {activeTab === 'tax' ? (
       <div className="bg-white rounded-[2rem] border border-[#C82A2B]/15 shadow-xs overflow-hidden">
         <div className="p-5 border-b border-zinc-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-black text-zinc-900 tracking-tight">Invoices Register</h3>
             <p className="text-xs font-semibold text-zinc-500 mt-0.5">
-              Showing {filteredInvoices.length} of {invoices.length} invoices. Click an invoice number to view & print the official GST Tax Invoice.
+              Showing {filteredInvoices.length} of {taxInvoices.length} invoices. Click an invoice number to view & print the official GST Tax Invoice.
             </p>
           </div>
           <span className="text-[11px] font-mono text-zinc-400 bg-zinc-50 px-3 py-1 rounded-lg border border-zinc-200 self-start sm:self-auto">
@@ -644,13 +910,39 @@ export default function InvoicesPage() {
 
                     {/* Customer */}
                     <td className="px-5 py-4">
-                      <div className="flex items-center gap-1.5">
-                        <p className="font-bold text-zinc-900 text-xs">{inv.customer_name}</p>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {inv.organization_id ? (
+                          <Link
+                            href={`/customers/${inv.organization_id}`}
+                            className="font-bold text-zinc-900 hover:text-[#C82A2B] text-xs underline-offset-2 hover:underline"
+                          >
+                            {inv.customer_name}
+                          </Link>
+                        ) : (
+                          <p className="font-bold text-zinc-900 text-xs">{inv.customer_name}</p>
+                        )}
                         <CustomerRiskFavBadge 
                           isRisk={Boolean(inv.organizations?.is_risk)} 
                           isSpecial={Boolean(inv.organizations?.is_special)} 
                           size={18} 
                         />
+                        {!inv.organization_id && !linkedOrderNo && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCustomerModalInvoiceTarget({
+                                id: inv.id,
+                                name: inv.customer_name || '',
+                                branch_id: (inv as any).branch_id || null
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-[#C82A2B] text-[10px] font-black uppercase tracking-wider transition cursor-pointer"
+                            title="Create official Customer record prefilled with this invoice's details"
+                          >
+                            <UserPlus size={11} />
+                            <span>Add Customer</span>
+                          </button>
+                        )}
                       </div>
                       {(() => {
                         const sector = inv.organizations?.industries?.name || inv.organizations?.industry;
@@ -754,6 +1046,163 @@ export default function InvoicesPage() {
           </table>
         </div>
       </div>
+      ) : (
+      <div className="bg-white rounded-[2rem] border border-[#C82A2B]/15 shadow-xs overflow-hidden">
+        <div className="p-5 border-b border-zinc-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 className="text-base font-black text-zinc-900 tracking-tight">Proforma Invoices Register</h3>
+            <p className="text-xs font-semibold text-zinc-500 mt-0.5">
+              Showing {filteredProformas.length} of {proformaRows.length} proforma invoices (manual standalone & quotation-derived).
+            </p>
+          </div>
+          <span className="text-[11px] font-mono text-zinc-400 bg-zinc-50 px-3 py-1 rounded-lg border border-zinc-200 self-start sm:self-auto">
+            Scheme: PR-IU[BR]-[YY]/[MM][NN]
+          </span>
+        </div>
+
+        <div className="max-h-[calc(100vh-15rem)] min-h-[300px] overflow-auto custom-scrollbar">
+          <table className="w-full text-left text-xs">
+            <thead className="sticky top-0 z-10 bg-zinc-50 text-zinc-900 font-black uppercase text-[10px] tracking-wider border-b border-zinc-200">
+              <tr>
+                <th className="px-5 py-3.5 text-center">Date</th>
+                <th className="px-5 py-3.5 text-center">Proforma No</th>
+                <th className="px-5 py-3.5 text-center">Source</th>
+                <th className="px-5 py-3.5 text-center">Customer</th>
+                <th className="px-5 py-3.5 text-center">Valid Until</th>
+                <th className="px-5 py-3.5 text-center">Total Amount</th>
+                <th className="px-5 py-3.5 text-center">Status</th>
+                <th className="px-5 py-3.5 text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-200/50 text-zinc-700">
+              {filteredProformas.map(row => (
+                <tr
+                  key={row.id}
+                  onClick={(e) => {
+                    const target = e.target as HTMLElement;
+                    if (target.closest('button, a, input, select, textarea')) return;
+                    openProformaModal(row);
+                  }}
+                  className="hover:bg-red-50/45 cursor-pointer transition-colors border-b border-zinc-200/50"
+                >
+                  <td className="px-5 py-4 text-zinc-800 font-bold whitespace-nowrap text-center">
+                    {formatDate(row.date)}
+                  </td>
+                  <td className="px-5 py-4">
+                    <div className="font-mono font-bold text-[#991b1b] text-xs flex items-center gap-1.5">
+                      <FileText size={14} />
+                      <span>{row.pi_no}</span>
+                    </div>
+                  </td>
+                  <td className="px-5 py-4 text-center">
+                    {row.isManual ? (
+                      <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-900">
+                        Manual
+                      </span>
+                    ) : (
+                      <span className="inline-block px-2.5 py-0.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-900 font-mono text-[11px] font-bold">
+                        {row.source}
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-5 py-4">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {row.organization_id ? (
+                        <Link
+                          href={`/customers/${row.organization_id}`}
+                          className="font-bold text-zinc-900 hover:text-[#C82A2B] text-xs underline-offset-2 hover:underline"
+                        >
+                          {row.customer_name}
+                        </Link>
+                      ) : (
+                        <span className="font-bold text-zinc-900 text-xs">{row.customer_name}</span>
+                      )}
+                      {row.isManual && !row.organization_id && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const phoneMatch = (row.notes || '').match(/Phone:\s*([^|]+)/i);
+                            const addrMatch = (row.notes || '').match(/Address:\s*([^|]+)/i);
+                            setCustomerModalInvoiceTarget({
+                              id: row.rawId,
+                              name: row.customer_name || '',
+                              phone: phoneMatch ? phoneMatch[1].trim() : '',
+                              address: addrMatch ? addrMatch[1].trim() : '',
+                              branch_id: row.branch_id || null
+                            });
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-[#C82A2B] text-[10px] font-black uppercase tracking-wider transition cursor-pointer"
+                          title="Add as official customer with prefilled details"
+                        >
+                          <UserPlus size={11} />
+                          <span>Add Customer</span>
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-5 py-4 text-center font-mono text-xs font-bold text-zinc-700">
+                    {row.valid_until ? formatDate(row.valid_until) : `${row.validity_days}d`}
+                  </td>
+                  <td className="px-5 py-4 text-right">
+                    <p className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-zinc-900">
+                      {formatCurrency(row.total_amount, false)}
+                    </p>
+                    <span className="text-[10px] text-zinc-400">
+                      {row.is_tax_inclusive ? 'Tax Inclusive' : '+ GST Tax'}
+                    </span>
+                  </td>
+                  <td className="px-5 py-4 text-center">
+                    <StatusBadge status={row.status} size="sm" />
+                  </td>
+                  <td className="px-5 py-4 text-right">
+                    <div className="flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openProformaModal(row)}
+                        className="p-2 text-[#991b1b] hover:text-[#7f1d1d] hover:bg-rose-50 rounded-xl transition cursor-pointer"
+                        title="View & Print Proforma Invoice"
+                      >
+                        <Eye size={16} />
+                      </button>
+                      {row.isManual && row.status !== 'Converted' && (
+                        <button
+                          type="button"
+                          onClick={() => handleConvertProformaToTax(row.rawId)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[10px] font-black uppercase tracking-wider transition cursor-pointer"
+                          title="Convert to Official Tax Invoice"
+                        >
+                          <ArrowRightLeft size={12} />
+                          <span>To Tax Inv</span>
+                        </button>
+                      )}
+                      {row.isManual && row.status !== 'Converted' && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteInvoice(row.rawId)}
+                          className="p-2 text-zinc-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition cursor-pointer"
+                          title="Delete Proforma Invoice"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {filteredProformas.length === 0 && !loading && (
+                <tr>
+                  <td colSpan={8} className="px-6 py-12 text-center text-zinc-400">
+                    <FileText size={32} className="mx-auto mb-2 text-zinc-300" />
+                    <p className="font-semibold text-sm">No proforma invoices found.</p>
+                    <p className="text-xs text-zinc-400 mt-1">Click &quot;Create Proforma Invoice&quot; to issue a standalone proforma.</p>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      )}
 
       {/* ── 6. CREATE INVOICE MODAL (DUAL MODE) ─────────────────────────────── */}
       {showCreateModal && (
@@ -1169,6 +1618,279 @@ export default function InvoicesPage() {
         isOpen={showTaxInvoiceModal}
         onClose={() => setShowTaxInvoiceModal(false)}
         data={selectedInvoiceForModal}
+      />
+
+      {/* ── 8. CREATE MANUAL PROFORMA INVOICE MODAL ─────────────────────────── */}
+      {showCreateProformaModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-200">
+          <div className="bg-white rounded-[2rem] w-full max-w-3xl shadow-2xl border border-zinc-200 overflow-hidden my-6">
+            <div className="p-6 border-b border-zinc-100 flex items-center justify-between bg-zinc-50/70">
+              <div>
+                <h3 className="text-lg font-black text-zinc-900 tracking-tight">Create Manual Proforma Invoice</h3>
+                <p className="text-xs font-semibold text-zinc-500 mt-0.5">
+                  Issue a standalone Proforma Invoice (PR-...) for an existing or walk-in customer.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCreateProformaModal(false)}
+                className="p-2 rounded-xl text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateProformaInvoice} className="p-6 space-y-5 max-h-[80vh] overflow-y-auto custom-scrollbar">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[10px] font-black text-zinc-500 uppercase tracking-wider mb-1.5">
+                    Existing Customer (Optional)
+                  </label>
+                  <select
+                    value={piOrgId}
+                    onChange={e => {
+                      const val = e.target.value;
+                      setPiOrgId(val);
+                      const org = customers.find(c => String(c.id) === val);
+                      if (org) {
+                        setPiCustomerName(org.name || '');
+                        setPiCustomerPhone(org.contact_number || org.phone || '');
+                        setPiCustomerAddress(org.address || '');
+                        setPiCustomerGstin(org.gst_number || '');
+                      }
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 text-xs font-semibold bg-white focus:outline-none focus:border-[#C82A2B]"
+                  >
+                    <option value="">-- Walk-in / New Customer --</option>
+                    {customers.map(c => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-black text-zinc-500 uppercase tracking-wider mb-1.5">
+                    Customer / Institution Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={piCustomerName}
+                    onChange={e => setPiCustomerName(e.target.value)}
+                    placeholder="Enter customer or school/company name"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 text-xs font-semibold focus:outline-none focus:border-[#C82A2B]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-black text-zinc-500 uppercase tracking-wider mb-1.5">
+                    Phone Number
+                  </label>
+                  <input
+                    type="text"
+                    value={piCustomerPhone}
+                    onChange={e => setPiCustomerPhone(e.target.value)}
+                    placeholder="Optional contact number"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 text-xs font-semibold focus:outline-none focus:border-[#C82A2B]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-black text-zinc-500 uppercase tracking-wider mb-1.5">
+                    GSTIN (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={piCustomerGstin}
+                    onChange={e => setPiCustomerGstin(e.target.value)}
+                    placeholder="e.g., 32ABCDE1234F1Z5"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 text-xs font-semibold focus:outline-none focus:border-[#C82A2B]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-[10px] font-black text-zinc-500 uppercase tracking-wider mb-1.5">
+                    Proforma Date
+                  </label>
+                  <DatePicker value={piDate} onChange={setPiDate} />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-black text-zinc-500 uppercase tracking-wider mb-1.5">
+                    Validity (Days)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={piValidityDays}
+                    onChange={e => setPiValidityDays(Math.max(1, Number(e.target.value) || 30))}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 text-xs font-semibold focus:outline-none focus:border-[#C82A2B]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-black text-zinc-500 uppercase tracking-wider mb-1.5">
+                    Tax Mode
+                  </label>
+                  <select
+                    value={piIsTaxInclusive ? 'inclusive' : 'exclusive'}
+                    onChange={e => setPiIsTaxInclusive(e.target.value === 'inclusive')}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 text-xs font-semibold bg-white focus:outline-none focus:border-[#C82A2B]"
+                  >
+                    <option value="exclusive">Tax Exclusive (+GST)</option>
+                    <option value="inclusive">Tax Inclusive</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-black text-zinc-500 uppercase tracking-wider mb-1.5">
+                  Address
+                </label>
+                <input
+                  type="text"
+                  value={piCustomerAddress}
+                  onChange={e => setPiCustomerAddress(e.target.value)}
+                  placeholder="Optional billing/delivery address"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 text-xs font-semibold focus:outline-none focus:border-[#C82A2B]"
+                />
+              </div>
+
+              {/* Line Items */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black text-zinc-500 uppercase tracking-wider">Line Items</span>
+                  <button
+                    type="button"
+                    onClick={() => setPiItems(prev => [...prev, { item_description: '', quantity: 1, unit_price: 0, tax_rate: 5 }])}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-[11px] font-black uppercase cursor-pointer"
+                  >
+                    <Plus size={12} /> Add Line
+                  </button>
+                </div>
+
+                {piItems.map((it, idx) => (
+                  <div key={idx} className="grid grid-cols-12 gap-2 items-center bg-zinc-50 p-2.5 rounded-xl border border-zinc-200/70">
+                    <input
+                      type="text"
+                      placeholder="Item description *"
+                      value={it.item_description}
+                      onChange={e => {
+                        const val = e.target.value;
+                        setPiItems(prev => prev.map((row, i) => i === idx ? { ...row, item_description: val } : row));
+                      }}
+                      className="col-span-5 px-3 py-2 rounded-lg border border-zinc-200 text-xs font-semibold bg-white"
+                    />
+                    <input
+                      type="number"
+                      min={1}
+                      placeholder="Qty"
+                      value={it.quantity}
+                      onChange={e => {
+                        const val = Math.max(1, Number(e.target.value) || 1);
+                        setPiItems(prev => prev.map((row, i) => i === idx ? { ...row, quantity: val } : row));
+                      }}
+                      className="col-span-2 px-2.5 py-2 rounded-lg border border-zinc-200 text-xs font-semibold bg-white text-center"
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      placeholder="Rate ₹"
+                      value={it.unit_price}
+                      onChange={e => {
+                        const val = Math.max(0, Number(e.target.value) || 0);
+                        setPiItems(prev => prev.map((row, i) => i === idx ? { ...row, unit_price: val } : row));
+                      }}
+                      className="col-span-2 px-2.5 py-2 rounded-lg border border-zinc-200 text-xs font-semibold bg-white text-right"
+                    />
+                    <select
+                      value={it.tax_rate}
+                      onChange={e => {
+                        const val = Number(e.target.value) || 0;
+                        setPiItems(prev => prev.map((row, i) => i === idx ? { ...row, tax_rate: val } : row));
+                      }}
+                      className="col-span-2 px-2 py-2 rounded-lg border border-zinc-200 text-xs font-semibold bg-white"
+                    >
+                      <option value={0}>0% GST</option>
+                      <option value={5}>5% GST</option>
+                      <option value={12}>12% GST</option>
+                      <option value={18}>18% GST</option>
+                    </select>
+                    <button
+                      type="button"
+                      disabled={piItems.length <= 1}
+                      onClick={() => setPiItems(prev => prev.filter((_, i) => i !== idx))}
+                      className="col-span-1 p-1.5 text-zinc-400 hover:text-rose-600 disabled:opacity-30 flex justify-center cursor-pointer"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-black text-zinc-500 uppercase tracking-wider mb-1.5">
+                  Notes / Terms
+                </label>
+                <textarea
+                  rows={2}
+                  value={piNotes}
+                  onChange={e => setPiNotes(e.target.value)}
+                  placeholder="Advance payment instructions, delivery terms, etc."
+                  className="w-full px-3.5 py-2 rounded-xl border border-zinc-200 text-xs font-semibold focus:outline-none focus:border-[#C82A2B]"
+                />
+              </div>
+
+              <div className="p-3 bg-zinc-100 rounded-xl flex justify-between items-center text-xs">
+                <span className="font-bold text-zinc-700">Estimated Grand Total:</span>
+                <span className="font-mono text-base font-black text-[#C82A2B]">
+                  {formatCurrency(
+                    piIsTaxInclusive
+                      ? piItems.reduce((s, it) => s + it.quantity * it.unit_price, 0)
+                      : piItems.reduce((s, it) => s + it.quantity * it.unit_price * (1 + (it.tax_rate || 0) / 100), 0),
+                    false
+                  )}
+                </span>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-3 border-t border-zinc-100">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateProformaModal(false)}
+                  className="px-5 py-2.5 text-zinc-600 hover:bg-zinc-100 rounded-xl text-xs font-bold uppercase cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingProforma}
+                  className="px-6 py-2.5 bg-[#C82A2B] hover:bg-[#A81D1E] text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-sm transition disabled:opacity-50 cursor-pointer"
+                >
+                  {isSubmittingProforma ? 'Creating...' : 'Create Proforma Invoice'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── 9. PROFORMA INVOICE DOCUMENT MODAL ──────────────────────────────── */}
+      <ProFormaInvoiceModal
+        isOpen={showProformaDocModal}
+        onClose={() => setShowProformaDocModal(false)}
+        data={selectedProformaData}
+      />
+
+      {/* ── 10. ADD CUSTOMER FROM MANUAL INVOICE/PROFORMA MODAL ─────────────── */}
+      <CustomerFormModal
+        isOpen={Boolean(customerModalInvoiceTarget)}
+        onClose={() => setCustomerModalInvoiceTarget(null)}
+        onSubmit={handleCreateAndLinkCustomer}
+        initialValues={customerModalInvoiceTarget}
+        industries={industries}
+        branches={branches}
+        zones={zones}
       />
     </div>
   );

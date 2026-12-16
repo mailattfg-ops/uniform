@@ -189,7 +189,7 @@ export const compileQuotationHTML = (quote: Quotation, fabricsList: Fabric[], co
       Object.entries(groups).forEach(([cleanDeptName, groupItems]) => {
         itemsHtml += `
           <tr class="bg-gray-50/80 border-t border-b border-gray-150 text-[10px] font-black uppercase text-[#801416] tracking-wider">
-            <td colspan="4" class="py-2.5 px-4 font-black">DEPARTMENT: ${cleanDeptName}</td>
+            <td colspan="5" class="py-2.5 px-4 font-black">DEPARTMENT: ${cleanDeptName}</td>
           </tr>
         `;
 
@@ -216,36 +216,34 @@ export const compileQuotationHTML = (quote: Quotation, fabricsList: Fabric[], co
           const divisionLabel = divisionName ? `Division: ${divisionName}` : 'Main Division';
           const deptHeader = `${divisionLabel} (${persons} Persons × ${sets} Sets)`;
           
-          const designNotes = item.size_breakdown?.design_number || '';
-          const productLine = designNotes ? `* ${pTypeName} - ${designNotes}` : `* ${pTypeName}`;
+          const productLine = `${pTypeName}`;
           
-          const fabricId = item.size_breakdown?.fabric_id;
+          const fabricId = item.fabric_id || item.size_breakdown?.fabric_id;
           const fabric = fabricsList.find((f: any) => String(f.id) === String(fabricId));
           const fabricBrand = formatFabricDisplayName(fabric) || 'Custom Fabric';
-          const mainFabricLine = fabricId ? `FAB(M) - ${fabricBrand}` : '';
+          const mainFabricLine = fabricId ? `Fabric (M): ${fabricBrand}` : '';
           
           const att1Id = item.size_breakdown?.attachment_fabric1_id;
           const att1Fabric = fabricsList.find((f: any) => String(f.id) === String(att1Id));
           const att1Brand = formatFabricDisplayName(att1Fabric);
-          const att1Line = att1Id ? `FAB(A) - ${att1Brand}` : '';
+          const att1Line = att1Id ? `Fabric (A1): ${att1Brand}` : '';
           
           const att2Id = item.size_breakdown?.attachment_fabric2_id;
           const att2Fabric = fabricsList.find((f: any) => String(f.id) === String(att2Id));
           const att2Brand = formatFabricDisplayName(att2Fabric);
-          const att2Line = att2Id ? `FAB(A) - ${att2Brand}` : '';
+          const att2Line = att2Id ? `Fabric (A2): ${att2Brand}` : '';
           
           const selectedSize = item.size_breakdown?.selected_size || item.selected_size;
           const sizeLine = selectedSize ? `<div class="text-gray-500 text-[10px] font-semibold mt-0.5">Size: <span class="font-bold text-gray-800">${selectedSize}</span></div>` : '';
 
           firstCellHtml = `
             <div class="py-0.5 text-left">
-              <div class="font-bold text-gray-500 uppercase text-[9px] tracking-wider">${deptHeader}</div>
+              ${persons > 0 ? `<div class="font-bold text-gray-500 uppercase text-[9px] tracking-wider">${deptHeader}</div>` : ''}
               <div class="font-bold text-gray-800 text-xs">${productLine}</div>
-              <div class="text-gray-500 text-[10px] font-semibold mt-0.5">Quantity: <span class="font-bold text-gray-800">${qty} pcs</span></div>
+              ${mainFabricLine ? `<div class="text-gray-500 text-[10px] font-medium mt-0.5">${mainFabricLine}</div>` : ''}
+              ${att1Line ? `<div class="text-gray-500 text-[10px] font-medium">${att1Line}</div>` : ''}
+              ${att2Line ? `<div class="text-gray-500 text-[10px] font-medium">${att2Line}</div>` : ''}
               ${sizeLine}
-              ${mainFabricLine ? `<div class="text-gray-400 text-[10px] pl-2 font-medium">${mainFabricLine}</div>` : ''}
-              ${att1Line ? `<div class="text-gray-400 text-[10px] pl-2 font-medium">${att1Line}</div>` : ''}
-              ${att2Line ? `<div class="text-gray-400 text-[10px] pl-2 font-medium">${att2Line}</div>` : ''}
             </div>
           `;
 
@@ -256,6 +254,7 @@ export const compileQuotationHTML = (quote: Quotation, fabricsList: Fabric[], co
             <tr class="border-b border-gray-100 hover:bg-gray-50 transition-colors">
               <td class="py-3 px-4 text-center text-xs font-bold text-gray-600 align-top">${itemIndex++}</td>
               <td class="py-3 px-4 align-top">${firstCellHtml}</td>
+              <td class="py-3 px-4 text-gray-800 text-xs text-right font-bold font-mono whitespace-nowrap align-top">${qty} pcs</td>
               <td class="py-3 px-4 text-gray-700 text-xs text-right font-mono whitespace-nowrap align-top">₹ ${price.toFixed(2)}</td>
               <td class="py-3 px-4 text-[#C82A2B] text-xs text-right font-black font-mono whitespace-nowrap align-top">₹ ${total.toFixed(2)}</td>
             </tr>
@@ -279,7 +278,6 @@ export const compileQuotationHTML = (quote: Quotation, fabricsList: Fabric[], co
         const firstCellHtml = `
           <div class="py-0.5 text-left">
             <span class="font-bold text-gray-800 text-xs">${classPrefix}${pTypeName}</span>
-            <div class="text-gray-500 text-[10px] font-semibold mt-0.5">Quantity: <span class="font-bold text-gray-800">${qty} pcs</span></div>
             ${sizeLine}
           </div>
         `;
@@ -288,6 +286,7 @@ export const compileQuotationHTML = (quote: Quotation, fabricsList: Fabric[], co
           <tr class="border-b border-gray-100 hover:bg-gray-50 transition-colors">
             <td class="py-3 px-4 text-center text-xs font-bold text-gray-600 align-top">${itemIndex++}</td>
             <td class="py-3 px-4 align-top">${firstCellHtml}</td>
+            <td class="py-3 px-4 text-gray-800 text-xs text-right font-bold font-mono whitespace-nowrap align-top">${qty} pcs</td>
             <td class="py-3 px-4 text-gray-700 text-xs text-right font-mono whitespace-nowrap align-top">₹ ${price.toFixed(2)}</td>
             <td class="py-3 px-4 text-[#C82A2B] text-xs text-right font-black font-mono whitespace-nowrap align-top">₹ ${total.toFixed(2)}</td>
           </tr>
@@ -468,6 +467,7 @@ export const compileQuotationHTML = (quote: Quotation, fabricsList: Fabric[], co
                 <tr class="bg-gray-50 border-b border-gray-150 text-[9px] font-black uppercase tracking-widest text-gray-500">
                   <th class="py-3 px-4 text-center w-14 whitespace-nowrap">Sl. No.</th>
                   <th class="py-3 px-4">Item Name</th>
+                  <th class="py-3 px-4 text-right whitespace-nowrap w-24">Qty</th>
                   <th class="py-3 px-4 text-right whitespace-nowrap w-32">Rate</th>
                   <th class="py-3 px-4 text-right whitespace-nowrap w-36">Total Price</th>
                 </tr>

@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
 import { formatDate, formatCurrency } from '@/lib/formatters';
+import { getCurrentUserMeta } from '@/lib/branchPricing';
 import { Select } from '@/components/ui/Select';
 import {
   BookOpen,
@@ -17,6 +18,9 @@ import {
   ArrowUpRight,
   ChevronRight,
   ChevronDown,
+  Folder,
+  FolderOpen,
+  FileText,
   Trash2,
 } from 'lucide-react';
 
@@ -41,14 +45,255 @@ interface AccountHead {
   balance: number;
 }
 
+function JournalAccountSelector({
+  value,
+  onChange,
+  heads,
+}: {
+  value: string;
+  onChange: (id: string) => void;
+  heads: AccountHead[];
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [expandedKeys, setExpandedKeys] = useState<Record<string, boolean>>({});
+  const containerRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setTimeout(() => searchInputRef.current?.focus(), 0);
+    const handleClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [open]);
+
+  const selectedHead = useMemo(
+    () => heads.find((h) => String(h.id) === String(value)) || null,
+    [heads, value]
+  );
+
+  const treeSections = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const groups = heads.filter((h) => h.is_group);
+    const leaves = heads.filter((h) => !h.is_group && h.is_active);
+
+    const getRootGroupId = (head: AccountHead): number | null => {
+      let curr: AccountHead | undefined = head;
+      const visited = new Set<number>();
+      while (curr && curr.parent_id && !visited.has(curr.id)) {
+        visited.add(curr.id);
+        const parent = heads.find((p) => p.id === curr!.parent_id);
+        if (!parent) break;
+        if (parent.is_group) return parent.id;
+        curr = parent;
+      }
+      return curr?.parent_id || null;
+    };
+
+    const statements: Array<{
+      id: 'PL' | 'BS';
+      label: string;
+      categories: AccountHead['primary_category'][];
+    }> = [
+      { id: 'PL', label: 'Profit & Loss A/c', categories: ['Income', 'Expense'] },
+      { id: 'BS', label: 'Balance Sheet', categories: ['Asset', 'Liability'] },
+    ];
+
+    return statements
+      .map((stmt) => {
+        const categories = stmt.categories
+          .map((cat) => {
+            const catGroups = groups
+              .filter((g) => g.statement_type === stmt.id && g.primary_category === cat)
+              .map((grp) => {
+                const grpLeaves = leaves.filter(
+                  (l) => l.parent_id === grp.id || getRootGroupId(l) === grp.id
+                );
+                const filtered = q
+                  ? grpLeaves.filter(
+                      (l) =>
+                        l.name.toLowerCase().includes(q) ||
+                        grp.name.toLowerCase().includes(q) ||
+                        cat.toLowerCase().includes(q) ||
+                        stmt.label.toLowerCase().includes(q)
+                    )
+                  : grpLeaves;
+                return { group: grp, items: filtered };
+              })
+              .filter((g) => g.items.length > 0);
+            return { category: cat, key: `jcat:${stmt.id}:${cat}`, groups: catGroups };
+          })
+          .filter((c) => c.groups.length > 0);
+
+        return { id: stmt.id, key: `jstmt:${stmt.id}`, label: stmt.label, categories };
+      })
+      .filter((s) => s.categories.length > 0);
+  }, [heads, query]);
+
+  const toggleKey = (key: string) => {
+    setExpandedKeys((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-left text-xs border border-slate-200 rounded-lg bg-white hover:border-slate-300 focus:outline-none focus:border-[#C82A2B] cursor-pointer"
+      >
+        <span className={`truncate ${selectedHead ? 'font-semibold text-slate-900' : 'text-slate-400'}`}>
+          {selectedHead ? selectedHead.name : '-- Select Account Head --'}
+        </span>
+        <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+      </button>
+
+      {open && (
+        <div className="absolute left-0 top-full mt-1 z-[150] w-80 bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden">
+          <div className="p-2 border-b border-slate-100 bg-slate-50/70">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Type to search account..."
+                className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C82A2B]"
+              />
+            </div>
+          </div>
+
+          <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 custom-scrollbar">
+            {treeSections.length === 0 ? (
+              <div className="px-3 py-4 text-center text-xs text-slate-400">
+                No matching accounts found
+              </div>
+            ) : (
+              treeSections.map((stmt) => {
+                const isStmtOpen = Boolean(query.trim()) || Boolean(expandedKeys[stmt.key]);
+                return (
+                  <div key={stmt.key}>
+                    <button
+                      type="button"
+                      onClick={() => toggleKey(stmt.key)}
+                      className="w-full flex items-center gap-1.5 px-3 py-2 text-left text-xs font-black text-slate-900 bg-slate-100/80 hover:bg-slate-200/70 cursor-pointer"
+                    >
+                      {isStmtOpen ? (
+                        <ChevronDown className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                      ) : (
+                        <ChevronRight className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                      )}
+                      <span className="truncate">{stmt.label}</span>
+                    </button>
+
+                    {isStmtOpen &&
+                      stmt.categories.map((cat) => {
+                        const isCatOpen = Boolean(query.trim()) || Boolean(expandedKeys[cat.key]);
+                        return (
+                          <div key={cat.key} className="border-t border-slate-100">
+                            <button
+                              type="button"
+                              onClick={() => toggleKey(cat.key)}
+                              className="w-full flex items-center gap-1.5 pl-6 pr-3 py-1.5 text-left text-xs font-bold text-slate-700 bg-slate-50/70 hover:bg-slate-100 cursor-pointer"
+                            >
+                              {isCatOpen ? (
+                                <ChevronDown className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                              ) : (
+                                <ChevronRight className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                              )}
+                              <span className="truncate">{cat.category}</span>
+                            </button>
+
+                            {isCatOpen &&
+                              cat.groups.map(({ group, items }) => {
+                                const grpKey = `jgrp:${group.id}`;
+                                const isGrpOpen = Boolean(query.trim()) || Boolean(expandedKeys[grpKey]);
+                                return (
+                                  <div key={grpKey} className="border-t border-slate-50">
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleKey(grpKey)}
+                                      className="w-full flex items-center justify-between pl-10 pr-3 py-1.5 text-left text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 cursor-pointer"
+                                    >
+                                      <span className="flex items-center gap-1.5 truncate">
+                                        {isGrpOpen ? (
+                                          <ChevronDown className="w-3 h-3 text-slate-400 shrink-0" />
+                                        ) : (
+                                          <ChevronRight className="w-3 h-3 text-slate-400 shrink-0" />
+                                        )}
+                                        <span className="truncate">{group.name}</span>
+                                      </span>
+                                      <span className="text-[10px] text-slate-400 ml-2 shrink-0">
+                                        {items.length}
+                                      </span>
+                                    </button>
+
+                                    {isGrpOpen && (
+                                      <div className="bg-white">
+                                        {items.map((item) => {
+                                          const isSelected = String(item.id) === String(value);
+                                          return (
+                                            <button
+                                              key={item.id}
+                                              type="button"
+                                              onClick={() => {
+                                                onChange(String(item.id));
+                                                setOpen(false);
+                                                setQuery('');
+                                              }}
+                                              className={`w-full text-left pl-14 pr-3 py-1.5 text-xs transition cursor-pointer flex items-center ${
+                                                isSelected
+                                                  ? 'bg-rose-50 text-[#C82A2B] font-bold'
+                                                  : 'text-slate-700 hover:bg-slate-50 font-medium'
+                                              }`}
+                                            >
+                                              <span className="truncate">{item.name}</span>
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                          </div>
+                        );
+                      })}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ChartOfAccountsPage() {
   const [heads, setHeads] = useState<AccountHead[]>([]);
+  const userMeta = useMemo(() => getCurrentUserMeta(), []);
+  const isHqUser = Boolean(userMeta.isHq);
   const [branches, setBranches] = useState<any[]>([]);
-  const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
+  const [selectedBranchId, setSelectedBranchId] = useState<string>(() =>
+    userMeta.isHq || !userMeta.branchId ? 'all' : String(userMeta.branchId)
+  );
   const [loading, setLoading] = useState(true);
   const [statementFilter, setStatementFilter] = useState<'ALL' | 'PL' | 'BS'>('ALL');
   const [search, setSearch] = useState('');
-  const [collapsedGroups, setCollapsedGroups] = useState<Record<number, boolean>>({});
+  const [collapsedNodes, setCollapsedNodes] = useState<Record<string, boolean>>({});
 
   // New / Edit Account Head modal
   const [showHeadModal, setShowHeadModal] = useState(false);
@@ -104,36 +349,123 @@ export default function ChartOfAccountsPage() {
   const groupHeads = useMemo(() => heads.filter((h) => h.is_group), [heads]);
   const ledgerSelectableHeads = useMemo(() => heads.filter((h) => !h.is_group && h.is_active), [heads]);
 
-  const visibleGroups = useMemo(() => {
+  interface TreeNode {
+    key: string;
+    label: string;
+    kind: 'statement' | 'category' | 'group' | 'account';
+    normalBalance: 'DEBIT' | 'CREDIT';
+    balance: number;
+    head?: AccountHead;
+    children: TreeNode[];
+  }
+
+  const accountTree = useMemo<TreeNode[]>(() => {
     const q = search.trim().toLowerCase();
-    return groupHeads
-      .filter((g) => statementFilter === 'ALL' || g.statement_type === statementFilter)
-      .map((g) => {
-        const children = heads.filter((h) => h.parent_id === g.id);
-        const matchingChildren = q
-          ? children.filter(
-              (c) =>
-                c.name.toLowerCase().includes(q) ||
-                c.code.toLowerCase().includes(q) ||
-                c.account_group.toLowerCase().includes(q)
-            )
-          : children;
-        const groupMatches =
-          !q ||
-          g.name.toLowerCase().includes(q) ||
-          g.code.toLowerCase().includes(q) ||
-          matchingChildren.length > 0;
-        const groupBalance =
-          Number(g.balance || 0) + children.reduce((s, c) => s + Number(c.balance || 0), 0);
+
+    const buildHeadNode = (h: AccountHead): TreeNode | null => {
+      const directChildren = heads.filter((c) => c.parent_id === h.id);
+      const childNodes = directChildren
+        .map(buildHeadNode)
+        .filter((x): x is TreeNode => x !== null);
+
+      const selfMatches = !q || h.name.toLowerCase().includes(q);
+      if (q && !selfMatches && childNodes.length === 0) return null;
+
+      const rawChildrenTotal = directChildren.reduce((s, c) => s + Number(c.balance || 0), 0);
+      const totalBal = h.is_group
+        ? Number(h.balance || 0) + childNodes.reduce((s, c) => s + c.balance, 0)
+        : Number(h.balance || 0) + rawChildrenTotal;
+
+      return {
+        key: `head:${h.id}`,
+        label: h.name,
+        kind: h.is_group ? 'group' : 'account',
+        normalBalance: h.normal_balance,
+        balance: q && childNodes.length > 0 ? childNodes.reduce((s, c) => s + c.balance, Number(h.balance || 0)) : totalBal,
+        head: h,
+        children: childNodes,
+      };
+    };
+
+    const statements: Array<{ id: 'PL' | 'BS'; label: string; categories: Array<{ cat: AccountHead['primary_category']; normal: 'DEBIT' | 'CREDIT' }> }> = [
+      {
+        id: 'PL',
+        label: 'Profit & Loss A/c',
+        categories: [
+          { cat: 'Income', normal: 'CREDIT' },
+          { cat: 'Expense', normal: 'DEBIT' },
+        ],
+      },
+      {
+        id: 'BS',
+        label: 'Balance Sheet',
+        categories: [
+          { cat: 'Asset', normal: 'DEBIT' },
+          { cat: 'Liability', normal: 'CREDIT' },
+        ],
+      },
+    ];
+
+    return statements
+      .filter((s) => statementFilter === 'ALL' || statementFilter === s.id)
+      .map((stmt): TreeNode | null => {
+        const catNodes: TreeNode[] = stmt.categories
+          .map(({ cat, normal }): TreeNode | null => {
+            const topHeads = heads.filter(
+              (h) =>
+                h.statement_type === stmt.id &&
+                h.primary_category === cat &&
+                (!h.parent_id || !heads.some((p) => p.id === h.parent_id && p.primary_category === cat))
+            );
+            const children = topHeads
+              .map(buildHeadNode)
+              .filter((x): x is TreeNode => x !== null);
+            if (children.length === 0) return null;
+            const catBalance = children.reduce((s, c) => s + c.balance, 0);
+            return {
+              key: `cat:${stmt.id}:${cat}`,
+              label: cat,
+              kind: 'category',
+              normalBalance: normal,
+              balance: catBalance,
+              children,
+            };
+          })
+          .filter((x): x is TreeNode => x !== null);
+
+        if (catNodes.length === 0) return null;
+        const stmtBalance = catNodes.reduce((s, c) => s + c.balance, 0);
         return {
-          group: g,
-          children: matchingChildren,
-          groupBalance,
-          visible: groupMatches,
+          key: `stmt:${stmt.id}`,
+          label: stmt.label,
+          kind: 'statement',
+          normalBalance: stmt.id === 'PL' ? 'CREDIT' : 'DEBIT',
+          balance: stmtBalance,
+          children: catNodes,
         };
       })
-      .filter((x) => x.visible);
-  }, [groupHeads, heads, statementFilter, search]);
+      .filter((x): x is TreeNode => x !== null);
+  }, [heads, statementFilter, search]);
+
+  const toggleNode = (key: string) => {
+    setCollapsedNodes((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const collapseAllNodes = () => {
+    const next: Record<string, boolean> = {};
+    const walk = (nodes: TreeNode[]) => {
+      nodes.forEach((n) => {
+        if (n.children.length > 0) {
+          next[n.key] = true;
+          walk(n.children);
+        }
+      });
+    };
+    walk(accountTree);
+    setCollapsedNodes(next);
+  };
+
+  const expandAllNodes = () => setCollapsedNodes({});
 
   const openNewHeadModal = (presetParentId?: number) => {
     setEditingHead(null);
@@ -269,7 +601,7 @@ export default function ChartOfAccountsPage() {
           <div>
             <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Chart of Accounts</h1>
             <p className="text-sm text-slate-500">
-              Zoho-style Account Heads structured under Profit &amp; Loss A/c and Balance Sheet groups.
+              Hierarchical tree of Account Heads structured under Profit &amp; Loss A/c and Balance Sheet.
             </p>
           </div>
         </div>
@@ -321,22 +653,42 @@ export default function ChartOfAccountsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={expandAllNodes}
+              className="px-2.5 py-1.5 text-xs font-semibold text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg cursor-pointer"
+            >
+              Expand All
+            </button>
+            <button
+              type="button"
+              onClick={collapseAllNodes}
+              className="px-2.5 py-1.5 text-xs font-semibold text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg cursor-pointer"
+            >
+              Collapse All
+            </button>
+          </div>
           <div className="relative w-64">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search account code or name..."
+              placeholder="Search account name..."
               className="w-full pl-9 pr-3 py-1.5 text-sm border border-slate-200 rounded-xl"
             />
           </div>
           <div className="w-48">
-            <Select value={selectedBranchId} onChange={(e) => setSelectedBranchId(e.target.value)}>
-              <option value="all">All Branches</option>
+            <Select
+              value={selectedBranchId}
+              disabled={!isHqUser && Boolean(userMeta.branchId)}
+              onChange={(e) => setSelectedBranchId(e.target.value)}
+            >
+              {isHqUser && <option value="all">HQ Consolidated (All)</option>}
               {branches.map((b) => (
                 <option key={b.id} value={String(b.id)}>
-                  {b.name} ({b.code})
+                  {b.name} ({b.code}){b.is_hq ? ' [HQ]' : ''}
                 </option>
               ))}
             </Select>
@@ -344,119 +696,156 @@ export default function ChartOfAccountsPage() {
         </div>
       </div>
 
-      {/* Grouped Tree Table */}
+      {/* Hierarchical Tree Table */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="max-h-[calc(100vh-15rem)] min-h-[300px] overflow-auto custom-scrollbar">
           <table className="w-full text-sm">
             <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500 font-semibold">
               <tr>
-                <th className="px-4 py-3 text-left">Account Name</th>
-                <th className="px-4 py-3 text-left">Code</th>
-                <th className="px-4 py-3 text-left">Zoho Type</th>
-                <th className="px-4 py-3 text-left">Statement</th>
+                <th className="px-4 py-3 text-left">Account Hierarchy</th>
                 <th className="px-4 py-3 text-right">Balance</th>
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {visibleGroups.map(({ group, children, groupBalance }) => {
-                const isCollapsed = Boolean(collapsedGroups[group.id]);
-                return (
-                  <React.Fragment key={group.id}>
-                    <tr className="bg-slate-50/80 font-bold text-slate-900">
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setCollapsedGroups((p) => ({ ...p, [group.id]: !p[group.id] }))
-                            }
-                            className="p-0.5 rounded hover:bg-slate-200 cursor-pointer"
-                          >
-                            {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                          </button>
-                          <span>{group.name}</span>
-                          <Lock className="w-3 h-3 text-slate-400" />
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs text-slate-500">{group.code}</td>
-                      <td className="px-4 py-3 text-xs text-slate-600">{group.zoho_account_type}</td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                            group.statement_type === 'PL'
-                              ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                              : 'bg-indigo-50 text-indigo-800 border border-indigo-200'
-                          }`}
-                        >
-                          {group.statement_type === 'PL' ? 'Profit & Loss' : 'Balance Sheet'} · {group.primary_category}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono font-black">
-                        {formatCurrency(Math.abs(groupBalance))}{' '}
-                        <span className="text-[10px] text-slate-400">
-                          {groupBalance >= 0 ? (group.normal_balance === 'CREDIT' ? 'Cr' : 'Dr') : (group.normal_balance === 'CREDIT' ? 'Dr' : 'Cr')}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => openNewHeadModal(group.id)}
-                          className="text-xs font-semibold text-indigo-700 hover:underline cursor-pointer"
-                        >
-                          + Sub-Account
-                        </button>
+              {(() => {
+                const renderTreeRows = (nodes: TreeNode[], depth: number): React.ReactNode[] => {
+                  const rows: React.ReactNode[] = [];
+                  nodes.forEach((node) => {
+                    const hasChildren = node.children.length > 0;
+                    const isCollapsed = Boolean(collapsedNodes[node.key]) && !search.trim();
+                    const isAccount = node.kind === 'account';
+                    const isStatement = node.kind === 'statement';
+                    const isCategory = node.kind === 'category';
+                    const isGroup = node.kind === 'group';
+                    const drCr =
+                      node.balance >= 0
+                        ? node.normalBalance === 'CREDIT'
+                          ? 'Cr'
+                          : 'Dr'
+                        : node.normalBalance === 'CREDIT'
+                          ? 'Dr'
+                          : 'Cr';
+
+                    rows.push(
+                      <tr
+                        key={node.key}
+                        onClick={() => {
+                          if (isAccount && node.head) openLedger(node.head);
+                          else if (hasChildren) toggleNode(node.key);
+                        }}
+                        className={
+                          isStatement
+                            ? 'bg-slate-100/90 font-black text-slate-900 cursor-pointer'
+                            : isCategory
+                              ? 'bg-slate-50/90 font-bold text-slate-800 cursor-pointer'
+                              : isGroup
+                                ? 'bg-white font-semibold text-slate-900 hover:bg-slate-50/70 cursor-pointer'
+                                : 'hover:bg-slate-50 cursor-pointer'
+                        }
+                      >
+                        <td className="px-4 py-2.5" style={{ paddingLeft: `${depth * 24 + 16}px` }}>
+                          <div className="flex items-center gap-2 relative">
+                            {depth > 0 && (
+                              <span
+                                aria-hidden="true"
+                                className="inline-block w-3 h-3 border-l border-b border-slate-300 rounded-bl-sm -ml-4 mr-0.5 shrink-0"
+                              />
+                            )}
+                            {hasChildren ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleNode(node.key);
+                                }}
+                                className="p-0.5 rounded hover:bg-slate-200 cursor-pointer shrink-0"
+                              >
+                                {isCollapsed ? (
+                                  <ChevronRight className="w-4 h-4 text-slate-500" />
+                                ) : (
+                                  <ChevronDown className="w-4 h-4 text-slate-500" />
+                                )}
+                              </button>
+                            ) : (
+                              <span className="w-5 shrink-0 flex justify-center">
+                                <FileText className="w-3.5 h-3.5 text-slate-400" />
+                              </span>
+                            )}
+                            {!isAccount && (
+                              isCollapsed ? (
+                                <Folder className="w-4 h-4 text-amber-600 shrink-0" />
+                              ) : (
+                                <FolderOpen className="w-4 h-4 text-amber-600 shrink-0" />
+                              )
+                            )}
+                            <span className={isAccount ? 'font-medium text-slate-800' : ''}>
+                              {node.label}
+                            </span>
+                            {node.head?.is_system && <Lock className="w-3 h-3 text-slate-300 shrink-0" />}
+                            {node.head && !node.head.is_active && (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">
+                                Inactive
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-mono whitespace-nowrap">
+                          <span className={isStatement || isCategory ? 'font-black text-slate-900' : 'font-bold text-slate-900'}>
+                            {formatCurrency(Math.abs(node.balance))}
+                          </span>{' '}
+                          <span className="text-[10px] font-normal text-slate-400">{drCr}</span>
+                        </td>
+                        <td className="px-4 py-2.5 text-right space-x-2 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                          {isGroup && node.head && (
+                            <button
+                              type="button"
+                              onClick={() => openNewHeadModal(node.head!.id)}
+                              className="text-xs font-semibold text-indigo-700 hover:underline cursor-pointer"
+                            >
+                              + Sub-Account
+                            </button>
+                          )}
+                          {isAccount && node.head && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => openLedger(node.head!)}
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline cursor-pointer"
+                              >
+                                Ledger <ArrowUpRight className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openEditHeadModal(node.head!)}
+                                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                    );
+
+                    if (hasChildren && !isCollapsed) {
+                      rows.push(...renderTreeRows(node.children, depth + 1));
+                    }
+                  });
+                  return rows;
+                };
+
+                if (accountTree.length === 0) {
+                  return (
+                    <tr>
+                      <td colSpan={3} className="px-6 py-12 text-center text-slate-400 text-sm">
+                        No accounts match your filter.
                       </td>
                     </tr>
-
-                    {!isCollapsed &&
-                      children.map((ch) => (
-                        <tr
-                          key={ch.id}
-                          onClick={() => openLedger(ch)}
-                          className="hover:bg-slate-50 cursor-pointer"
-                        >
-                          <td className="px-4 py-2.5 pl-11">
-                            <div className="flex items-center gap-2">
-                              <span className="font-medium text-slate-800">{ch.name}</span>
-                              {ch.is_system && <Lock className="w-3 h-3 text-slate-300" />}
-                              {!ch.is_active && (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">
-                                  Inactive
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="px-4 py-2.5 font-mono text-xs text-slate-500">{ch.code}</td>
-                          <td className="px-4 py-2.5 text-xs text-slate-500">{ch.zoho_account_type}</td>
-                          <td className="px-4 py-2.5 text-xs text-slate-400">{ch.account_group}</td>
-                          <td className="px-4 py-2.5 text-right font-mono font-bold text-slate-900">
-                            {formatCurrency(Math.abs(ch.balance))}{' '}
-                            <span className="text-[10px] font-normal text-slate-400">
-                              {ch.balance >= 0 ? (ch.normal_balance === 'CREDIT' ? 'Cr' : 'Dr') : (ch.normal_balance === 'CREDIT' ? 'Dr' : 'Cr')}
-                            </span>
-                          </td>
-                          <td className="px-4 py-2.5 text-right space-x-2" onClick={(e) => e.stopPropagation()}>
-                            <button
-                              type="button"
-                              onClick={() => openLedger(ch)}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline cursor-pointer"
-                            >
-                              Ledger <ArrowUpRight className="w-3 h-3" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => openEditHeadModal(ch)}
-                              className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
-                            >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                  </React.Fragment>
-                );
-              })}
+                  );
+                }
+                return renderTreeRows(accountTree, 0);
+              })()}
             </tbody>
           </table>
         </div>
@@ -490,36 +879,23 @@ export default function ChartOfAccountsPage() {
                   >
                     {groupHeads.map((g) => (
                       <option key={g.id} value={String(g.id)}>
-                        {g.statement_type === 'PL' ? 'P&L' : 'BS'} · {g.name} ({g.zoho_account_type})
+                        {g.name}
                       </option>
                     ))}
                   </Select>
                 </div>
               )}
 
-              <div className="grid grid-cols-3 gap-3">
-                <div className="col-span-2">
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Account Name *</label>
-                  <input
-                    type="text"
-                    required
-                    value={headName}
-                    onChange={(e) => setHeadName(e.target.value)}
-                    placeholder="e.g. HDFC Current A/c"
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Code (Opt)</label>
-                  <input
-                    type="text"
-                    disabled={editingHead?.is_system}
-                    value={headCode}
-                    onChange={(e) => setHeadCode(e.target.value)}
-                    placeholder="Auto"
-                    className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-xl"
-                  />
-                </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Account Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={headName}
+                  onChange={(e) => setHeadName(e.target.value)}
+                  placeholder="e.g. HDFC Current A/c"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -619,7 +995,7 @@ export default function ChartOfAccountsPage() {
                 </div>
               </div>
 
-              <div className="border border-slate-200 rounded-xl overflow-hidden">
+              <div className="border border-slate-200 rounded-xl overflow-visible">
                 <table className="w-full text-xs">
                   <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase font-bold">
                     <tr>
@@ -634,21 +1010,15 @@ export default function ChartOfAccountsPage() {
                     {jLines.map((ln, idx) => (
                       <tr key={idx}>
                         <td className="px-3 py-2 w-64">
-                          <Select
+                          <JournalAccountSelector
                             value={ln.account_head_id}
-                            onChange={(e) => {
+                            onChange={(selectedId) => {
                               const next = [...jLines];
-                              next[idx] = { ...next[idx], account_head_id: e.target.value };
+                              next[idx] = { ...next[idx], account_head_id: selectedId };
                               setJLines(next);
                             }}
-                          >
-                            <option value="">-- Select Account Head --</option>
-                            {ledgerSelectableHeads.map((h) => (
-                              <option key={h.id} value={String(h.id)}>
-                                [{h.code}] {h.name} ({h.account_group})
-                              </option>
-                            ))}
-                          </Select>
+                            heads={heads}
+                          />
                         </td>
                         <td className="px-3 py-2">
                           <input
