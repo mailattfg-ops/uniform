@@ -4,13 +4,18 @@ import React, { useState, useEffect, useCallback } from 'react';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
 import { formatCurrency } from '@/lib/formatters';
+import { getCurrentUserMeta } from '@/lib/branchPricing';
 import { Select } from '@/components/ui/Select';
 import { BarChart3, RefreshCw, Printer, CheckCircle2, AlertTriangle } from 'lucide-react';
 
 export default function FinancialReportsPage() {
   const [tab, setTab] = useState<'pnl' | 'bs' | 'tb'>('pnl');
+  const userMeta = React.useMemo(() => getCurrentUserMeta(), []);
+  const isHqUser = Boolean(userMeta.isHq);
   const [branches, setBranches] = useState<any[]>([]);
-  const [branchId, setBranchId] = useState<string>('all');
+  const [branchId, setBranchId] = useState<string>(() =>
+    userMeta.isHq || !userMeta.branchId ? 'all' : String(userMeta.branchId)
+  );
   const [fromDate, setFromDate] = useState<string>(() => {
     const d = new Date();
     return `${d.getFullYear()}-04-01`;
@@ -123,11 +128,15 @@ export default function FinancialReportsPage() {
             className="px-3 py-1.5 border border-slate-200 rounded-xl"
           />
           <div className="w-44">
-            <Select value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-              <option value="all">All Branches</option>
+            <Select
+              value={branchId}
+              disabled={!isHqUser && Boolean(userMeta.branchId)}
+              onChange={(e) => setBranchId(e.target.value)}
+            >
+              {isHqUser && <option value="all">HQ Consolidated (All)</option>}
               {branches.map((b) => (
                 <option key={b.id} value={String(b.id)}>
-                  {b.name}
+                  {b.name}{b.is_hq ? ' [HQ]' : ''}
                 </option>
               ))}
             </Select>

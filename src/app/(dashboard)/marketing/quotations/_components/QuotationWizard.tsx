@@ -31,14 +31,26 @@ const savedItemToLine = (item: any, legacyType?: string): ManualItem => {
     main_fabric_meters: String(sb.main_fabric_meters || ''),
     main_fabric_rate: String(sb.main_fabric_rate || ''),
     main_fabric_sam: String(sb.main_fabric_sam || ''),
+    main_fabric_cost: sb.main_fabric_cost !== undefined && sb.main_fabric_cost !== null ? String(sb.main_fabric_cost) : undefined,
+    initial_main_fabric_sam: sb.initial_main_fabric_sam !== undefined && sb.initial_main_fabric_sam !== null ? String(sb.initial_main_fabric_sam) : undefined,
+    initial_main_fabric_rate: sb.initial_main_fabric_rate !== undefined && sb.initial_main_fabric_rate !== null ? String(sb.initial_main_fabric_rate) : undefined,
+    initial_main_fabric_cost: sb.initial_main_fabric_cost !== undefined && sb.initial_main_fabric_cost !== null ? String(sb.initial_main_fabric_cost) : undefined,
     attachment_fabric1_id: String(sb.attachment_fabric1_id || ''),
     attachment_fabric1_meters: String(sb.attachment_fabric1_meters || ''),
     attachment_fabric1_rate: String(sb.attachment_fabric1_rate || ''),
     attachment_fabric1_sam: String(sb.attachment_fabric1_sam || ''),
+    attachment_fabric1_cost: sb.attachment_fabric1_cost !== undefined && sb.attachment_fabric1_cost !== null ? String(sb.attachment_fabric1_cost) : undefined,
+    initial_attachment_fabric1_sam: sb.initial_attachment_fabric1_sam !== undefined && sb.initial_attachment_fabric1_sam !== null ? String(sb.initial_attachment_fabric1_sam) : undefined,
+    initial_attachment_fabric1_rate: sb.initial_attachment_fabric1_rate !== undefined && sb.initial_attachment_fabric1_rate !== null ? String(sb.initial_attachment_fabric1_rate) : undefined,
+    initial_attachment_fabric1_cost: sb.initial_attachment_fabric1_cost !== undefined && sb.initial_attachment_fabric1_cost !== null ? String(sb.initial_attachment_fabric1_cost) : undefined,
     attachment_fabric2_id: String(sb.attachment_fabric2_id || ''),
     attachment_fabric2_meters: String(sb.attachment_fabric2_meters || ''),
     attachment_fabric2_rate: String(sb.attachment_fabric2_rate || ''),
     attachment_fabric2_sam: String(sb.attachment_fabric2_sam || ''),
+    attachment_fabric2_cost: sb.attachment_fabric2_cost !== undefined && sb.attachment_fabric2_cost !== null ? String(sb.attachment_fabric2_cost) : undefined,
+    initial_attachment_fabric2_sam: sb.initial_attachment_fabric2_sam !== undefined && sb.initial_attachment_fabric2_sam !== null ? String(sb.initial_attachment_fabric2_sam) : undefined,
+    initial_attachment_fabric2_rate: sb.initial_attachment_fabric2_rate !== undefined && sb.initial_attachment_fabric2_rate !== null ? String(sb.initial_attachment_fabric2_rate) : undefined,
+    initial_attachment_fabric2_cost: sb.initial_attachment_fabric2_cost !== undefined && sb.initial_attachment_fabric2_cost !== null ? String(sb.initial_attachment_fabric2_cost) : undefined,
     show_att_fabric1: Boolean(
       sb.show_att_fabric1 ||
       sb.attachment_fabric1_id ||
@@ -1387,14 +1399,38 @@ export default function QuotationWizard({
           main_fabric_meters: parseFloat(item.main_fabric_meters) || null,
           main_fabric_rate: parseFloat(item.main_fabric_rate) || null,
           main_fabric_sam: parseFloat(item.main_fabric_sam) || null,
+          main_fabric_cost: (item.main_fabric_cost !== undefined && item.main_fabric_cost !== '' && !isNaN(parseFloat(item.main_fabric_cost)))
+            ? parseFloat(item.main_fabric_cost)
+            : (item.fabric_id ? Number(calculateFabricCost(item.fabric_id, item.main_fabric_meters, item.main_fabric_sam, item.product_type_id, item.brand_tier).toFixed(2)) : null),
+          initial_main_fabric_sam: item.initial_main_fabric_sam ? parseFloat(item.initial_main_fabric_sam) : (item.size_breakdown?.initial_main_fabric_sam ?? (parseFloat(item.main_fabric_sam) || null)),
+          initial_main_fabric_rate: item.initial_main_fabric_rate ? parseFloat(item.initial_main_fabric_rate) : (item.size_breakdown?.initial_main_fabric_rate ?? (parseFloat(item.main_fabric_rate) || null)),
+          initial_main_fabric_cost: item.initial_main_fabric_cost
+            ? parseFloat(item.initial_main_fabric_cost)
+            : (item.size_breakdown?.initial_main_fabric_cost ?? (item.fabric_id ? Number(calculateFabricCost(item.fabric_id, item.main_fabric_meters, item.initial_main_fabric_sam || item.main_fabric_sam, item.product_type_id, item.brand_tier).toFixed(2)) : null)),
           attachment_fabric1_id: item.attachment_fabric1_id || null,
           attachment_fabric1_meters: parseFloat(item.attachment_fabric1_meters) || null,
           attachment_fabric1_rate: parseFloat(item.attachment_fabric1_rate) || null,
           attachment_fabric1_sam: parseFloat(item.attachment_fabric1_sam) || null,
+          attachment_fabric1_cost: (item.attachment_fabric1_cost !== undefined && item.attachment_fabric1_cost !== '' && !isNaN(parseFloat(item.attachment_fabric1_cost)))
+            ? parseFloat(item.attachment_fabric1_cost)
+            : (item.attachment_fabric1_id ? Number(calculateFabricCost(item.attachment_fabric1_id, item.attachment_fabric1_meters, item.attachment_fabric1_sam, item.product_type_id, item.brand_tier).toFixed(2)) : null),
+          initial_attachment_fabric1_sam: item.initial_attachment_fabric1_sam ? parseFloat(item.initial_attachment_fabric1_sam) : (item.size_breakdown?.initial_attachment_fabric1_sam ?? (parseFloat(item.attachment_fabric1_sam) || null)),
+          initial_attachment_fabric1_rate: item.initial_attachment_fabric1_rate ? parseFloat(item.initial_attachment_fabric1_rate) : (item.size_breakdown?.initial_attachment_fabric1_rate ?? (parseFloat(item.attachment_fabric1_rate) || null)),
+          initial_attachment_fabric1_cost: item.initial_attachment_fabric1_cost
+            ? parseFloat(item.initial_attachment_fabric1_cost)
+            : (item.size_breakdown?.initial_attachment_fabric1_cost ?? (item.attachment_fabric1_id ? Number(calculateFabricCost(item.attachment_fabric1_id, item.attachment_fabric1_meters, item.initial_attachment_fabric1_sam || item.attachment_fabric1_sam, item.product_type_id, item.brand_tier).toFixed(2)) : null)),
           attachment_fabric2_id: item.attachment_fabric2_id || null,
           attachment_fabric2_meters: parseFloat(item.attachment_fabric2_meters) || null,
           attachment_fabric2_rate: parseFloat(item.attachment_fabric2_rate) || null,
           attachment_fabric2_sam: parseFloat(item.attachment_fabric2_sam) || null,
+          attachment_fabric2_cost: (item.attachment_fabric2_cost !== undefined && item.attachment_fabric2_cost !== '' && !isNaN(parseFloat(item.attachment_fabric2_cost)))
+            ? parseFloat(item.attachment_fabric2_cost)
+            : (item.attachment_fabric2_id ? Number(calculateFabricCost(item.attachment_fabric2_id, item.attachment_fabric2_meters, item.attachment_fabric2_sam, item.product_type_id, item.brand_tier).toFixed(2)) : null),
+          initial_attachment_fabric2_sam: item.initial_attachment_fabric2_sam ? parseFloat(item.initial_attachment_fabric2_sam) : (item.size_breakdown?.initial_attachment_fabric2_sam ?? (parseFloat(item.attachment_fabric2_sam) || null)),
+          initial_attachment_fabric2_rate: item.initial_attachment_fabric2_rate ? parseFloat(item.initial_attachment_fabric2_rate) : (item.size_breakdown?.initial_attachment_fabric2_rate ?? (parseFloat(item.attachment_fabric2_rate) || null)),
+          initial_attachment_fabric2_cost: item.initial_attachment_fabric2_cost
+            ? parseFloat(item.initial_attachment_fabric2_cost)
+            : (item.size_breakdown?.initial_attachment_fabric2_cost ?? (item.attachment_fabric2_id ? Number(calculateFabricCost(item.attachment_fabric2_id, item.attachment_fabric2_meters, item.initial_attachment_fabric2_sam || item.attachment_fabric2_sam, item.product_type_id, item.brand_tier).toFixed(2)) : null)),
           show_att_fabric1: Boolean(item.show_att_fabric1 || item.attachment_fabric1_id),
           show_att_fabric2: Boolean(item.show_att_fabric2 || item.attachment_fabric2_id),
           att_fabric1_role: item.att_fabric1_role || undefined,

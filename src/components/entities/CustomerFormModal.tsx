@@ -26,6 +26,14 @@ export interface CustomerFormModalProps {
   onClose: () => void;
   onSubmit: (formData: any) => Promise<void>;
   editingCustomer?: any | null;
+  initialValues?: {
+    name?: string;
+    phone?: string;
+    contact_number?: string;
+    email?: string;
+    address?: string;
+    branch_id?: number | string | null;
+  } | null;
   industries: { id: number; name: string }[];
   branches?: { id: number; name: string; code?: string }[];
   zones?: { id: number; name: string; code?: string; branch_id: number }[];
@@ -36,6 +44,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
   onClose,
   onSubmit,
   editingCustomer,
+  initialValues,
   industries,
   branches,
   zones
@@ -132,7 +141,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
           : '30'
       );
     } else {
-      setName('');
+      setName(initialValues?.name || '');
       setContactTitle('Mr.');
       setContactPerson('');
       setContactDesignation('');
@@ -141,14 +150,14 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
       setAltContactDesignation('');
       setAltPhone('');
       setShowAltContact(false);
-      setPhone('');
-      setEmail('');
+      setPhone(initialValues?.phone || initialValues?.contact_number || '');
+      setEmail(initialValues?.email || '');
       setIndustryId(industries.length > 0 ? String(industries[0].id) : '');
-      setBranchId('');
+      setBranchId(initialValues?.branch_id ? String(initialValues.branch_id) : '');
       setZoneId('');
       setClientTag('standard');
       setIsActive(true);
-      setAddress('');
+      setAddress(initialValues?.address || '');
       setCity('');
       setState('');
       setPincode('');
@@ -157,7 +166,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
       setCredits('0');
       setCreditPeriodDays('30');
     }
-  }, [editingCustomer, isOpen, industries]);
+  }, [editingCustomer, initialValues, isOpen, industries]);
 
   const availableZones = useMemo(() => {
     if (!branchId) return [];

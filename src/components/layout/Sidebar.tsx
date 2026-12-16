@@ -88,6 +88,7 @@ const modules: ModuleItem[] = [
       { label: 'Accessories Stock', href: '/admin/inventory/accessories-stock' },
       { label: 'Trims Stock', href: '/admin/inventory/trims-stock' },
       { label: 'Stock Transfers', href: '/branches/transfers' },
+      { label: '3-Tier Stock & Transfers', href: '/inventory/transfers' },
       { label: 'Branch Inventory', href: '/branches/inventory' },
       { label: 'GRN Entry', href: '/inventory/grn' },
       { label: 'Move Rack Items', href: '/inventory/move-rack' },
@@ -125,7 +126,7 @@ const modules: ModuleItem[] = [
     subsections: [
       { label: 'Chart of Accounts', href: '/accounts/chart-of-accounts' },
       { label: 'Financial Reports', href: '/accounts/reports' },
-      { label: 'Customer Invoices', href: '/billing/invoices' },
+      { label: 'Invoices & Proforma', href: '/billing/invoices' },
       { label: 'Customer Payments', href: '/marketing/initial-payment' },
       { label: 'GRN Verification & Approval', href: '/accounts/grn-approval' },
       { label: 'HSN Management', href: '/accounts/hsn' },

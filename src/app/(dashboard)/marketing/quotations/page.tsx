@@ -134,6 +134,11 @@ export interface SeparateFabricItem {
   meters: string;
   rate: string;
   brand_tier?: string;
+  sam?: string;
+  initial_sam?: string;
+  initial_rate?: string;
+  total?: string;
+  initial_total?: string;
 }
 
 export interface ExtraAttachmentFabric {
@@ -145,6 +150,9 @@ export interface ExtraAttachmentFabric {
   rate?: string;
   sam: string;
   cost?: string;
+  initial_sam?: string;
+  initial_rate?: string;
+  initial_cost?: string;
 }
 
 export interface ManualItem {
@@ -198,6 +206,15 @@ export interface ManualItem {
   main_fabric_cost?: string;
   attachment_fabric1_cost?: string;
   attachment_fabric2_cost?: string;
+  initial_main_fabric_sam?: string;
+  initial_main_fabric_rate?: string;
+  initial_main_fabric_cost?: string;
+  initial_attachment_fabric1_sam?: string;
+  initial_attachment_fabric1_rate?: string;
+  initial_attachment_fabric1_cost?: string;
+  initial_attachment_fabric2_sam?: string;
+  initial_attachment_fabric2_rate?: string;
+  initial_attachment_fabric2_cost?: string;
   materials?: string | null;
   design_number: string;
   art_number?: string;

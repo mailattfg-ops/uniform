@@ -237,7 +237,27 @@ export const createBlankLine = (kind: ItemKind): ManualItem => ({
 export const toSeparateFabrics = (lines: ManualItem[]): SeparateFabricItem[] =>
   lines
     .filter(l => getItemKind(l) === 'FABRIC')
-    .map(l => ({ id: l.id, fabric_id: l.fabric_id, meters: l.quantity, rate: l.price, brand_tier: l.brand_tier }));
+    .map(l => {
+      const m = parseFloat(String(l.quantity || '0')) || 0;
+      const r = parseFloat(String(l.price || '0')) || 0;
+      const initR = parseFloat(String(l.initial_main_fabric_rate ?? l.main_fabric_rate ?? l.price ?? '0')) || r;
+      const finalTotal = l.main_fabric_cost !== undefined && l.main_fabric_cost !== ''
+        ? parseFloat(String(l.main_fabric_cost))
+        : (m * r);
+      const initTotal = m * initR;
+      return {
+        id: l.id,
+        fabric_id: l.fabric_id,
+        meters: l.quantity,
+        rate: l.price,
+        brand_tier: l.brand_tier,
+        sam: l.main_fabric_sam || '',
+        initial_sam: l.initial_main_fabric_sam || l.main_fabric_sam || '',
+        initial_rate: String(initR),
+        total: finalTotal.toFixed(2),
+        initial_total: initTotal.toFixed(2),
+      };
+    });
 
 export const fabricLineFromSeparate = (sf: SeparateFabricItem): ManualItem => ({
   ...createBlankLine('FABRIC'),
@@ -246,8 +266,21 @@ export const fabricLineFromSeparate = (sf: SeparateFabricItem): ManualItem => ({
   quantity: String(sf.meters || ''),
   price: String(sf.rate || ''),
   brand_tier: sf.brand_tier || '',
+  main_fabric_sam: String(sf.sam || ''),
+  initial_main_fabric_sam: String(sf.initial_sam || sf.sam || ''),
+  main_fabric_rate: String(sf.rate || ''),
+  initial_main_fabric_rate: String(sf.initial_rate || sf.rate || ''),
+  main_fabric_cost: sf.total !== undefined ? String(sf.total) : undefined,
+  initial_main_fabric_cost: sf.initial_total !== undefined ? String(sf.initial_total) : undefined,
   rate_manual: true,
-  size_breakdown: { is_separate_fabric: true, brand_tier: sf.brand_tier || '' },
+  size_breakdown: {
+    is_separate_fabric: true,
+    brand_tier: sf.brand_tier || '',
+    main_fabric_sam: sf.sam ? Number(sf.sam) : null,
+    initial_main_fabric_sam: sf.initial_sam ? Number(sf.initial_sam) : (sf.sam ? Number(sf.sam) : null),
+    initial_main_fabric_rate: sf.initial_rate ? Number(sf.initial_rate) : (sf.rate ? Number(sf.rate) : null),
+    initial_main_fabric_cost: sf.initial_total ? Number(sf.initial_total) : null,
+  },
 });
 
 // Validation used both by the item modal (Save button) and the wizard (Next button)

@@ -2575,6 +2575,20 @@ function OrganizationDetailsPageContent() {
     });
   }, [customJournals]);
 
+  const [manualProformas, setManualProformas] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (!org?.id) return;
+    api.get('/invoices')
+      .then(res => {
+        const rows = Array.isArray(res.data) ? res.data : [];
+        setManualProformas(
+          rows.filter((inv: any) => inv.sale_type === 'proforma' && String(inv.organization_id) === String(org.id))
+        );
+      })
+      .catch(() => {});
+  }, [org?.id]);
+
   const customerProFormaInvoices = React.useMemo(() => {
     const allOrders = [
       ...(Array.isArray(customerOrders) ? customerOrders : []),
@@ -2672,8 +2686,26 @@ function OrganizationDetailsPageContent() {
       }
     });
 
+    // Include standalone Manual Proforma Invoices linked to this customer
+    manualProformas.forEach((inv: any) => {
+      list.push({
+        id: `manual-${inv.id}`,
+        pi_no: inv.invoice_no || inv.invoice_number,
+        order_no: 'Manual PI',
+        customer_name: inv.organizations?.name || inv.customer_name || org?.name || '—',
+        sales_person: org?.relationship_manager?.full_name || 'Accounts',
+        date: inv.invoice_date || inv.created_at,
+        validity_days: inv.credit_period_days || 30,
+        title: inv.notes || 'Manual Proforma Invoice',
+        type: 'Manual Proforma',
+        amount: parseFloat(inv.total_amount || '0'),
+        status: (inv.status || inv.payment_status) === 'Converted' ? 'Converted to Tax Invoice' : 'Active PI',
+        raw: inv
+      });
+    });
+
     return list;
-  }, [quotations, customerOrders, ledgerData?.orders, orgDetails?.orders, org, employees]);
+  }, [quotations, customerOrders, ledgerData?.orders, orgDetails?.orders, org, employees, manualProformas]);
 
   // Converted Proforma Invoice state & computation
   const [convertedPiList, setConvertedPiList] = useState<string[]>([]);
