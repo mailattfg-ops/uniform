@@ -304,8 +304,7 @@ export default function ButtonStockPage() {
             return (
               <div 
                 key={button.id}
-                onClick={() => handleOpenButtonAdjust(button)}
-                className={`bg-white rounded-[2.5rem] border p-6 shadow-sm flex flex-col justify-between cursor-pointer transition-all duration-300 hover:shadow-md hover:scale-[1.02] active:scale-[0.99] ${statusColors[status]}`}
+                className={`bg-white rounded-[2.5rem] border p-6 shadow-sm flex flex-col justify-between transition-all duration-300 ${statusColors[status]}`}
               >
                 <div>
                   {/* Header */}

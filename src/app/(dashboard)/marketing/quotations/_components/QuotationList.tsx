@@ -614,36 +614,20 @@ export default function QuotationList({
         if (q.status === 'BM Approved') {
           return (
             <div className="flex items-center justify-center">
-              {onSubmitToOps ? (
+              {onSendToCustomer ? (
                 <button
                   type="button"
-                  onClick={(e) => { e.stopPropagation(); onSubmitToOps(q); }}
+                  onClick={(e) => { e.stopPropagation(); onSendToCustomer(q, 'final'); }}
                   className="inline-flex items-center justify-center px-2.5 py-1 rounded-md text-[9px] font-black uppercase tracking-wider bg-[#C82A2B] hover:bg-[#A81D1E] text-white shadow-2xs transition-all active:scale-95 cursor-pointer"
-                  title="BM approved. Send to the Ops team for approval"
+                  title="BM approved. Send official proposal to the customer"
                 >
-                  <span>Send to Ops</span>
+                  <span>Send Proposal</span>
                 </button>
               ) : (
-                <span className="text-[10px] font-bold text-zinc-400">—</span>
+                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                  BM Approved
+                </span>
               )}
-            </div>
-          );
-        }
-
-        if (q.status === 'Pending Ops Approval') {
-          return (
-            <div className="flex items-center justify-center">
-              <span className="text-[10px] font-bold text-zinc-400">—</span>
-            </div>
-          );
-        }
-
-        if (q.status === 'Ops Approved') {
-          return (
-            <div className="flex items-center justify-center">
-              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
-                Ops Approved
-              </span>
             </div>
           );
         }
@@ -882,9 +866,7 @@ export default function QuotationList({
               options={[
                 { label: 'Draft', value: 'drafts', badge: counts.drafts },
                 { label: 'Pending BM Approval', value: 'pending_bm', badge: counts.pending_bm },
-                { label: 'BM Approved Quotes', value: 'bm_approved', badge: counts.bm_approved },
-                { label: 'Waiting for Ops', value: 'pending_ops', badge: counts.pending_ops },
-                { label: 'Ops Approved (send to customer)', value: 'ops_approved', badge: counts.ops_approved },
+                { label: 'BM Approved (Ready to Send)', value: 'bm_approved', badge: counts.bm_approved },
                 { label: 'Pending Customer Approval', value: 'with_customer', badge: counts.with_customer },
                 { label: 'Customer Approved Quotes', value: 'approved', badge: counts.approved },
                 { label: 'Rejected Quotes', value: 'rejected', badge: counts.rejected },

@@ -5,9 +5,11 @@ import api from '@/lib/api';
 import toast from '@/components/ui/toast';
 import { formatDate } from '@/lib/formatters';
 import { formatFabricDisplayName } from '@/lib/fabricFormatter';
+import { isFactoryBranch, isHqWarehouse, formatWarehouseLabel } from '@/lib/branchPricing';
 import { Select } from '@/components/ui/Select';
 import { RackSlotPicker, RackSlotValue, formatRackSlot } from '@/components/inventory/RackSlotPicker';
 import { BarcodeLabelPrintModal, BarcodeUnitLabel } from '@/components/inventory/BarcodeLabelPrintModal';
+import { GrnLineItemModal, GrnLineForm, GrnItemType, GrnPackMode, GrnLumpDetail } from './_components/GrnLineItemModal';
 import {
   FileText,
   Plus,
@@ -30,36 +32,9 @@ import {
   Lock,
 } from 'lucide-react';
 
-type ItemType = 'fabric' | 'trim' | 'accessory';
-type PackMode = 'lump' | 'packet' | 'roll' | 'unit';
-
-interface LumpDetail {
-  lump_no: string;
-  qty: string;
-  uom: string;
-  label?: string;
-  rack_no?: string;
-  rack_section?: string;
-  rack_layer?: string;
-  rack_slot?: string;
-}
-
-interface GrnLineForm {
-  key: string;
-  item_type: ItemType;
-  item_id: string;
-  item_code: string;
-  item_name: string;
-  invoice_alias: string;
-  batch_no: string;
-  size: string;
-  pack_mode: PackMode;
-  uom: string;
-  unit_count: string;
-  default_unit_qty: string;
-  default_rack?: RackSlotValue;
-  lump_details: LumpDetail[];
-}
+type ItemType = GrnItemType;
+type PackMode = GrnPackMode;
+type LumpDetail = GrnLumpDetail;
 
 const STATUS_BADGE: Record<string, string> = {
   Draft: 'bg-slate-100 text-slate-700 border-slate-200',
@@ -115,10 +90,10 @@ const emptyLine = (grnNumber: string, lineIdx: number): GrnLineForm => {
     size: 'Standard',
     pack_mode: 'lump',
     uom: 'Meters',
-    unit_count: '1',
-    default_unit_qty: '50',
+    unit_count: '',
+    default_unit_qty: '',
     default_rack: { ...EMPTY_RACK },
-    lump_details: buildLumpsFromQuickFill(batchNo, '1', '50', 'Meters'),
+    lump_details: [],
   };
 };
 
@@ -152,6 +127,62 @@ export default function InventoryGrnEntryPage() {
   const [barcodeModalOpen, setBarcodeModalOpen] = useState(false);
   const [barcodeModalGrn, setBarcodeModalGrn] = useState('');
   const [barcodeLabels, setBarcodeLabels] = useState<BarcodeUnitLabel[]>([]);
+
+  // Quotation-style Line Item Modal state
+  const [lineModalOpen, setLineModalOpen] = useState(false);
+  const [editingLineKey, setEditingLineKey] = useState<string | null>(null);
+  const [modalLineDraft, setModalLineDraft] = useState<GrnLineForm | null>(null);
+
+  const openAddLineModal = (type: ItemType = 'fabric') => {
+    const base = emptyLine(grnNumber, lines.length);
+    const defaultPack: PackMode = type === 'fabric' ? 'lump' : type === 'trim' ? 'packet' : 'unit';
+    const defaultUom = type === 'fabric' ? 'Meters' : 'Pcs';
+    setEditingLineKey(null);
+    setModalLineDraft({
+      ...base,
+      item_type: type,
+      pack_mode: defaultPack,
+      uom: defaultUom,
+      lump_details: base.lump_details.map((l) => ({ ...l, uom: defaultUom })),
+    });
+    setLineModalOpen(true);
+  };
+
+  const openEditLineModal = (ln: GrnLineForm) => {
+    setEditingLineKey(ln.key);
+    setModalLineDraft(ln);
+    setLineModalOpen(true);
+  };
+
+  const handleSaveLineModal = (savedLine: GrnLineForm, addAnother: boolean) => {
+    let nextLines: GrnLineForm[];
+    if (editingLineKey) {
+      nextLines = lines.map((l) => (l.key === editingLineKey ? savedLine : l));
+    } else {
+      nextLines = [...lines, savedLine];
+    }
+    const reindexed = reindexLineBatches(nextLines);
+    setLines(reindexed);
+
+    if (addAnother) {
+      const base = emptyLine(grnNumber, reindexed.length);
+      const defaultPack: PackMode =
+        savedLine.item_type === 'fabric' ? 'lump' : savedLine.item_type === 'trim' ? 'packet' : 'unit';
+      const defaultUom = savedLine.item_type === 'fabric' ? 'Meters' : 'Pcs';
+      setEditingLineKey(null);
+      setModalLineDraft({
+        ...base,
+        item_type: savedLine.item_type,
+        pack_mode: defaultPack,
+        uom: defaultUom,
+        lump_details: base.lump_details.map((l) => ({ ...l, uom: defaultUom })),
+      });
+    } else {
+      setLineModalOpen(false);
+      setEditingLineKey(null);
+      setModalLineDraft(null);
+    }
+  };
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -196,14 +227,12 @@ export default function InventoryGrnEntryPage() {
 
   const branchOptions = useMemo(
     () =>
-      branches.map((b) => {
-        const name = b.name || b.branch_name || `Branch #${b.id}`;
-        const code = b.code || b.branch_code || '';
-        return {
+      branches
+        .filter((b) => !isFactoryBranch(b))
+        .map((b) => ({
           value: String(b.id),
-          label: code ? `${name} (${code})` : name,
-        };
-      }),
+          label: formatWarehouseLabel(b),
+        })),
     [branches]
   );
 
@@ -244,13 +273,14 @@ export default function InventoryGrnEntryPage() {
       setViewOnly(false);
       setGrnNumber(nextNo);
       setCurrentDate(today);
-      const defaultBr = branches.find((b) => b.is_hq) || branches[0];
+      const whBranches = branches.filter((b) => !isFactoryBranch(b));
+      const defaultBr = whBranches.find((b) => isHqWarehouse(b)) || whBranches[0];
       setBranchId(defaultBr ? String(defaultBr.id) : '');
       setPurchaseNotes('');
       setAccountsRemarksView(null);
       setVendorNameView(null);
       setBillNoView(null);
-      setLines([emptyLine(nextNo, 0)]);
+      setLines([]);
       setShowModal(true);
     } catch (err: any) {
       toast.error(err?.response?.data?.error || 'Failed to generate next GRN number');
@@ -566,7 +596,6 @@ export default function InventoryGrnEntryPage() {
     'Draft',
     'Pending Purchase Approval',
     'GRN Approved',
-    'Approved',
     'Rejected',
   ];
 
@@ -620,7 +649,7 @@ export default function InventoryGrnEntryPage() {
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
-              {st === 'ALL' ? 'All GRNs' : st === 'Approved' ? 'Accounts Approved' : st}
+              {st === 'ALL' ? 'All GRNs' : st === 'GRN Approved' ? 'Purchase Approved' : st === 'Rejected' ? 'GRN Rejected' : st}
             </button>
           ))}
         </div>
@@ -703,7 +732,7 @@ export default function InventoryGrnEntryPage() {
                             <Clock className="w-3 h-3" />
                           )}
                           {g.status === 'Rejected' && <AlertTriangle className="w-3 h-3" />}
-                          {g.status === 'Approved' ? 'Accounts Approved' : g.status}
+                          {g.status === 'GRN Approved' ? 'Purchase Approved' : g.status === 'Rejected' ? 'GRN Rejected' : g.status}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right space-x-1.5">
@@ -864,333 +893,131 @@ export default function InventoryGrnEntryPage() {
                 />
               </div>
 
-              {/* Line items */}
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
+              {/* Line items — Quotation-style Compact Table + Modal */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-bold text-slate-900">
                     Received Line Items ({lines.length})
                   </h3>
                   {!viewOnly && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setLines((prev) => reindexLineBatches([...prev, emptyLine(grnNumber, prev.length)]))
-                      }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#C82A2B] bg-red-50 border border-red-200 rounded-xl hover:bg-red-100"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      Add Item Line
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openAddLineModal('fabric')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#C82A2B] bg-rose-50 border border-rose-200 rounded-xl hover:bg-rose-100 cursor-pointer"
+                      >
+                        <Layers className="w-3.5 h-3.5" />
+                        + Add Fabric
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openAddLineModal('trim')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-slate-700 bg-slate-100 border border-slate-200 rounded-xl hover:bg-slate-200 cursor-pointer"
+                      >
+                        <Scissors className="w-3.5 h-3.5" />
+                        + Add Trim
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openAddLineModal('accessory')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-slate-700 bg-slate-100 border border-slate-200 rounded-xl hover:bg-slate-200 cursor-pointer"
+                      >
+                        <Box className="w-3.5 h-3.5" />
+                        + Add Accessory
+                      </button>
+                    </div>
                   )}
                 </div>
 
-                {lines.map((ln, idx) => {
-                  const totalQty = ln.lump_details.reduce(
-                    (s, l) => s + (parseFloat(l.qty || '0') || 0),
-                    0
-                  );
-                  return (
-                    <div
-                      key={ln.key}
-                      className="border border-slate-200 rounded-2xl p-4 bg-slate-50/50 space-y-4"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="px-2.5 py-0.5 rounded-lg bg-slate-900 text-white text-xs font-mono font-bold">
-                            Batch: {ln.batch_no}
-                          </span>
-                          <span className="text-xs font-semibold text-slate-600">
-                            Line #{idx + 1} · Total: {totalQty.toFixed(2)} {ln.uom} ({ln.lump_details.length} units)
-                          </span>
-                        </div>
-                        {!viewOnly && lines.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setLines((prev) =>
-                                reindexLineBatches(prev.filter((x) => x.key !== ln.key))
-                              )
-                            }
-                            className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg"
+                <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
+                      <tr>
+                        <th className="px-3.5 py-2.5 text-center w-10">#</th>
+                        <th className="px-3.5 py-2.5">Type</th>
+                        <th className="px-3.5 py-2.5">Item / Invoice Description</th>
+                        <th className="px-3.5 py-2.5">Batch No</th>
+                        <th className="px-3.5 py-2.5 text-right">Units</th>
+                        <th className="px-3.5 py-2.5 text-right">Total Qty</th>
+                        <th className="px-3.5 py-2.5">Default Rack</th>
+                        <th className="px-3.5 py-2.5 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {lines.map((ln, idx) => {
+                        const totalQty = ln.lump_details.reduce(
+                          (s, l) => s + (parseFloat(l.qty || '0') || 0),
+                          0
+                        );
+                        const rackText = formatRackSlot(ln.default_rack) || '—';
+                        return (
+                          <tr
+                            key={ln.key}
+                            onClick={() => openEditLineModal(ln)}
+                            className="hover:bg-rose-50/40 cursor-pointer transition-colors"
                           >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-                        <div className="md:col-span-4">
-                          <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                            Category *
-                          </label>
-                          <div className="grid grid-cols-3 gap-1">
-                            {(
-                              [
-                                { v: 'fabric', label: 'Fabric', icon: Layers },
-                                { v: 'trim', label: 'Trim', icon: Scissors },
-                                { v: 'accessory', label: 'Acc.', icon: Box },
-                              ] as const
-                            ).map(({ v, label, icon: Icon }) => (
-                              <button
-                                key={v}
-                                type="button"
-                                disabled={viewOnly}
-                                onClick={() => handleItemTypeChange(ln.key, v)}
-                                className={`flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-lg text-xs font-semibold border ${
-                                  ln.item_type === v
-                                    ? 'bg-[#C82A2B] text-white border-[#C82A2B]'
-                                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                                }`}
-                              >
-                                <Icon className="w-3 h-3" />
-                                {label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div className="md:col-span-4">
-                          <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                            Pack Mode
-                          </label>
-                          <select
-                            value={ln.pack_mode}
-                            onChange={(e) => handlePackModeChange(ln.key, e.target.value as PackMode)}
-                            disabled={viewOnly}
-                            className="w-full px-2.5 py-1.5 text-sm bg-white border border-slate-200 rounded-xl"
-                          >
-                            <option value="lump">Lumps</option>
-                            <option value="roll">Rolls</option>
-                            <option value="packet">Packets</option>
-                            <option value="unit">Direct Pcs</option>
-                          </select>
-                        </div>
-
-                        <div className="md:col-span-4">
-                          <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                            UOM
-                          </label>
-                          <select
-                            value={ln.uom}
-                            onChange={(e) =>
-                              updateLine(ln.key, {
-                                uom: e.target.value,
-                                lump_details: ln.lump_details.map((l) => ({
-                                  ...l,
-                                  uom: e.target.value,
-                                })),
-                              })
-                            }
-                            disabled={viewOnly}
-                            className="w-full px-2.5 py-1.5 text-sm bg-white border border-slate-200 rounded-xl"
-                          >
-                            <option value="Meters">Meters</option>
-                            <option value="Pcs">Pcs</option>
-                            <option value="Kg">Kg</option>
-                            <option value="Cones">Cones</option>
-                          </select>
-                        </div>
-
-                        <div className="md:col-span-6">
-                          <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                            Item Name (in company){' '}
-                            <span className="font-normal text-slate-400">(Optional — Purchase can match later)</span>
-                          </label>
-                          <Select
-                            value={ln.item_id}
-                            disabled={viewOnly}
-                            onChange={(v) => {
-                              const opts = getItemOptions(ln.item_type);
-                              const match = opts.find((o) => o.value === v);
-                              updateLine(ln.key, {
-                                item_id: v,
-                                item_code: match?.code || '',
-                                item_name: match?.name || '',
-                              });
-                            }}
-                            options={getItemOptions(ln.item_type).map((o) => ({
-                              value: o.value,
-                              label: o.label,
-                            }))}
-                            placeholder={`Select ${ln.item_type} (optional)...`}
-                          />
-                        </div>
-
-                        <div className="md:col-span-6">
-                          <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                            Package / Invoice Description (Alias) *
-                          </label>
-                          <input
-                            type="text"
-                            value={ln.invoice_alias}
-                            onChange={(e) => updateLine(ln.key, { invoice_alias: e.target.value })}
-                            disabled={viewOnly}
-                            placeholder="e.g. Navy Suiting 58&quot; Roll / 4-Hole Button Box"
-                            className="w-full px-3 py-1.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#C82A2B]/20 focus:border-[#C82A2B] disabled:bg-slate-100"
-                          />
-                        </div>
-                      </div>
-
-                      {/* Quick Fill & Default Rack */}
-                      {!viewOnly && (
-                        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end bg-white p-3 rounded-xl border border-slate-200">
-                          <div className="md:col-span-2">
-                            <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                              No. of Units
-                            </label>
-                            <input
-                              type="number"
-                              min={1}
-                              max={200}
-                              value={ln.unit_count}
-                              onChange={(e) => updateLine(ln.key, { unit_count: e.target.value })}
-                              className="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg"
-                            />
-                          </div>
-                          <div className="md:col-span-2">
-                            <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                              Qty / Unit ({ln.uom})
-                            </label>
-                            <input
-                              type="number"
-                              min={0}
-                              step="0.01"
-                              value={ln.default_unit_qty}
-                              onChange={(e) =>
-                                updateLine(ln.key, { default_unit_qty: e.target.value })
-                              }
-                              className="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg"
-                            />
-                          </div>
-                          <div className="md:col-span-5">
-                            <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                              Default Rack Slot (Optional)
-                            </label>
-                            <RackSlotPicker
-                              value={ln.default_rack || EMPTY_RACK}
-                              onChange={(r) => handleApplyRackToAll(ln.key, r)}
-                            />
-                          </div>
-                          <div className="md:col-span-3 flex justify-end">
-                            <button
-                              type="button"
-                              onClick={() => handleQuickGenerateUnits(ln.key)}
-                              className="w-full px-3 py-1.5 text-xs font-semibold text-[#C82A2B] bg-red-50 border border-red-200 rounded-lg hover:bg-red-100"
-                            >
-                              Generate {ln.unit_count || 0} Units
-                            </button>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Unit Breakdown */}
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-slate-600">
-                            Unit / Lump Breakdown
-                          </span>
-                          {!viewOnly && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                updateLine(ln.key, {
-                                  lump_details: [
-                                    ...ln.lump_details,
-                                    {
-                                      lump_no: formatBatchLumpNo(ln.batch_no, ln.lump_details.length),
-                                      qty: ln.default_unit_qty || '',
-                                      uom: ln.uom,
-                                      rack_no: ln.default_rack?.rack_no || '',
-                                      rack_section: ln.default_rack?.rack_section || '',
-                                      rack_layer: ln.default_rack?.rack_layer || '',
-                                      rack_slot: formatRackSlot(ln.default_rack) || '',
-                                    },
-                                  ],
-                                })
-                              }
-                              className="text-xs font-semibold text-[#C82A2B] hover:underline"
-                            >
-                              + Add Unit
-                            </button>
-                          )}
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                          {ln.lump_details.map((l, lIdx) => (
-                            <div
-                              key={lIdx}
-                              className="flex flex-wrap items-center gap-2 bg-white p-2 rounded-xl border border-slate-200"
-                            >
-                              <span className="text-xs font-mono font-semibold text-slate-700 px-2 py-1 bg-slate-100 rounded-lg">
-                                {l.lump_no}
+                            <td className="px-3.5 py-3 text-center font-bold text-slate-500">{idx + 1}</td>
+                            <td className="px-3.5 py-3">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-slate-100 text-slate-700">
+                                {ln.item_type}
                               </span>
-                              <input
-                                type="number"
-                                min={0}
-                                step="0.01"
-                                value={l.qty}
-                                disabled={viewOnly}
-                                onChange={(e) => {
-                                  const val = e.target.value;
-                                  updateLine(ln.key, {
-                                    lump_details: ln.lump_details.map((x, xi) =>
-                                      xi === lIdx ? { ...x, qty: val } : x
-                                    ),
-                                  });
-                                }}
-                                placeholder="Qty"
-                                className="w-24 px-2 py-1 text-xs border border-slate-200 rounded-lg"
-                              />
-                              <span className="text-xs text-slate-500">{l.uom || ln.uom}</span>
-                              <div className="flex-1 min-w-[140px]">
-                                <RackSlotPicker
-                                  value={{
-                                    rack_no: l.rack_no || '',
-                                    rack_section: l.rack_section || '',
-                                    rack_layer: l.rack_layer || '',
-                                  }}
-                                  disabled={viewOnly}
-                                  onChange={(r) => {
-                                    const slot = formatRackSlot(r);
-                                    updateLine(ln.key, {
-                                      lump_details: ln.lump_details.map((x, xi) =>
-                                        xi === lIdx
-                                          ? {
-                                              ...x,
-                                              rack_no: r.rack_no || '',
-                                              rack_section: r.rack_section || '',
-                                              rack_layer: r.rack_layer || '',
-                                              rack_slot: slot || '',
-                                            }
-                                          : x
-                                      ),
-                                    });
-                                  }}
-                                />
+                            </td>
+                            <td className="px-3.5 py-3">
+                              <div className="font-bold text-slate-900">
+                                {ln.item_name || ln.invoice_alias || 'Untitled Item'}
                               </div>
-                              {!viewOnly && ln.lump_details.length > 1 && (
+                              {ln.invoice_alias && ln.item_name && ln.invoice_alias !== ln.item_name && (
+                                <div className="text-[11px] text-slate-500">{ln.invoice_alias}</div>
+                              )}
+                            </td>
+                            <td className="px-3.5 py-3 font-mono font-bold text-slate-700">{ln.batch_no}</td>
+                            <td className="px-3.5 py-3 text-right font-semibold text-slate-700">
+                              {ln.lump_details.length} {ln.pack_mode}s
+                            </td>
+                            <td className="px-3.5 py-3 text-right font-mono font-black text-[#C82A2B]">
+                              {totalQty.toFixed(2)} {ln.uom}
+                            </td>
+                            <td className="px-3.5 py-3 text-slate-600">{rackText}</td>
+                            <td
+                              className="px-3.5 py-3 text-right whitespace-nowrap space-x-1"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => openEditLineModal(ln)}
+                                className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg cursor-pointer"
+                                title={viewOnly ? 'Inspect units' : 'Edit item line'}
+                              >
+                                {viewOnly ? <Eye className="w-3.5 h-3.5" /> : <Edit2 className="w-3.5 h-3.5" />}
+                              </button>
+                              {!viewOnly && lines.length > 1 && (
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    const remaining = ln.lump_details.filter((_, xi) => xi !== lIdx);
-                                    updateLine(ln.key, {
-                                      lump_details: remaining.map((x, xi) => ({
-                                        ...x,
-                                        lump_no: formatBatchLumpNo(ln.batch_no, xi),
-                                      })),
-                                    });
-                                  }}
-                                  className="p-1 text-rose-500 hover:bg-rose-50 rounded-lg"
+                                  onClick={() =>
+                                    setLines((prev) =>
+                                      reindexLineBatches(prev.filter((x) => x.key !== ln.key))
+                                    )
+                                  }
+                                  className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer"
+                                  title="Delete line"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
                               )}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {lines.length === 0 && (
+                        <tr>
+                          <td colSpan={8} className="px-4 py-8 text-center text-slate-400">
+                            No received lines added yet. Click &quot;+ Add Fabric&quot;, &quot;+ Add Trim&quot;, or &quot;+ Add Accessory&quot;.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
 
@@ -1236,6 +1063,21 @@ export default function InventoryGrnEntryPage() {
         onClose={() => setBarcodeModalOpen(false)}
         title={`1D Stock Barcodes — ${barcodeModalGrn}`}
         labels={barcodeLabels}
+      />
+
+      {/* Quotation-Style GRN Line Item Modal */}
+      <GrnLineItemModal
+        isOpen={lineModalOpen}
+        onClose={() => {
+          setLineModalOpen(false);
+          setEditingLineKey(null);
+          setModalLineDraft(null);
+        }}
+        initialLine={modalLineDraft}
+        isEditing={Boolean(editingLineKey)}
+        viewOnly={viewOnly}
+        getItemOptions={getItemOptions}
+        onSave={handleSaveLineModal}
       />
     </div>
   );

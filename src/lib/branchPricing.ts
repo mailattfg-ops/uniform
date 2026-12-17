@@ -38,3 +38,30 @@ export function computeBranchPrice(basePrice: number | string | null | undefined
   if (!Number.isFinite(n) || n <= 0) return 0;
   return Number((n * BRANCH_MARKUP_MULTIPLIER).toFixed(2));
 }
+
+export function isFactoryBranch(branch: any): boolean {
+  if (!branch) return false;
+  if (branch.is_factory === true || branch.has_warehouse === false) return true;
+  const tier = String(branch.tier || '').trim().toLowerCase();
+  const name = String(branch.name || '').trim().toLowerCase();
+  return tier === 'factory' || name.includes('factory');
+}
+
+export function isHqWarehouse(branch: any): boolean {
+  if (!branch || isFactoryBranch(branch)) return false;
+  if (branch.is_hq === true) return true;
+  const tier = String(branch.tier || '').trim().toLowerCase();
+  const name = String(branch.name || '').trim().toLowerCase();
+  const code = String(branch.code || '').trim().toLowerCase();
+  return tier === 'corporate' || name.includes('hq') || name.includes('head office') || code === 'hq';
+}
+
+export function formatWarehouseLabel(branch: any): string {
+  if (!branch) return '';
+  const name = branch.name || branch.branch_name || `Branch #${branch.id}`;
+  const code = branch.code || branch.branch_code || '';
+  if (isHqWarehouse(branch)) {
+    return code ? `${name} (${code}) — Central Warehouse` : `${name} — Central Warehouse`;
+  }
+  return code ? `${name} (${code})` : name;
+}

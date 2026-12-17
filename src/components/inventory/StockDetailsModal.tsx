@@ -246,19 +246,6 @@ export const StockDetailsModal: React.FC<StockDetailsModalProps> = ({
                 Size Matrix
               </button>
             )}
-            {onOpenAdjust && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenAdjust();
-                }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider bg-[#C82A2B] hover:bg-[#A81D1E] text-white cursor-pointer"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                Adjust Stock
-              </button>
-            )}
             <button
               type="button"
               onClick={onClose}
@@ -273,19 +260,19 @@ export const StockDetailsModal: React.FC<StockDetailsModalProps> = ({
         <div className="p-6 space-y-6 max-h-[78vh] overflow-y-auto">
           {/* KPI Summary Row */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="p-3.5 rounded-2xl bg-[#FFF8F8] border border-[#C82A2B]/15">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                 Total Stock ({uom})
               </p>
-              <p className="text-xl font-black font-mono text-slate-900 mt-1">
-                {totalQty.toLocaleString('en-IN', { maximumFractionDigits: 2 })} {uom}
+              <p className="text-xl font-black font-mono text-[#C82A2B] mt-1">
+                {totalQty.toLocaleString('en-IN', { maximumFractionDigits: 2 })} <span className="text-xs font-bold">{uom}</span>
               </p>
             </div>
 
             {itemType === 'readymade' || itemType === 'accessory' ? (
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Net Available / Reserved
+              <div className="p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Available / Reserved
                 </p>
                 <p className="text-xl font-black font-mono text-emerald-700 mt-1">
                   {(totalQty - totalReserved).toLocaleString('en-IN')} /{' '}
@@ -293,11 +280,11 @@ export const StockDetailsModal: React.FC<StockDetailsModalProps> = ({
                 </p>
               </div>
             ) : (
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              <div className="p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                   Tracked {itemType === 'fabric' ? 'Lumps' : 'Packs / Rolls'}
                 </p>
-                <p className="text-xl font-black font-mono text-teal-700 mt-1">
+                <p className="text-xl font-black font-mono text-slate-900 mt-1">
                   {batches.length}{' '}
                   <span className="text-xs font-semibold text-slate-500">
                     ({totalBatchesRemaining.toFixed(2)} {uom})
@@ -306,18 +293,18 @@ export const StockDetailsModal: React.FC<StockDetailsModalProps> = ({
               </div>
             )}
 
-            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                 Active Batches
               </p>
-              <p className="text-xl font-black font-mono text-indigo-700 mt-1">
+              <p className="text-xl font-black font-mono text-slate-900 mt-1">
                 {batchGroups.length}
               </p>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Branches With Stock
+            <div className="p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                Locations With Stock
               </p>
               <p className="text-xl font-black font-mono text-slate-900 mt-1">
                 {branchBreakdown.filter((b) => b.quantity > 0).length}
@@ -325,45 +312,51 @@ export const StockDetailsModal: React.FC<StockDetailsModalProps> = ({
             </div>
           </div>
 
-          {/* Branch-Wise Breakdown */}
-          <div className="space-y-2">
-            <h3 className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-              <Building2 className="w-3.5 h-3.5 text-indigo-600" />
-              Branch-Wise Stock Breakdown
-            </h3>
-            {branchBreakdown.length === 0 ? (
-              <p className="text-xs text-slate-400 italic bg-slate-50 p-3 rounded-xl border border-slate-200">
-                No branch-specific stock records yet (existing legacy stock is in global pool).
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                {branchBreakdown.map((b) => (
-                  <div
-                    key={b.branch_id}
-                    className="p-3 rounded-xl border border-slate-200 bg-white space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-800">
-                        {b.branch_name} ({b.branch_code})
+          {/* Locations & Length Distribution */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <h3 className="text-[11px] font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                <Building2 className="w-3.5 h-3.5 text-[#C82A2B]" />
+                Branch-Wise Stock
+              </h3>
+              {branchBreakdown.length === 0 ? (
+                <p className="text-xs text-slate-400 italic bg-slate-50 p-3 rounded-xl border border-slate-200">
+                  No branch-specific stock records yet.
+                </p>
+              ) : (
+                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl bg-white">
+                  {branchBreakdown.map((b) => (
+                    <div key={b.branch_id} className="px-3.5 py-2.5 flex items-center justify-between text-xs">
+                      <span className="font-bold text-slate-800">
+                        {b.branch_name} {b.branch_code ? `(${b.branch_code})` : ''}
                       </span>
-                      <span className="font-mono font-black text-xs text-indigo-700">
+                      <span className="font-mono font-black text-slate-900">
                         {b.quantity.toLocaleString('en-IN', { maximumFractionDigits: 2 })} {uom}
                       </span>
                     </div>
-                    {b.sizes && b.sizes.length > 0 && (
-                      <div className="flex flex-wrap gap-1 pt-1 border-t border-slate-100">
-                        {b.sizes.map((sz, i) => (
-                          <span
-                            key={i}
-                            className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700"
-                          >
-                            {sz.size}: {sz.quantity}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                ))}
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {lengthDistribution.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-[11px] font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                  <Layers className="w-3.5 h-3.5 text-[#C82A2B]" />
+                  {itemType === 'fabric' ? 'Lump Length' : 'Pack / Roll Size'} Summary
+                </h3>
+                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl bg-white">
+                  {lengthDistribution.map((d, idx) => (
+                    <div key={idx} className="px-3.5 py-2.5 flex items-center justify-between text-xs">
+                      <span className="font-mono font-bold text-slate-700">
+                        {d.qty.toFixed(2)} {d.uom} × {d.count} {itemType === 'fabric' ? 'lumps' : 'units'}
+                      </span>
+                      <span className="font-mono font-black text-emerald-700">
+                        {d.total.toFixed(2)} {d.uom}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>
@@ -411,64 +404,37 @@ export const StockDetailsModal: React.FC<StockDetailsModalProps> = ({
             </div>
           )}
 
-          {/* Length / Unit Distribution Summary (for Fabrics & Trims with batches) */}
-          {lengthDistribution.length > 0 && (
-            <div className="space-y-2">
-              <h3 className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                <Layers className="w-3.5 h-3.5 text-teal-600" />
-                Available {itemType === 'fabric' ? 'Lump Length' : 'Pack / Roll Size'} Distribution
-              </h3>
-              <div className="flex flex-wrap gap-2">
-                {lengthDistribution.map((d, idx) => (
-                  <div
-                    key={idx}
-                    className="px-3 py-1.5 rounded-xl bg-teal-50 border border-teal-200 text-xs text-teal-900 font-semibold"
-                  >
-                    <span className="font-mono font-black">
-                      {d.qty.toFixed(2)} {d.uom}
-                    </span>{' '}
-                    × {d.count} ={' '}
-                    <span className="font-mono font-bold">
-                      {d.total.toFixed(2)} {d.uom}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
           {/* Batch-Grouped & Individual Lump / Packet / Roll Breakdown */}
           <div className="space-y-3">
-            <h3 className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-              <Layers className="w-3.5 h-3.5 text-indigo-600" />
-              Batch &amp; Individual {itemType === 'fabric' ? 'Lump' : 'Unit / Packet / Roll'} Details
+            <h3 className="text-[11px] font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <Layers className="w-3.5 h-3.5 text-[#C82A2B]" />
+              Batch &amp; {itemType === 'fabric' ? 'Lump' : 'Unit / Packet / Roll'} Details
             </h3>
 
             {loadingBatches ? (
               <div className="py-8 flex items-center justify-center gap-2 text-xs text-slate-400">
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Loading batch &amp; lump records...
+                Loading batch records...
               </div>
             ) : batchGroups.length === 0 ? (
               <p className="text-xs text-slate-400 italic bg-slate-50 p-4 rounded-xl border border-slate-200">
-                No GRN batch / lump records found for this selection. Approved GRNs will appear here with exact{' '}
-                <span className="font-mono">batch_no/01</span> lump tracking.
+                No GRN batch records found for this selection. Approved GRNs will appear here.
               </p>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 {batchGroups.map((grp) => (
                   <div
                     key={grp.key}
-                    className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs"
+                    className="rounded-2xl border border-slate-200 bg-white overflow-hidden"
                   >
                     {/* Batch Group Header */}
-                    <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    <div className="px-4 py-3 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-mono text-xs font-black bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-md">
-                            Batch: {grp.batch_no}
+                          <span className="font-mono text-xs font-black bg-slate-900 text-white px-2 py-0.5 rounded-md">
+                            {grp.batch_no}
                           </span>
-                          <span className="text-xs font-bold text-slate-700">
+                          <span className="text-xs font-bold text-slate-800">
                             {grp.branch_name} {grp.branch_code ? `(${grp.branch_code})` : ''}
                           </span>
                           <span
@@ -479,67 +445,70 @@ export const StockDetailsModal: React.FC<StockDetailsModalProps> = ({
                             }`}
                           >
                             {grp.hasVaryingQty
-                              ? 'Varying Lengths / Counts'
-                              : `Uniform (${Number(grp.units[0]?.remaining_qty || 0).toFixed(2)} ${grp.uom} each)`}
+                              ? 'Varying Lengths'
+                              : `${Number(grp.units[0]?.remaining_qty || 0).toFixed(2)} ${grp.uom} each`}
                           </span>
                         </div>
                         <p className="text-[11px] text-slate-500">
                           {grp.grn_number ? `${grp.grn_number} · ` : ''}
-                          {grp.vendor_name ? `Vendor: ${grp.vendor_name} · ` : ''}
-                          {grp.invoice_alias ? `Invoice Alias: "${grp.invoice_alias}" · ` : ''}
-                          {grp.received_date ? `Received: ${formatDate(grp.received_date)}` : ''}
+                          {grp.vendor_name ? `${grp.vendor_name} · ` : ''}
+                          {grp.invoice_alias ? `"${grp.invoice_alias}" · ` : ''}
+                          {grp.received_date ? formatDate(grp.received_date) : ''}
                         </p>
                       </div>
 
                       <div className="text-right">
-                        <div className="font-mono text-sm font-black text-slate-900">
+                        <div className="font-mono text-sm font-black text-[#C82A2B]">
                           {grp.totalRemaining.toFixed(2)} / {grp.totalInitial.toFixed(2)} {grp.uom}
                         </div>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="text-[11px] text-slate-500 font-medium">
                           {grp.units.length} {grp.pack_mode}(s) · {formatCurrency(grp.unit_price)}/{grp.uom}
                         </div>
                       </div>
                     </div>
 
-                    {/* Individual Lumps / Packets / Rolls inside this Batch */}
-                    <div className="p-3 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                      {grp.units.map((u) => (
-                        <div
-                          key={u.id}
-                          className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-1"
-                        >
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="font-mono text-xs font-black text-slate-900 truncate">
-                              {u.lump_no}
-                            </span>
-                            {u.rack_slot && (
-                              <span className="font-mono text-[10px] font-black px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 border border-indigo-200 shrink-0">
-                                {u.rack_slot}
-                              </span>
-                            )}
-                            <span
-                              className={`inline-flex items-center gap-0.5 text-[9px] font-black uppercase px-1.5 py-0.5 rounded ${
-                                u.status === 'Available'
-                                  ? 'bg-emerald-100 text-emerald-700'
-                                  : u.status === 'Partial'
-                                    ? 'bg-amber-100 text-amber-700'
-                                    : 'bg-slate-200 text-slate-600'
-                              }`}
-                            >
-                              {u.status === 'Available' ? (
-                                <CheckCircle2 className="w-2.5 h-2.5" />
-                              ) : (
-                                <AlertTriangle className="w-2.5 h-2.5" />
-                              )}
-                              {u.status}
-                            </span>
-                          </div>
-                          <div className="font-mono text-xs font-bold text-teal-700">
-                            {Number(u.remaining_qty).toFixed(2)} / {Number(u.initial_qty).toFixed(2)}{' '}
-                            <span className="text-[10px] font-normal text-slate-500">{u.uom}</span>
-                          </div>
-                        </div>
-                      ))}
+                    {/* Clean 4-column table for Individual Lumps */}
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs text-left">
+                        <thead className="bg-slate-50/40 border-b border-slate-100 text-[10px] font-black uppercase text-slate-500">
+                          <tr>
+                            <th className="px-4 py-2">Lump / Unit No</th>
+                            <th className="px-4 py-2">Rack Slot</th>
+                            <th className="px-4 py-2 text-right">Available / Initial</th>
+                            <th className="px-4 py-2 text-right">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {grp.units.map((u) => (
+                            <tr key={u.id} className="hover:bg-slate-50/60">
+                              <td className="px-4 py-2 font-mono font-bold text-slate-900">{u.lump_no}</td>
+                              <td className="px-4 py-2 font-mono text-slate-600">{u.rack_slot || '—'}</td>
+                              <td className="px-4 py-2 text-right font-mono font-bold text-slate-900">
+                                {Number(u.remaining_qty).toFixed(2)}{' '}
+                                <span className="text-slate-400 font-normal">/ {Number(u.initial_qty).toFixed(2)} {u.uom}</span>
+                              </td>
+                              <td className="px-4 py-2 text-right">
+                                <span
+                                  className={`inline-flex items-center gap-1 text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
+                                    u.status === 'Available'
+                                      ? 'bg-emerald-50 text-emerald-700'
+                                      : u.status === 'Partial'
+                                        ? 'bg-amber-50 text-amber-700'
+                                        : 'bg-slate-100 text-slate-500'
+                                  }`}
+                                >
+                                  {u.status === 'Available' ? (
+                                    <CheckCircle2 className="w-3 h-3" />
+                                  ) : (
+                                    <AlertTriangle className="w-3 h-3" />
+                                  )}
+                                  {u.status}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
                   </div>
                 ))}

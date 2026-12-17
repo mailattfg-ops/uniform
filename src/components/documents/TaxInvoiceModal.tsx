@@ -152,9 +152,9 @@ export default function TaxInvoiceModal({ isOpen, onClose, data, defaultCustomer
   const customerName = customer.name || data.customer_name || data.raw?.customer_name || 'Valued Customer';
   
   // Billing Address & Location
-  const customerAddress = customer.address || 'Plot / Street Details, Industrial Park';
+  const customerAddress = customer.address || '';
   const locationParts = [customer.city, customer.state, customer.pincode, customer.country || 'India'].filter(Boolean);
-  const locationString = locationParts.length > 0 ? locationParts.join(', ') : 'Kerala – 673007, India';
+  const locationString = customer.city || customer.state || customer.pincode ? locationParts.join(', ') : '';
   
   // Delivery Address & Location
   const deliveryAddress = customer.delivery_address || customerAddress;
@@ -186,7 +186,7 @@ export default function TaxInvoiceModal({ isOpen, onClose, data, defaultCustomer
       const desc = it.item_description || it.description || `Uniform Apparel Specification #${idx + 1}`;
       const sub = it.sub_details || it.design_number || 'Pattern Fit · Regular';
       const hsn = it.hsn_sac || it.hsn_code || '620520';
-      const fab = it.fabric_details || 'Standard Specification';
+      const fab = it.fabric_details || '—';
       const qty = parseInt(it.quantity || 1, 10);
       const price = parseFloat(it.unit_price || 0);
       const total = it.total_price ? parseFloat(it.total_price) : (qty * price);
@@ -214,7 +214,7 @@ export default function TaxInvoiceModal({ isOpen, onClose, data, defaultCustomer
         item_description: itemDesc,
         sub_details: resolvedOrderNo ? `Sales Order ${resolvedOrderNo}` : 'Commercial Billing',
         hsn_sac: '620520',
-        fabric_details: 'Standard Specification',
+        fabric_details: '—',
         quantity: 1,
         unit_price: subtotal,
         tax_rate: 5,

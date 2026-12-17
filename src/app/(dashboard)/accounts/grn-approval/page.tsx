@@ -268,7 +268,7 @@ export default function AccountsGrnApprovalPage() {
       {/* Filters */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          {['GRN Approved', 'Approved', 'Rejected', 'ALL'].map((st) => (
+          {['ALL', 'Pending Purchase Approval', 'GRN Approved', 'Approved', 'Rejected'].map((st) => (
             <button
               key={st}
               onClick={() => setStatusFilter(st)}
@@ -278,7 +278,7 @@ export default function AccountsGrnApprovalPage() {
                   : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
               }`}
             >
-              {st === 'ALL' ? 'All GRNs' : st === 'Approved' ? 'Accounts Approved' : st}
+              {st === 'ALL' ? 'All GRNs' : st === 'GRN Approved' ? 'Purchase Approved GRNs' : st === 'Approved' ? 'Accounts Approved' : st}
             </button>
           ))}
         </div>
@@ -357,7 +357,7 @@ export default function AccountsGrnApprovalPage() {
                         {g.status === 'Approved' && <CheckCircle2 className="w-3 h-3" />}
                         {g.status === 'Pending Accounts Approval' && <Clock className="w-3 h-3" />}
                         {g.status === 'Rejected' && <AlertTriangle className="w-3 h-3" />}
-                        {g.status === 'Approved' ? 'Accounts Approved' : g.status}
+                        {g.status === 'Approved' ? 'Accounts Approved' : g.status === 'GRN Approved' ? 'Purchase Approved' : g.status}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">

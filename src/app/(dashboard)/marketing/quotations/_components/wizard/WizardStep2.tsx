@@ -3689,20 +3689,9 @@ export default function WizardStep2({
           </Select>
           {item.fabric_id && (
             <div className="text-[9px] text-[#C82A2B] font-bold mt-1">
-              Trans: ₹{getRateForFabric(item.fabric_id)}/m | Margin: {getMarginForFabric(item.fabric_id, item.brand_tier)}% ({tierLabel})
+              Trans: ₹{getRateForFabric(item.fabric_id)}/m | Margin: {getMarginForFabric(item.fabric_id, item.brand_tier)}%
             </div>
           )}
-        </div>
-        <div className="space-y-1.5">
-          <p className="text-[9px] font-black uppercase tracking-widest text-zinc-900">Brand Tier (Auto)</p>
-          <div className="h-[38px] px-3 py-1.5 border border-rose-200 rounded-xl bg-rose-50/70 flex items-center justify-between gap-2">
-            <span className={`text-xs font-black truncate ${tierLabel ? 'text-rose-900' : 'text-zinc-400 font-semibold'}`}>
-              {tierLabel || 'Auto from Fabric'}
-            </span>
-            <span className="text-[8px] font-black uppercase px-1.5 py-0.5 rounded bg-white text-rose-700 border border-rose-200 shrink-0">
-              Auto
-            </span>
-          </div>
         </div>
         <div className="space-y-1.5">
           <p className="text-[9px] font-black uppercase tracking-widest text-zinc-900">Meters</p>
