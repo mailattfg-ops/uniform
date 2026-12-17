@@ -436,21 +436,6 @@ export default function AccessoriesStockPage() {
       sortable: true,
       sortValue: (r) => r.status,
     },
-    {
-      header: 'Action',
-      className: 'text-center',
-      accessor: (r) => (
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); handleOpenAdjust(r.product, r.size); }}
-          className={r.stock
-            ? 'px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-white text-[#C82A2B] border border-[#C82A2B]/30 hover:bg-[#FFF1F1] transition-all cursor-pointer whitespace-nowrap'
-            : 'px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-[#C82A2B] hover:bg-[#A81D1E] text-white transition-all cursor-pointer whitespace-nowrap'}
-        >
-          {r.stock ? 'Adjust' : 'Initialize'}
-        </button>
-      ),
-    },
   ];
 
   return (
@@ -589,7 +574,6 @@ export default function AccessoriesStockPage() {
         item={detailsRow?.product || null}
         selectedBranchId={selectedBranchId}
         selectedSize={detailsRow?.size}
-        onOpenAdjust={() => detailsRow && handleOpenAdjust(detailsRow.product, detailsRow.size)}
       />
 
       {isAdjustModalOpen && selectedAccessory && (

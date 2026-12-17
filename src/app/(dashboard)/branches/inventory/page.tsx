@@ -5,6 +5,7 @@ import React, { useState, useEffect } from 'react';
 import api from '@/lib/api';
 import { Building2, Package, Layers, Scissors, Disc, RefreshCw, Plus, AlertTriangle, Filter } from 'lucide-react';
 import toast from '@/components/ui/toast';
+import { isFactoryBranch } from '@/lib/branchPricing';
 import { formatDate } from '@/lib/formatters';
 
 interface Branch {
@@ -67,9 +68,10 @@ export default function BranchInventoryPage() {
   const fetchBranches = async () => {
     try {
       const res = await api.get('/branches');
-      setBranches(res.data || []);
-      if (res.data && res.data.length > 0 && (!currentUser?.branchId)) {
-        setAdjBranchId(res.data[0].id);
+      const whBranches = (res.data || []).filter((b: any) => !isFactoryBranch(b));
+      setBranches(whBranches);
+      if (whBranches.length > 0 && (!currentUser?.branchId)) {
+        setAdjBranchId(whBranches[0].id);
       }
     } catch (err: any) {
       toast.error('Failed to load branches');
@@ -204,14 +206,6 @@ export default function BranchInventoryPage() {
               Outlet: {currentUser?.branchName || 'My Branch'}
             </div>
           )}
-
-          <button
-            onClick={() => setShowAdjustModal(true)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-sm font-semibold shadow-lg shadow-emerald-600/30 transition"
-          >
-            <Plus className="w-4 h-4" />
-            Inward / Outward Stock Entry
-          </button>
         </div>
       </div>
 

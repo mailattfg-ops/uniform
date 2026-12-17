@@ -157,6 +157,7 @@ export default function InvoicesPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [typeFilter, setTypeFilter] = useState('ALL');
+  const [proformaSourceFilter, setProformaSourceFilter] = useState('ALL');
 
   // Against Sales Order Form State
   const [selectedOrderId, setSelectedOrderId] = useState<number | ''>('');
@@ -341,13 +342,17 @@ export default function InvoicesPage() {
 
   const filteredProformas = useMemo(() => {
     const s = searchTerm.toLowerCase().trim();
-    if (!s) return proformaRows;
-    return proformaRows.filter(p =>
-      (p.pi_no || '').toLowerCase().includes(s) ||
-      (p.customer_name || '').toLowerCase().includes(s) ||
-      (p.source || '').toLowerCase().includes(s)
-    );
-  }, [proformaRows, searchTerm]);
+    return proformaRows.filter(p => {
+      if (proformaSourceFilter === 'MANUAL' && !p.isManual) return false;
+      if (proformaSourceFilter === 'QUOTATION' && p.isManual) return false;
+      if (!s) return true;
+      return (
+        (p.pi_no || '').toLowerCase().includes(s) ||
+        (p.customer_name || '').toLowerCase().includes(s) ||
+        (p.source || '').toLowerCase().includes(s)
+      );
+    });
+  }, [proformaRows, searchTerm, proformaSourceFilter]);
 
   // Filtered invoices
   const filteredInvoices = useMemo(() => {
@@ -589,6 +594,9 @@ export default function InvoicesPage() {
       const res = await api.post('/invoices', {
         organization_id: chosenOrg ? chosenOrg.id : null,
         customer_name: finalName,
+        customer_phone: piCustomerPhone.trim() || null,
+        customer_address: piCustomerAddress.trim() || null,
+        customer_gstin: piCustomerGstin.trim() || null,
         sale_type: 'proforma',
         document_type: 'proforma',
         invoice_date: piDate,
@@ -662,12 +670,19 @@ export default function InvoicesPage() {
     if (!customerModalInvoiceTarget) return;
     try {
       const custRes = await api.post('/customers', formData);
-      const created = custRes.data?.customer || custRes.data;
+      const created = custRes.data?.data || custRes.data?.customer || custRes.data;
       if (created?.id) {
         await api.put(`/invoices/${customerModalInvoiceTarget.id}`, {
           organization_id: created.id,
           customer_name: created.name || formData.name
         });
+        setInvoices(prev =>
+          prev.map(inv =>
+            inv.id === customerModalInvoiceTarget.id
+              ? { ...inv, organization_id: created.id, customer_name: created.name || formData.name, organizations: created, customer: created }
+              : inv
+          )
+        );
       }
       toast.success(`Customer "${created?.name || formData.name}" created and linked!`);
       setCustomerModalInvoiceTarget(null);
@@ -758,12 +773,42 @@ export default function InvoicesPage() {
         </div>
       )}
 
-      {/* ── 4. ACTION BAR & CONTROLS ────────────────────────────────────────── */}
-      <div className="bg-white rounded-[2rem] border border-[#C82A2B]/15 p-5 shadow-xs space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          {/* Search & Filters */}
-          <div className="flex flex-wrap items-center gap-3 flex-1">
-            {/* Status Filter */}
+      {/* ── 4. INVOICES / PROFORMA REGISTER TABLE (WITH INTEGRATED TOOLBAR) ─── */}
+      {activeTab === 'tax' ? (
+      <div className="bg-white rounded-[2rem] border border-[#C82A2B]/15 shadow-xs overflow-hidden">
+        <div className="p-5 border-b border-zinc-100 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-black text-zinc-900 tracking-tight">Invoices Register</h3>
+              <p className="text-xs font-semibold text-zinc-500 mt-0.5">
+                Showing {filteredInvoices.length} of {taxInvoices.length} invoices. Click an invoice number to view & print the official GST Tax Invoice.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                onClick={() => {
+                  setCreateMode('retail');
+                  setShowCreateModal(true);
+                }}
+                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-zinc-50 border border-zinc-300 text-zinc-800 text-xs font-black uppercase tracking-wider shadow-2xs transition cursor-pointer"
+              >
+                <Plus size={15} />
+                <span>Counter Sale</span>
+              </button>
+              <button
+                onClick={() => {
+                  setCreateMode('order');
+                  setShowCreateModal(true);
+                }}
+                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#C82A2B] hover:bg-[#A81D1E] shadow-sm text-white text-xs font-black uppercase tracking-wider transition cursor-pointer"
+              >
+                <FileCheck size={15} />
+                <span>Invoice Against Sales Order</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 pt-1">
             <FilterDropdown
               label="Status"
               allLabel="All Statuses"
@@ -776,8 +821,6 @@ export default function InvoicesPage() {
                 { label: 'Fully Settled', value: 'PAID' }
               ]}
             />
-
-            {/* Type Filter */}
             <FilterDropdown
               label="Sale Type"
               allLabel="All Sale Types"
@@ -788,7 +831,6 @@ export default function InvoicesPage() {
                 { label: 'Counter / OTC Sale', value: 'RETAIL' }
               ]}
             />
-
             <div className="relative min-w-[240px] flex-1 max-w-md ml-auto">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" size={16} />
               <input
@@ -796,59 +838,10 @@ export default function InvoicesPage() {
                 placeholder="Search invoice no, customer, sales order..."
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-zinc-200 text-xs font-semibold focus:outline-none focus:border-[#C82A2B] bg-zinc-50/50"
+                className="w-full pl-10 pr-4 py-2 rounded-xl border border-zinc-200 text-xs font-semibold focus:outline-none focus:border-[#C82A2B] bg-zinc-50/50"
               />
             </div>
           </div>
-
-          {/* Action Buttons */}
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button
-              onClick={() => setShowCreateProformaModal(true)}
-              className="flex items-center gap-2 px-4 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-black uppercase tracking-wider shadow-xs transition cursor-pointer"
-            >
-              <Plus size={16} />
-              <span>Create Proforma Invoice</span>
-            </button>
-
-            <button
-              onClick={() => {
-                setCreateMode('order');
-                setShowCreateModal(true);
-              }}
-              className="flex items-center gap-2 px-5 py-3 rounded-xl bg-[#C82A2B] hover:bg-[#A81D1E] shadow-lg shadow-[#C82A2B]/20 text-white text-xs font-black uppercase tracking-wider shadow-sm transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
-            >
-              <FileCheck size={16} />
-              <span>Invoice Against Sales Order</span>
-            </button>
-
-            <button
-              onClick={() => {
-                setCreateMode('retail');
-                setShowCreateModal(true);
-              }}
-              className="flex items-center gap-2 px-4 py-3 rounded-xl bg-white hover:bg-zinc-50 border border-zinc-300 text-zinc-800 text-xs font-black uppercase tracking-wider shadow-xs transition cursor-pointer"
-            >
-              <Plus size={16} />
-              <span>Counter Sale</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* ── 5. INVOICES / PROFORMA REGISTER TABLE ───────────────────────────── */}
-      {activeTab === 'tax' ? (
-      <div className="bg-white rounded-[2rem] border border-[#C82A2B]/15 shadow-xs overflow-hidden">
-        <div className="p-5 border-b border-zinc-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h3 className="text-base font-black text-zinc-900 tracking-tight">Invoices Register</h3>
-            <p className="text-xs font-semibold text-zinc-500 mt-0.5">
-              Showing {filteredInvoices.length} of {taxInvoices.length} invoices. Click an invoice number to view & print the official GST Tax Invoice.
-            </p>
-          </div>
-          <span className="text-[11px] font-mono text-zinc-400 bg-zinc-50 px-3 py-1 rounded-lg border border-zinc-200 self-start sm:self-auto">
-            Scheme: INV-IU[BR]-[YY]/[MM][NN]
-          </span>
         </div>
 
         <div className="max-h-[calc(100vh-15rem)] min-h-[300px] overflow-auto custom-scrollbar">
@@ -1048,16 +1041,45 @@ export default function InvoicesPage() {
       </div>
       ) : (
       <div className="bg-white rounded-[2rem] border border-[#C82A2B]/15 shadow-xs overflow-hidden">
-        <div className="p-5 border-b border-zinc-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h3 className="text-base font-black text-zinc-900 tracking-tight">Proforma Invoices Register</h3>
-            <p className="text-xs font-semibold text-zinc-500 mt-0.5">
-              Showing {filteredProformas.length} of {proformaRows.length} proforma invoices (manual standalone & quotation-derived).
-            </p>
+        <div className="p-5 border-b border-zinc-100 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-black text-zinc-900 tracking-tight">Proforma Invoices Register</h3>
+              <p className="text-xs font-semibold text-zinc-500 mt-0.5">
+                Showing {filteredProformas.length} of {proformaRows.length} proforma invoices (manual standalone & quotation-derived).
+              </p>
+            </div>
+            <button
+              onClick={() => setShowCreateProformaModal(true)}
+              className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-xs font-black uppercase tracking-wider shadow-sm transition cursor-pointer shrink-0"
+            >
+              <Plus size={15} />
+              <span>Create Proforma Invoice</span>
+            </button>
           </div>
-          <span className="text-[11px] font-mono text-zinc-400 bg-zinc-50 px-3 py-1 rounded-lg border border-zinc-200 self-start sm:self-auto">
-            Scheme: PR-IU[BR]-[YY]/[MM][NN]
-          </span>
+
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <FilterDropdown
+              label="Source"
+              allLabel="All Sources"
+              value={proformaSourceFilter}
+              onChange={(val) => setProformaSourceFilter(val)}
+              options={[
+                { label: 'Manual Proforma', value: 'MANUAL' },
+                { label: 'From Quotation', value: 'QUOTATION' }
+              ]}
+            />
+            <div className="relative min-w-[240px] flex-1 max-w-md ml-auto">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" size={16} />
+              <input
+                type="text"
+                placeholder="Search proforma no, customer, quotation..."
+                value={searchTerm}
+                onChange={e => setSearchTerm(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 rounded-xl border border-zinc-200 text-xs font-semibold focus:outline-none focus:border-[#C82A2B] bg-zinc-50/50"
+              />
+            </div>
+          </div>
         </div>
 
         <div className="max-h-[calc(100vh-15rem)] min-h-[300px] overflow-auto custom-scrollbar">
@@ -1126,8 +1148,8 @@ export default function InvoicesPage() {
                             setCustomerModalInvoiceTarget({
                               id: row.rawId,
                               name: row.customer_name || '',
-                              phone: phoneMatch ? phoneMatch[1].trim() : '',
-                              address: addrMatch ? addrMatch[1].trim() : '',
+                              phone: row.customer?.phone || row.customer?.contact_number || (phoneMatch ? phoneMatch[1].trim() : ''),
+                              address: row.customer?.address || (addrMatch ? addrMatch[1].trim() : ''),
                               branch_id: row.branch_id || null
                             });
                           }}

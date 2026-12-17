@@ -434,12 +434,16 @@ export default function ChartOfAccountsPage() {
           .filter((x): x is TreeNode => x !== null);
 
         if (catNodes.length === 0) return null;
-        const stmtBalance = catNodes.reduce((s, c) => s + c.balance, 0);
+        const stmtNormal: 'DEBIT' | 'CREDIT' = stmt.id === 'PL' ? 'CREDIT' : 'DEBIT';
+        const stmtBalance = catNodes.reduce(
+          (s, c) => s + (c.normalBalance === stmtNormal ? c.balance : -c.balance),
+          0
+        );
         return {
           key: `stmt:${stmt.id}`,
           label: stmt.label,
           kind: 'statement',
-          normalBalance: stmt.id === 'PL' ? 'CREDIT' : 'DEBIT',
+          normalBalance: stmtNormal,
           balance: stmtBalance,
           children: catNodes,
         };
@@ -709,11 +713,17 @@ export default function ChartOfAccountsPage() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {(() => {
-                const renderTreeRows = (nodes: TreeNode[], depth: number): React.ReactNode[] => {
+                const renderTreeRows = (
+                  nodes: TreeNode[],
+                  depth: number,
+                  ancestorContinues: boolean[] = []
+                ): React.ReactNode[] => {
                   const rows: React.ReactNode[] = [];
-                  nodes.forEach((node) => {
+                  nodes.forEach((node, idx) => {
+                    const isLast = idx === nodes.length - 1;
                     const hasChildren = node.children.length > 0;
                     const isCollapsed = Boolean(collapsedNodes[node.key]) && !search.trim();
+                    const isExpanded = hasChildren && !isCollapsed;
                     const isAccount = node.kind === 'account';
                     const isStatement = node.kind === 'statement';
                     const isCategory = node.kind === 'category';
@@ -736,67 +746,99 @@ export default function ChartOfAccountsPage() {
                         }}
                         className={
                           isStatement
-                            ? 'bg-slate-100/90 font-black text-slate-900 cursor-pointer'
+                            ? 'bg-slate-100/90 font-black text-slate-900 cursor-pointer h-10'
                             : isCategory
-                              ? 'bg-slate-50/90 font-bold text-slate-800 cursor-pointer'
+                              ? 'bg-slate-50/90 font-bold text-slate-800 cursor-pointer h-10'
                               : isGroup
-                                ? 'bg-white font-semibold text-slate-900 hover:bg-slate-50/70 cursor-pointer'
-                                : 'hover:bg-slate-50 cursor-pointer'
+                                ? 'bg-white font-semibold text-slate-900 hover:bg-slate-50/70 cursor-pointer h-10'
+                                : 'hover:bg-slate-50 cursor-pointer h-10'
                         }
                       >
-                        <td className="px-4 py-2.5" style={{ paddingLeft: `${depth * 24 + 16}px` }}>
-                          <div className="flex items-center gap-2 relative">
-                            {depth > 0 && (
-                              <span
-                                aria-hidden="true"
-                                className="inline-block w-3 h-3 border-l border-b border-slate-300 rounded-bl-sm -ml-4 mr-0.5 shrink-0"
-                              />
-                            )}
-                            {hasChildren ? (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  toggleNode(node.key);
-                                }}
-                                className="p-0.5 rounded hover:bg-slate-200 cursor-pointer shrink-0"
-                              >
-                                {isCollapsed ? (
-                                  <ChevronRight className="w-4 h-4 text-slate-500" />
-                                ) : (
-                                  <ChevronDown className="w-4 h-4 text-slate-500" />
+                        <td className="pl-4 pr-4 py-0 h-10 align-middle">
+                          <div className="flex items-stretch h-10">
+                            {/* Continuous ancestor trunk lines */}
+                            {ancestorContinues.map((cont, colIdx) => (
+                              <div key={colIdx} className="relative w-6 shrink-0">
+                                {cont && (
+                                  <span
+                                    aria-hidden="true"
+                                    className="absolute left-[11px] top-0 bottom-0 w-px bg-slate-300"
+                                  />
                                 )}
-                              </button>
-                            ) : (
-                              <span className="w-5 shrink-0 flex justify-center">
-                                <FileText className="w-3.5 h-3.5 text-slate-400" />
+                              </div>
+                            ))}
+
+                            {/* Current level branch connector (├─ or └─) */}
+                            {depth > 0 && (
+                              <div className="relative w-6 shrink-0">
+                                <span
+                                  aria-hidden="true"
+                                  className={`absolute left-[11px] top-0 w-px bg-slate-300 ${
+                                    isLast ? 'h-1/2' : 'bottom-0'
+                                  }`}
+                                />
+                                <span
+                                  aria-hidden="true"
+                                  className="absolute left-[11px] top-1/2 w-3.5 h-px bg-slate-300"
+                                />
+                              </div>
+                            )}
+
+                            {/* Node icon + downward trunk stub when expanded + label */}
+                            <div className="flex items-center gap-2 py-2 min-w-0">
+                              {!isAccount ? (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (hasChildren) toggleNode(node.key);
+                                  }}
+                                  className="relative flex items-center justify-center w-5 h-full shrink-0 cursor-pointer"
+                                  title={isExpanded ? 'Collapse' : 'Expand'}
+                                >
+                                  {isExpanded && (
+                                    <span
+                                      aria-hidden="true"
+                                      className="absolute left-1/2 -translate-x-1/2 top-[calc(50%+8px)] bottom-[-8px] w-px bg-slate-300"
+                                    />
+                                  )}
+                                  {isCollapsed ? (
+                                    <Folder className="w-4 h-4 text-slate-500" />
+                                  ) : (
+                                    <FolderOpen className="w-4 h-4 text-indigo-600" />
+                                  )}
+                                </button>
+                              ) : null}
+
+                              <span
+                                className={`truncate ${
+                                  isAccount
+                                    ? 'font-medium text-indigo-950'
+                                    : isStatement
+                                      ? 'font-black text-slate-900 tracking-tight'
+                                      : isCategory
+                                        ? 'font-bold text-slate-800 uppercase text-xs tracking-wider'
+                                        : 'font-semibold text-slate-800'
+                                }`}
+                              >
+                                {node.label}
                               </span>
-                            )}
-                            {!isAccount && (
-                              isCollapsed ? (
-                                <Folder className="w-4 h-4 text-amber-600 shrink-0" />
-                              ) : (
-                                <FolderOpen className="w-4 h-4 text-amber-600 shrink-0" />
-                              )
-                            )}
-                            <span className={isAccount ? 'font-medium text-slate-800' : ''}>
-                              {node.label}
-                            </span>
-                            {node.head?.is_system && <Lock className="w-3 h-3 text-slate-300 shrink-0" />}
-                            {node.head && !node.head.is_active && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">
-                                Inactive
-                              </span>
-                            )}
+                              {node.head?.is_system && <Lock className="w-3 h-3 text-slate-300 shrink-0" />}
+                              {node.head && !node.head.is_active && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">
+                                  Inactive
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </td>
-                        <td className="px-4 py-2.5 text-right font-mono whitespace-nowrap">
+                        <td className="px-4 py-2 text-right font-mono whitespace-nowrap">
                           <span className={isStatement || isCategory ? 'font-black text-slate-900' : 'font-bold text-slate-900'}>
                             {formatCurrency(Math.abs(node.balance))}
                           </span>{' '}
                           <span className="text-[10px] font-normal text-slate-400">{drCr}</span>
                         </td>
-                        <td className="px-4 py-2.5 text-right space-x-2 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                        <td className="px-4 py-2 text-right space-x-2 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                           {isGroup && node.head && (
                             <button
                               type="button"
@@ -828,8 +870,10 @@ export default function ChartOfAccountsPage() {
                       </tr>
                     );
 
-                    if (hasChildren && !isCollapsed) {
-                      rows.push(...renderTreeRows(node.children, depth + 1));
+                    if (isExpanded) {
+                      const nextAncestorContinues =
+                        depth > 0 ? [...ancestorContinues, !isLast] : ancestorContinues;
+                      rows.push(...renderTreeRows(node.children, depth + 1, nextAncestorContinues));
                     }
                   });
                   return rows;

@@ -272,7 +272,11 @@ export default function PurchaseGrnApprovalPage() {
 
   const filteredGrns = useMemo(() => {
     return grns.filter((g) => {
-      if (statusFilter !== 'ALL' && g.status !== statusFilter) return false;
+      if (statusFilter === 'APPROVED_GROUP') {
+        if (g.status !== 'GRN Approved' && g.status !== 'Approved') return false;
+      } else if (statusFilter !== 'ALL' && g.status !== statusFilter) {
+        return false;
+      }
       if (!search.trim()) return true;
       const q = search.toLowerCase();
       return (
@@ -317,7 +321,7 @@ export default function PurchaseGrnApprovalPage() {
       {/* Filter Bar */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          {['Pending Purchase Approval', 'GRN Approved', 'Approved', 'Rejected', 'ALL'].map((st) => (
+          {['ALL', 'Pending Purchase Approval', 'APPROVED_GROUP', 'Rejected'].map((st) => (
             <button
               key={st}
               onClick={() => setStatusFilter(st)}
@@ -327,7 +331,7 @@ export default function PurchaseGrnApprovalPage() {
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
-              {st === 'ALL' ? 'All GRNs' : st === 'Approved' ? 'Accounts Approved' : st}
+              {st === 'ALL' ? 'All' : st === 'Pending Purchase Approval' ? 'Pending' : st === 'APPROVED_GROUP' ? 'Approved' : st}
             </button>
           ))}
         </div>

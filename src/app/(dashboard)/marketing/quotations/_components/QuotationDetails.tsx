@@ -323,10 +323,16 @@ export default function QuotationDetails({
 
             const persons = Number(deptMeta?.persons) || 0;
             const sets = Number(deptMeta?.sets) || 0;
-            const showDivHeader = Boolean(divisionName) || (persons > 0 && sets > 0);
-            const divisionLabel = divisionName ? `Division: ${divisionName}` : 'Main Division';
+            const isDuplicateDivision =
+              !divisionName ||
+              divisionName.trim().toLowerCase() === cleanDeptName.trim().toLowerCase() ||
+              divisionName.trim().toLowerCase() === 'main';
+            const showDivHeader = !isDuplicateDivision || (persons > 0 && sets > 0);
+            const divisionLabel = !isDuplicateDivision ? `Division: ${divisionName}` : '';
             const deptHeader = showDivHeader
-              ? (persons > 0 && sets > 0 ? `${divisionLabel} (${persons} Persons × ${sets} Sets)` : divisionLabel)
+              ? (persons > 0 && sets > 0
+                  ? [divisionLabel, `(${persons} Persons × ${sets} Sets)`].filter(Boolean).join(' ')
+                  : divisionLabel)
               : '';
             
             const productLine = pTypeName;
@@ -374,8 +380,8 @@ export default function QuotationDetails({
                 <td class="py-3 px-4 text-center text-xs font-bold text-gray-600 align-top">${itemIndex++}</td>
                 <td class="py-3 px-4 align-top">${firstCellHtml}</td>
                 <td class="py-3 px-4 text-gray-800 text-xs text-right font-bold font-mono whitespace-nowrap align-top">${qty} pcs</td>
-                <td class="py-3 px-4 text-gray-700 text-xs text-right font-mono whitespace-nowrap align-top">₹ ${price.toFixed(2)}</td>
-                <td class="py-3 px-4 text-[#C82A2B] text-xs text-right font-black font-mono whitespace-nowrap align-top">₹ ${total.toFixed(2)}</td>
+                <td class="py-3 px-4 text-gray-700 text-xs text-right font-mono whitespace-nowrap align-top">₹ ${price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                <td class="py-3 px-4 text-[#C82A2B] text-xs text-right font-black font-mono whitespace-nowrap align-top">₹ ${total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
               </tr>
             `;
           });
@@ -406,8 +412,8 @@ export default function QuotationDetails({
               <td class="py-3 px-4 text-center text-xs font-bold text-gray-600 align-top">${itemIndex++}</td>
               <td class="py-3 px-4 align-top">${firstCellHtml}</td>
               <td class="py-3 px-4 text-gray-800 text-xs text-right font-bold font-mono whitespace-nowrap align-top">${qty} pcs</td>
-              <td class="py-3 px-4 text-gray-700 text-xs text-right font-mono whitespace-nowrap align-top">₹ ${price.toFixed(2)}</td>
-              <td class="py-3 px-4 text-[#C82A2B] text-xs text-right font-black font-mono whitespace-nowrap align-top">₹ ${total.toFixed(2)}</td>
+              <td class="py-3 px-4 text-gray-700 text-xs text-right font-mono whitespace-nowrap align-top">₹ ${price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+              <td class="py-3 px-4 text-[#C82A2B] text-xs text-right font-black font-mono whitespace-nowrap align-top">₹ ${total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
             </tr>
           `;
         });
@@ -429,8 +435,8 @@ export default function QuotationDetails({
           <tr class="border-b border-gray-100 hover:bg-gray-50 transition-colors">
             <td class="py-3.5 px-4">${fabricName}</td>
             <td class="py-3.5 px-4 text-gray-800 text-xs text-right font-black">${meters} m</td>
-            <td class="py-3.5 px-4 text-gray-700 text-xs text-right font-mono">₹ ${rate.toFixed(2)}</td>
-            <td class="py-3.5 px-4 text-[#C82A2B] text-xs text-right font-black font-mono">₹ ${total.toFixed(2)}</td>
+            <td class="py-3.5 px-4 text-gray-700 text-xs text-right font-mono">₹ ${rate.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+            <td class="py-3.5 px-4 text-[#C82A2B] text-xs text-right font-black font-mono">₹ ${total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
           </tr>
         `;
       });
@@ -526,12 +532,7 @@ export default function QuotationDetails({
           <div class="flex justify-between items-start border-b-2 border-gray-100 pb-8 flex-wrap gap-4">
             <div>
               <div class="flex items-center gap-2.5">
-                <!-- SVG Gradient Logo -->
-                <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#9E1B1D] to-[#C82A2B] flex items-center justify-center text-white shadow-md">
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="3" stroke="currentColor" class="w-5 h-5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.59 14.37a6 6 0 0 1-5.84 7.38v-4.8m5.84-2.58a14.98 14.98 0 0 0 6.16-12.12A14.98 14.98 0 0 0 9.61 3.51a6 6 0 0 1 5.98 10.86Z" />
-                  </svg>
-                </div>
+                <img src="${typeof window !== 'undefined' ? window.location.origin : ''}/images/logimg.jpeg" alt="${companySettings.company_name}" style="height: 44px; width: auto; object-fit: contain; border-radius: 8px;" />
                  <span class="text-xl font-black italic tracking-tighter text-zinc-900 font-outfit">${companySettings.company_name.toUpperCase()}</span>
               </div>
               <p class="text-[9px] font-black uppercase tracking-[0.2em] text-[#C82A2B] mt-1.5 pl-0.5">Corporate Apparel & Sizing Specialists</p>
@@ -634,25 +635,25 @@ export default function QuotationDetails({
               <tbody>
                 <tr>
                   <td style="padding: 4px 0; text-align: left;">Taxable Value (Pre-Tax):</td>
-                  <td style="padding: 4px 0; text-align: right;" class="font-mono text-gray-800 font-black">₹ ${pricing.subtotal.toFixed(2)}</td>
+                  <td style="padding: 4px 0; text-align: right;" class="font-mono text-gray-800 font-black">₹ ${pricing.subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                 </tr>
                 ${isB2B && pricing.gstRate > 0 ? `
                   <tr>
                     <td style="padding: 2px 0; text-align: left;" class="text-[11px] text-gray-600">CGST (${halfGstRate}%):</td>
-                    <td style="padding: 2px 0; text-align: right;" class="font-mono font-bold text-[11px] text-gray-600">₹ ${halfGstVal.toFixed(2)}</td>
+                    <td style="padding: 2px 0; text-align: right;" class="font-mono font-bold text-[11px] text-gray-600">₹ ${halfGstVal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                   </tr>
                   <tr>
                     <td style="padding: 2px 0; text-align: left;" class="text-[11px] text-gray-600">SGST (${halfGstRate}%):</td>
-                    <td style="padding: 2px 0; text-align: right;" class="font-mono font-bold text-[11px] text-gray-600">₹ ${halfGstVal.toFixed(2)}</td>
+                    <td style="padding: 2px 0; text-align: right;" class="font-mono font-bold text-[11px] text-gray-600">₹ ${halfGstVal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                   </tr>
                   <tr style="border-bottom: 1px solid #f3f4f6;">
                     <td style="padding: 4px 0 8px 0; text-align: left;">Total GST Tax (${pricing.gstRate}%):</td>
-                    <td style="padding: 4px 0 8px 0; text-align: right;" class="font-mono text-red-500 font-black">₹ ${pricing.gstValue.toFixed(2)}</td>
+                    <td style="padding: 4px 0 8px 0; text-align: right;" class="font-mono text-red-500 font-black">₹ ${pricing.gstValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                   </tr>
                 ` : `
                   <tr style="border-bottom: 1px solid #f3f4f6;">
                     <td style="padding: 4px 0 8px 0; text-align: left;">GST Tax (${pricing.gstRate}%):</td>
-                    <td style="padding: 4px 0 8px 0; text-align: right;" class="font-mono text-red-500 font-black">₹ ${pricing.gstValue.toFixed(2)}</td>
+                    <td style="padding: 4px 0 8px 0; text-align: right;" class="font-mono text-red-500 font-black">₹ ${pricing.gstValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                   </tr>
                 `}
                 <tr>
@@ -660,7 +661,7 @@ export default function QuotationDetails({
                     <p class="text-[9px] font-black uppercase text-gray-400 tracking-wider">
                       ${isB2B ? 'Total Commercial Contract Value' : 'Total Contract Value'}
                     </p>
-                    <p class="text-2xl font-black italic font-outfit text-[#C82A2B] mt-0.5">₹ ${pricing.finalValue.toFixed(2)}</p>
+                    <p class="text-2xl font-black italic font-outfit text-[#C82A2B] mt-0.5">₹ ${pricing.finalValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                   </td>
                 </tr>
               </tbody>
@@ -826,7 +827,7 @@ export default function QuotationDetails({
 
             {/* Send Draft / Send Official Proposal to Customer (hidden on superseded/Revised quotes) */}
             {(!readOnly || allowDraftAndLog) && !isRevisedSuperseded && (() => {
-              const sendMode: 'final' | 'draft' = ['Ops Approved', 'Pending Customer Approval', 'Approved'].includes(selectedQuotation.status || '') ? 'final' : 'draft';
+              const sendMode: 'final' | 'draft' = ['BM Approved', 'Ops Approved', 'Pending Customer Approval', 'Approved'].includes(selectedQuotation.status || '') ? 'final' : 'draft';
               return (
                 <Button
                   onClick={() => {
@@ -845,8 +846,8 @@ export default function QuotationDetails({
               );
             })()}
 
-            {/* Download PDF button (once Ops approved, and after) */}
-            {(['Ops Approved', 'Pending Customer Approval'].includes(selectedQuotation.status || '') || isCustomerApproved) && (
+            {/* Download PDF button (once BM approved, and after) */}
+            {(['BM Approved', 'Ops Approved', 'Pending Customer Approval'].includes(selectedQuotation.status || '') || isCustomerApproved) && (
               <Button
                 onClick={() => handleDownloadPDF(selectedQuotation)}
                 className="flex items-center gap-1.5 bg-white hover:bg-[#FFF1F1] text-[#C82A2B] border border-[#C82A2B]/30 rounded-xl py-2 px-3.5 text-xs font-black uppercase tracking-widest shadow-xs h-9 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"

@@ -355,19 +355,6 @@ export default function FabricStockPage() {
       sortable: true,
       sortValue: (f) => getStockInfo(f).status,
     },
-    {
-      header: 'Action',
-      className: 'text-center',
-      accessor: (f) => (
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); handleOpenFabricAdjust(f); }}
-          className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-white text-[#C82A2B] border border-[#C82A2B]/30 hover:bg-[#FFF1F1] transition-all cursor-pointer whitespace-nowrap"
-        >
-          Adjust
-        </button>
-      ),
-    },
   ];
 
   return (
@@ -491,7 +478,6 @@ export default function FabricStockPage() {
         itemType="fabric"
         item={detailsFabric}
         selectedBranchId={selectedBranchId}
-        onOpenAdjust={() => detailsFabric && handleOpenFabricAdjust(detailsFabric)}
       />
 
       {/* Adjust Stock & Threshold Modal */}

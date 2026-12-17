@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
 import { formatCurrency, formatDate } from '@/lib/formatters';
-import { getCurrentUserMeta, computeBranchPrice } from '@/lib/branchPricing';
+import { getCurrentUserMeta, computeBranchPrice, isFactoryBranch, isHqWarehouse, formatWarehouseLabel } from '@/lib/branchPricing';
 import {
   Package,
   Lock,
@@ -31,17 +31,6 @@ export default function ThreeTierStockAndTransfersPage() {
   const [committedStock, setCommittedStock] = useState<any[]>([]);
   const [transfers, setTransfers] = useState<any[]>([]);
   const [migrationPending, setMigrationPending] = useState(false);
-
-  // Add Open Stock Modal
-  const [showAddOpenModal, setShowAddOpenModal] = useState(false);
-  const [openForm, setOpenForm] = useState({
-    branch_id: '',
-    item_type: 'product',
-    item_name: '',
-    size: '',
-    qty: '10',
-    unit_price: '500',
-  });
 
   // Create Transfer Modal
   const [showTransferModal, setShowTransferModal] = useState(false);
@@ -70,12 +59,11 @@ export default function ThreeTierStockAndTransfersPage() {
       setCommittedStock(sumRes.data?.committed_stock || []);
       setMigrationPending(Boolean(sumRes.data?.migration_pending));
       setTransfers(Array.isArray(trRes.data) ? trRes.data : []);
-      const brList = Array.isArray(brRes.data) ? brRes.data : [];
+      const brList = (Array.isArray(brRes.data) ? brRes.data : []).filter((b: any) => !isFactoryBranch(b));
       setBranches(brList);
       if (!transferFromBranchId && brList.length > 0) {
-        const hqBr = brList.find((b: any) => b.is_hq) || brList[0];
+        const hqBr = brList.find((b: any) => isHqWarehouse(b)) || brList[0];
         setTransferFromBranchId(String(hqBr.id));
-        setOpenForm((p) => ({ ...p, branch_id: String(hqBr.id) }));
       }
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Failed to load stock & transfers');
@@ -87,26 +75,6 @@ export default function ThreeTierStockAndTransfersPage() {
   useEffect(() => {
     loadAll();
   }, [loadAll]);
-
-  const handleAddOpenStock = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await api.post('/stock-tiers/adjust-open', {
-        branch_id: openForm.branch_id ? Number(openForm.branch_id) : undefined,
-        item_type: openForm.item_type,
-        item_name: openForm.item_name.trim(),
-        size: openForm.size.trim(),
-        qty: Number(openForm.qty),
-        unit_price: Number(openForm.unit_price),
-      });
-      toast.success('Open stock updated');
-      setShowAddOpenModal(false);
-      setOpenForm((p) => ({ ...p, item_name: '', size: '' }));
-      loadAll();
-    } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Failed to update open stock');
-    }
-  };
 
   const handleReleaseAllocation = async (allocId: number) => {
     if (!confirm('Release this allocation back to Open Stock?')) return;
@@ -200,7 +168,7 @@ export default function ThreeTierStockAndTransfersPage() {
               <option value="all">All Locations (HQ + Branches)</option>
               {branches.map((b) => (
                 <option key={b.id} value={String(b.id)}>
-                  {b.name} {b.is_hq ? '(HQ)' : ''}
+                  {formatWarehouseLabel(b)}
                 </option>
               ))}
             </select>
@@ -211,13 +179,6 @@ export default function ThreeTierStockAndTransfersPage() {
             className="p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowAddOpenModal(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black uppercase tracking-wider cursor-pointer"
-          >
-            <Plus size={14} /> Add Open Stock
           </button>
           <button
             type="button"
@@ -484,89 +445,6 @@ export default function ThreeTierStockAndTransfersPage() {
                 )}
               </tbody>
             </table>
-          </div>
-        </div>
-      )}
-
-      {/* Add Open Stock Modal */}
-      {showAddOpenModal && (
-        <div className="fixed inset-0 z-[120] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-black text-slate-900">Add Open Stock</h3>
-              <button onClick={() => setShowAddOpenModal(false)} className="text-slate-400 hover:text-slate-700">
-                <X size={18} />
-              </button>
-            </div>
-            <form onSubmit={handleAddOpenStock} className="space-y-3 text-xs">
-              {isHq && (
-                <div>
-                  <label className="block font-bold text-slate-600 mb-1">Location</label>
-                  <select
-                    value={openForm.branch_id}
-                    onChange={(e) => setOpenForm((p) => ({ ...p, branch_id: e.target.value }))}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl"
-                  >
-                    {branches.map((b) => (
-                      <option key={b.id} value={String(b.id)}>{b.name}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-              <div>
-                <label className="block font-bold text-slate-600 mb-1">Item Name *</label>
-                <input
-                  type="text"
-                  required
-                  value={openForm.item_name}
-                  onChange={(e) => setOpenForm((p) => ({ ...p, item_name: e.target.value }))}
-                  placeholder="e.g., Boys Shirt Full Sleeve"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl"
-                />
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="block font-bold text-slate-600 mb-1">Size</label>
-                  <input
-                    type="text"
-                    value={openForm.size}
-                    onChange={(e) => setOpenForm((p) => ({ ...p, size: e.target.value }))}
-                    placeholder="32 L40"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-600 mb-1">Qty *</label>
-                  <input
-                    type="number"
-                    min="1"
-                    required
-                    value={openForm.qty}
-                    onChange={(e) => setOpenForm((p) => ({ ...p, qty: e.target.value }))}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-600 mb-1">HQ Base ₹</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={openForm.unit_price}
-                    onChange={(e) => setOpenForm((p) => ({ ...p, unit_price: e.target.value }))}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl"
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowAddOpenModal(false)} className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold">
-                  Cancel
-                </button>
-                <button type="submit" className="px-4 py-2 rounded-xl bg-[#C82A2B] text-white font-black uppercase">
-                  Save Open Stock
-                </button>
-              </div>
-            </form>
           </div>
         </div>
       )}

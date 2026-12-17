@@ -4,6 +4,7 @@ import { Select } from '@/components/ui/Select';
 import React, { useState, useEffect, useMemo } from 'react';
 import api from '@/lib/api';
 import { formatFabricDisplayName } from '@/lib/fabricFormatter';
+import { isFactoryBranch } from '@/lib/branchPricing';
 import { ArrowLeftRight, Plus, RefreshCw, Truck, Layers, CheckSquare, Square } from 'lucide-react';
 import toast from '@/components/ui/toast';
 
@@ -77,14 +78,15 @@ export default function BranchTransfersPage() {
         api.get('/branches/transfers'),
         api.get('/branches')
       ]);
+      const whBranches = (resBranches.data || []).filter((b: any) => !isFactoryBranch(b));
       setTransfers(resTransfers.data || []);
-      setBranches(resBranches.data || []);
+      setBranches(whBranches);
 
-      if (resBranches.data && resBranches.data.length >= 2 && !currentUser?.branchId) {
-        setFromBranchId((prev) => prev || String(resBranches.data[0].id));
-        setToBranchId((prev) => prev || String(resBranches.data[1].id));
-      } else if (resBranches.data && resBranches.data.length > 0) {
-        const otherBranch = resBranches.data.find((b: any) => String(b.id) !== String(currentUser?.branchId));
+      if (whBranches.length >= 2 && !currentUser?.branchId) {
+        setFromBranchId((prev) => prev || String(whBranches[0].id));
+        setToBranchId((prev) => prev || String(whBranches[1].id));
+      } else if (whBranches.length > 0) {
+        const otherBranch = whBranches.find((b: any) => String(b.id) !== String(currentUser?.branchId));
         if (otherBranch) setToBranchId((prev) => prev || String(otherBranch.id));
       }
     } catch (err: any) {

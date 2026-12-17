@@ -99,7 +99,6 @@ const modules: ModuleItem[] = [
     icon: ShoppingBag, label: 'Sales', href: '/sales',
     subsections: [
       { label: 'Sales Orders', href: '/marketing/order-placement' },
-      { label: 'Operations Review', href: '/marketing/operation-team' },
       { label: 'Delivery Challans (DC)', href: '/billing/delivery-challans' },
       { label: 'Packages', href: '/coming-soon?feature=Packages&module=Sales' },
       { label: 'Alterations & Returns', href: '/coming-soon?feature=Alterations%20%26%20Returns&module=Sales' },

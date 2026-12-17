@@ -455,19 +455,6 @@ export default function TrimsStockPage() {
       sortable: true,
       sortValue: (r) => getStatus(r.item),
     },
-    {
-      header: 'Action',
-      className: 'text-center',
-      accessor: (r) => (
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); handleOpenAdjust(r.item); }}
-          className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-white text-[#C82A2B] border border-[#C82A2B]/30 hover:bg-[#FFF1F1] transition-all cursor-pointer whitespace-nowrap"
-        >
-          Adjust
-        </button>
-      ),
-    },
   ];
 
   return (
@@ -596,7 +583,6 @@ export default function TrimsStockPage() {
         itemType="trim"
         item={detailsTrim}
         selectedBranchId={selectedBranchId}
-        onOpenAdjust={() => detailsTrim && handleOpenAdjust(detailsTrim)}
       />
 
       {isAdjustModalOpen && selectedTrim && (
