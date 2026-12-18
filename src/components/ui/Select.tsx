@@ -29,6 +29,7 @@ export interface SelectProps {
   dropdownClassName?: string;
   wrapperClassName?: string;
   size?: number;
+  searchable?: boolean;
 }
 
 function extractOptionsFromChildren(children: React.ReactNode): { options: SelectOption[]; defaultPlaceholder?: string } {
@@ -96,7 +97,8 @@ export const Select: React.FC<SelectProps> = ({
   placeholder,
   disabled = false,
   dropdownClassName = '',
-  wrapperClassName = ''
+  wrapperClassName = '',
+  searchable = true
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [internalValue, setInternalValue] = useState(defaultValue !== undefined ? String(defaultValue) : '');
@@ -211,10 +213,10 @@ export const Select: React.FC<SelectProps> = ({
   }, [isOpen, updatePosition]);
 
   useEffect(() => {
-    if (isOpen && parsedOptions.length > 6 && searchInputRef.current) {
+    if (isOpen && searchable && parsedOptions.length > 0 && searchInputRef.current) {
       setTimeout(() => searchInputRef.current?.focus(), 50);
     }
-  }, [isOpen, parsedOptions.length]);
+  }, [isOpen, searchable, parsedOptions.length]);
 
   const handleToggle = () => {
     if (disabled) return;
@@ -321,8 +323,8 @@ export const Select: React.FC<SelectProps> = ({
             }}
             className={`bg-white border border-zinc-200/95 rounded-2xl shadow-2xl shadow-zinc-950/25 animate-in fade-in zoom-in-95 duration-100 flex flex-col overflow-hidden ring-1 ring-black/5 ${dropdownClassName}`}
           >
-            {/* Search Input when options > 6 */}
-            {parsedOptions.length > 6 && (
+            {/* Search Input */}
+            {searchable && parsedOptions.length > 0 && (
               <div className="p-2 border-b border-zinc-100 bg-zinc-50/80 shrink-0">
                 <div className="relative flex items-center">
                   <Search size={13} className="absolute left-2.5 text-zinc-400 pointer-events-none" />

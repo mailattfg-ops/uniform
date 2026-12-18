@@ -22,6 +22,8 @@ import {
   FolderOpen,
   FileText,
   Trash2,
+  Minus,
+  Printer,
 } from 'lucide-react';
 
 interface AccountHead {
@@ -323,6 +325,13 @@ export default function ChartOfAccountsPage() {
   // Ledger Drawer
   const [ledgerData, setLedgerData] = useState<any | null>(null);
   const [loadingLedger, setLoadingLedger] = useState(false);
+  const [ledgerTarget, setLedgerTarget] = useState<
+    | { type: 'head'; head: AccountHead }
+    | { type: 'node'; label: string; headIds: number[] }
+    | null
+  >(null);
+  const [ledgerFromDate, setLedgerFromDate] = useState('');
+  const [ledgerToDate, setLedgerToDate] = useState('');
 
   useEffect(() => {
     api.get('/branches').then((r) => setBranches(r.data || [])).catch(() => {});
@@ -531,19 +540,180 @@ export default function ChartOfAccountsPage() {
     }
   };
 
-  const openLedger = async (h: AccountHead) => {
+  const fetchLedgerForTarget = async (
+    target:
+      | { type: 'head'; head: AccountHead }
+      | { type: 'node'; label: string; headIds: number[] },
+    fromDate: string,
+    toDate: string
+  ) => {
     setLoadingLedger(true);
-    setLedgerData({ account: h, entries: [] });
     try {
-      const res = await api.get(`/accounts/heads/${h.id}/ledger`, {
-        params: { branch_id: selectedBranchId !== 'all' ? selectedBranchId : undefined },
-      });
-      setLedgerData(res.data);
+      const params: Record<string, string | undefined> = {
+        branch_id: selectedBranchId !== 'all' ? selectedBranchId : undefined,
+        from_date: fromDate || undefined,
+        to_date: toDate || undefined,
+      };
+      if (target.type === 'head') {
+        const res = await api.get(`/accounts/heads/${target.head.id}/ledger`, { params });
+        setLedgerData(res.data);
+      } else {
+        const res = await api.get('/accounts/ledger', {
+          params: {
+            ...params,
+            head_ids: target.headIds.join(','),
+            label: target.label,
+          },
+        });
+        setLedgerData(res.data);
+      }
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Failed to load ledger');
     } finally {
       setLoadingLedger(false);
     }
+  };
+
+  const openLedger = async (h: AccountHead) => {
+    const target = { type: 'head' as const, head: h };
+    setLedgerTarget(target);
+    setLedgerFromDate('');
+    setLedgerToDate('');
+    setLedgerData({ account: h, entries: [] });
+    await fetchLedgerForTarget(target, '', '');
+  };
+
+  const collectLeafHeadIds = (node: TreeNode): number[] => {
+    if (node.kind === 'account' && node.head) return [node.head.id];
+    const ids: number[] = [];
+    node.children.forEach((c) => ids.push(...collectLeafHeadIds(c)));
+    return Array.from(new Set(ids));
+  };
+
+  const openNodeLedger = async (node: TreeNode) => {
+    const headIds = collectLeafHeadIds(node);
+    const target = { type: 'node' as const, label: node.label, headIds };
+    setLedgerTarget(target);
+    setLedgerFromDate('');
+    setLedgerToDate('');
+    setLedgerData({
+      account: { name: node.label, code: `${headIds.length} Accounts`, account_group: 'Aggregate Ledger' },
+      is_aggregate: true,
+      entries: [],
+    });
+    await fetchLedgerForTarget(target, '', '');
+  };
+
+  const handlePrintLedger = () => {
+    if (!ledgerData) return;
+    const printWin = window.open('', '_blank', 'width=960,height=720');
+    if (!printWin) {
+      toast.error('Please allow popups to print the ledger.');
+      return;
+    }
+
+    const branchLabel =
+      selectedBranchId === 'all'
+        ? 'HQ Consolidated (All Branches)'
+        : branches.find((b) => String(b.id) === String(selectedBranchId))?.name || 'Branch';
+    const dateRangeLabel =
+      ledgerFromDate || ledgerToDate
+        ? `${ledgerFromDate ? formatDate(ledgerFromDate) : 'Start'} to ${ledgerToDate ? formatDate(ledgerToDate) : 'Today'}`
+        : 'All Dates';
+
+    const openBal = Number(ledgerData.opening_balance || 0);
+    const openType = ledgerData.opening_balance_type === 'CREDIT' ? 'Cr' : 'Dr';
+    const closeBal = Number(ledgerData.closing_balance ?? openBal);
+    const closeType = ledgerData.closing_balance_type === 'CREDIT' ? 'Cr' : 'Dr';
+    const totalDr = Number(ledgerData.total_debit || 0);
+    const totalCr = Number(ledgerData.total_credit || 0);
+    const isAgg = Boolean(ledgerData.is_aggregate);
+
+    const rowsHtml = (ledgerData.entries || [])
+      .map(
+        (en: any) => `
+        <tr>
+          <td>${formatDate(en.date)}</td>
+          <td><strong>${en.journal_no || ''}</strong><div class="sub">${en.source_type || ''}${en.reference_no ? ` · ${en.reference_no}` : ''}</div></td>
+          ${isAgg ? `<td>${en.account_name || ''}</td>` : ''}
+          <td>${en.description || en.title || ''}${en.contact ? `<div class="sub">${en.contact}</div>` : ''}</td>
+          <td class="num">${en.debit > 0 ? formatCurrency(en.debit) : '—'}</td>
+          <td class="num">${en.credit > 0 ? formatCurrency(en.credit) : '—'}</td>
+          <td class="num"><strong>${formatCurrency(Math.abs(en.running_balance || 0))} ${en.running_type === 'CREDIT' ? 'Cr' : 'Dr'}</strong></td>
+        </tr>
+      `
+      )
+      .join('');
+
+    printWin.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Ledger - ${ledgerData.account?.name || 'Account'}</title>
+        <style>
+          body { font-family: Arial, sans-serif; color: #0f172a; margin: 24px; font-size: 12px; }
+          .hdr { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 16px; }
+          .brand { font-size: 18px; font-weight: 800; color: #C82A2B; }
+          .title { font-size: 16px; font-weight: 700; margin-top: 4px; }
+          .meta { font-size: 11px; color: #475569; text-align: right; }
+          table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+          th, td { border-bottom: 1px solid #e2e8f0; padding: 7px 8px; text-align: left; vertical-align: top; }
+          th { background: #f8fafc; font-size: 10px; text-transform: uppercase; color: #475569; border-top: 1px solid #cbd5e1; border-bottom: 1px solid #cbd5e1; }
+          .num { text-align: right; font-family: monospace; white-space: nowrap; }
+          .sub { font-size: 10px; color: #64748b; }
+          .open-row { background: #f8fafc; font-weight: 700; }
+          .close-row { background: #f1f5f9; font-weight: 800; border-top: 2px solid #94a3b8; }
+          @media print { body { margin: 12px; } }
+        </style>
+      </head>
+      <body>
+        <div class="hdr">
+          <div>
+            <div class="brand">FORMA APPARELS</div>
+            <div class="title">${ledgerData.account?.name || 'Account Ledger'}</div>
+            <div class="sub">${ledgerData.account?.account_group || ''} ${ledgerData.account?.code ? `(${ledgerData.account.code})` : ''}</div>
+          </div>
+          <div class="meta">
+            <div><strong>Branch:</strong> ${branchLabel}</div>
+            <div><strong>Period:</strong> ${dateRangeLabel}</div>
+            <div><strong>Printed:</strong> ${new Date().toLocaleDateString('en-IN')}</div>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Journal / Ref</th>
+              ${isAgg ? '<th>Account</th>' : ''}
+              <th>Description</th>
+              <th class="num">Debit</th>
+              <th class="num">Credit</th>
+              <th class="num">Balance</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="open-row">
+              <td>${ledgerFromDate ? formatDate(ledgerFromDate) : '—'}</td>
+              <td colspan="${isAgg ? 3 : 2}">Opening Balance ${ledgerFromDate ? '(Brought Forward)' : ''}</td>
+              <td class="num">${openType === 'Dr' ? formatCurrency(openBal) : '—'}</td>
+              <td class="num">${openType === 'Cr' ? formatCurrency(openBal) : '—'}</td>
+              <td class="num">${formatCurrency(openBal)} ${openType}</td>
+            </tr>
+            ${rowsHtml || `<tr><td colspan="${isAgg ? 7 : 6}" style="text-align:center;color:#94a3b8;padding:18px;">No transactions in selected period.</td></tr>`}
+            <tr class="close-row">
+              <td colspan="${isAgg ? 4 : 3}">Period Totals & Closing Balance</td>
+              <td class="num">${formatCurrency(totalDr)}</td>
+              <td class="num">${formatCurrency(totalCr)}</td>
+              <td class="num">${formatCurrency(closeBal)} ${closeType}</td>
+            </tr>
+          </tbody>
+        </table>
+      </body>
+      </html>
+    `);
+    printWin.document.close();
+    printWin.focus();
+    setTimeout(() => printWin.print(), 250);
   };
 
   const journalDr = jLines.reduce((s, l) => s + (parseFloat(l.debit || '0') || 0), 0);
@@ -742,13 +912,13 @@ export default function ChartOfAccountsPage() {
                         key={node.key}
                         onClick={() => {
                           if (isAccount && node.head) openLedger(node.head);
-                          else if (hasChildren) toggleNode(node.key);
+                          else openNodeLedger(node);
                         }}
                         className={
                           isStatement
-                            ? 'bg-slate-100/90 font-black text-slate-900 cursor-pointer h-10'
+                            ? 'bg-slate-100/90 font-black text-slate-900 hover:bg-slate-200/70 cursor-pointer h-10'
                             : isCategory
-                              ? 'bg-slate-50/90 font-bold text-slate-800 cursor-pointer h-10'
+                              ? 'bg-slate-50/90 font-bold text-slate-800 hover:bg-slate-100 cursor-pointer h-10'
                               : isGroup
                                 ? 'bg-white font-semibold text-slate-900 hover:bg-slate-50/70 cursor-pointer h-10'
                                 : 'hover:bg-slate-50 cursor-pointer h-10'
@@ -787,27 +957,35 @@ export default function ChartOfAccountsPage() {
                             {/* Node icon + downward trunk stub when expanded + label */}
                             <div className="flex items-center gap-2 py-2 min-w-0">
                               {!isAccount ? (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    if (hasChildren) toggleNode(node.key);
-                                  }}
-                                  className="relative flex items-center justify-center w-5 h-full shrink-0 cursor-pointer"
-                                  title={isExpanded ? 'Collapse' : 'Expand'}
-                                >
-                                  {isExpanded && (
-                                    <span
-                                      aria-hidden="true"
-                                      className="absolute left-1/2 -translate-x-1/2 top-[calc(50%+8px)] bottom-[-8px] w-px bg-slate-300"
-                                    />
+                                <div className="relative flex items-center gap-1.5 h-full shrink-0">
+                                  {hasChildren && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        toggleNode(node.key);
+                                      }}
+                                      className="w-4 h-4 rounded border border-slate-300 bg-white hover:border-[#C82A2B] hover:text-[#C82A2B] text-slate-600 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                                      title={isExpanded ? 'Collapse' : 'Expand'}
+                                      aria-label={isExpanded ? 'Collapse' : 'Expand'}
+                                    >
+                                      {isExpanded ? <Minus className="w-2.5 h-2.5" /> : <Plus className="w-2.5 h-2.5" />}
+                                    </button>
                                   )}
-                                  {isCollapsed ? (
-                                    <Folder className="w-4 h-4 text-slate-500" />
-                                  ) : (
-                                    <FolderOpen className="w-4 h-4 text-indigo-600" />
-                                  )}
-                                </button>
+                                  <span className="relative flex items-center justify-center w-5 h-full shrink-0">
+                                    {isExpanded && (
+                                      <span
+                                        aria-hidden="true"
+                                        className="absolute left-1/2 -translate-x-1/2 top-[calc(50%+8px)] bottom-[-8px] w-px bg-slate-300"
+                                      />
+                                    )}
+                                    {isCollapsed ? (
+                                      <Folder className="w-4 h-4 text-slate-500" />
+                                    ) : (
+                                      <FolderOpen className="w-4 h-4 text-indigo-600" />
+                                    )}
+                                  </span>
+                                </div>
                               ) : null}
 
                               <span
@@ -1164,34 +1342,106 @@ export default function ChartOfAccountsPage() {
 
       {/* Account Ledger Slide-Over Drawer */}
       {ledgerData && (
-        <div className="fixed inset-0 z-[120] bg-slate-900/50 backdrop-blur-xs flex justify-end" onClick={() => setLedgerData(null)}>
-          <div className="bg-white w-full max-w-3xl h-full shadow-2xl flex flex-col" onClick={(e) => e.stopPropagation()}>
-            <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-bold text-slate-900">
-                  [{ledgerData.account?.code}] {ledgerData.account?.name}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {ledgerData.account?.account_group} · Opening:{' '}
-                  {formatCurrency(ledgerData.opening_balance || 0)} {ledgerData.opening_balance_type}
-                </p>
+        <div
+          className="fixed inset-0 z-[120] bg-slate-900/50 backdrop-blur-xs flex justify-end"
+          onClick={() => {
+            setLedgerData(null);
+            setLedgerTarget(null);
+          }}
+        >
+          <div className="bg-white w-full max-w-4xl h-full shadow-2xl flex flex-col" onClick={(e) => e.stopPropagation()}>
+            <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 space-y-3">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">
+                    {ledgerData.account?.code ? `[${ledgerData.account.code}] ` : ''}
+                    {ledgerData.account?.name}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {ledgerData.account?.account_group} · Opening Balance:{' '}
+                    <span className="font-mono font-bold text-slate-800">
+                      {formatCurrency(ledgerData.opening_balance || 0)}{' '}
+                      {ledgerData.opening_balance_type === 'CREDIT' ? 'Cr' : 'Dr'}
+                    </span>
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handlePrintLedger}
+                    disabled={loadingLedger}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl cursor-pointer disabled:opacity-50"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-[#C82A2B]" />
+                    Print
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLedgerData(null);
+                      setLedgerTarget(null);
+                    }}
+                    className="p-1.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
               </div>
-              <button onClick={() => setLedgerData(null)} className="p-1.5 text-slate-400 hover:text-slate-700">
-                <X className="w-5 h-5" />
-              </button>
+
+              {/* Date Range Filter */}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] font-bold uppercase text-slate-500">From</span>
+                  <input
+                    type="date"
+                    value={ledgerFromDate}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setLedgerFromDate(val);
+                      if (ledgerTarget) fetchLedgerForTarget(ledgerTarget, val, ledgerToDate);
+                    }}
+                    className="px-2.5 py-1 text-xs border border-slate-200 rounded-lg bg-white text-slate-800"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] font-bold uppercase text-slate-500">To</span>
+                  <input
+                    type="date"
+                    value={ledgerToDate}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setLedgerToDate(val);
+                      if (ledgerTarget) fetchLedgerForTarget(ledgerTarget, ledgerFromDate, val);
+                    }}
+                    className="px-2.5 py-1 text-xs border border-slate-200 rounded-lg bg-white text-slate-800"
+                  />
+                </div>
+                {(ledgerFromDate || ledgerToDate) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLedgerFromDate('');
+                      setLedgerToDate('');
+                      if (ledgerTarget) fetchLedgerForTarget(ledgerTarget, '', '');
+                    }}
+                    className="px-2.5 py-1 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white border border-slate-200 rounded-lg cursor-pointer"
+                  >
+                    Clear Dates
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="flex-1 overflow-y-auto p-6">
               {loadingLedger ? (
                 <p className="text-center text-sm text-slate-400 py-12">Loading ledger transactions...</p>
-              ) : (ledgerData.entries || []).length === 0 ? (
-                <p className="text-center text-sm text-slate-400 py-12">No transactions posted to this account yet.</p>
               ) : (
                 <table className="w-full text-xs">
                   <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase font-bold">
                     <tr>
                       <th className="px-3 py-2 text-left">Date</th>
                       <th className="px-3 py-2 text-left">Journal / Ref</th>
+                      {ledgerData.is_aggregate && <th className="px-3 py-2 text-left">Account</th>}
                       <th className="px-3 py-2 text-left">Description</th>
                       <th className="px-3 py-2 text-right">Debit</th>
                       <th className="px-3 py-2 text-right">Credit</th>
@@ -1199,24 +1449,92 @@ export default function ChartOfAccountsPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {(ledgerData.entries || []).map((en: any) => (
-                      <tr key={en.id}>
-                        <td className="px-3 py-2.5 text-slate-500">{formatDate(en.date)}</td>
-                        <td className="px-3 py-2.5">
-                          <div className="font-mono font-bold text-indigo-700">{en.journal_no}</div>
-                          <div className="text-[10px] text-slate-400">{en.source_type}{en.reference_no ? ` · ${en.reference_no}` : ''}</div>
-                        </td>
-                        <td className="px-3 py-2.5 text-slate-700">
-                          <div>{en.description || en.title}</div>
-                          {en.contact && <div className="text-[10px] text-slate-400">{en.contact}</div>}
-                        </td>
-                        <td className="px-3 py-2.5 text-right font-mono">{en.debit > 0 ? formatCurrency(en.debit) : '—'}</td>
-                        <td className="px-3 py-2.5 text-right font-mono">{en.credit > 0 ? formatCurrency(en.credit) : '—'}</td>
-                        <td className="px-3 py-2.5 text-right font-mono font-bold text-slate-900">
-                          {formatCurrency(Math.abs(en.running_balance))}
+                    {/* Opening Balance Row */}
+                    <tr className="bg-slate-50/80 font-semibold text-slate-800">
+                      <td className="px-3 py-2.5 text-slate-500">
+                        {ledgerFromDate ? formatDate(ledgerFromDate) : '—'}
+                      </td>
+                      <td colSpan={ledgerData.is_aggregate ? 3 : 2} className="px-3 py-2.5">
+                        Opening Balance {ledgerFromDate ? '(Brought Forward)' : ''}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono">
+                        {ledgerData.opening_balance_type !== 'CREDIT'
+                          ? formatCurrency(ledgerData.opening_balance || 0)
+                          : '—'}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono">
+                        {ledgerData.opening_balance_type === 'CREDIT'
+                          ? formatCurrency(ledgerData.opening_balance || 0)
+                          : '—'}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
+                        {formatCurrency(ledgerData.opening_balance || 0)}{' '}
+                        <span className="text-[10px] font-normal text-slate-500">
+                          {ledgerData.opening_balance_type === 'CREDIT' ? 'Cr' : 'Dr'}
+                        </span>
+                      </td>
+                    </tr>
+
+                    {(ledgerData.entries || []).length === 0 ? (
+                      <tr>
+                        <td colSpan={ledgerData.is_aggregate ? 7 : 6} className="text-center text-sm text-slate-400 py-10">
+                          No transactions posted in this period.
                         </td>
                       </tr>
-                    ))}
+                    ) : (
+                      (ledgerData.entries || []).map((en: any) => (
+                        <tr key={en.id} className="hover:bg-slate-50/60">
+                          <td className="px-3 py-2.5 text-slate-500 whitespace-nowrap">{formatDate(en.date)}</td>
+                          <td className="px-3 py-2.5">
+                            <div className="font-mono font-bold text-indigo-700">{en.journal_no}</div>
+                            <div className="text-[10px] text-slate-400">
+                              {en.source_type}
+                              {en.reference_no ? ` · ${en.reference_no}` : ''}
+                            </div>
+                          </td>
+                          {ledgerData.is_aggregate && (
+                            <td className="px-3 py-2.5 font-medium text-slate-800">{en.account_name || '—'}</td>
+                          )}
+                          <td className="px-3 py-2.5 text-slate-700">
+                            <div>{en.description || en.title}</div>
+                            {en.contact && <div className="text-[10px] text-slate-400">{en.contact}</div>}
+                          </td>
+                          <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap">
+                            {en.debit > 0 ? formatCurrency(en.debit) : '—'}
+                          </td>
+                          <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap">
+                            {en.credit > 0 ? formatCurrency(en.credit) : '—'}
+                          </td>
+                          <td className="px-3 py-2.5 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
+                            {formatCurrency(Math.abs(en.running_balance || 0))}{' '}
+                            <span className="text-[10px] font-normal text-slate-500">
+                              {en.running_type === 'CREDIT' ? 'Cr' : 'Dr'}
+                            </span>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+
+                    {/* Closing Balance Footer Row */}
+                    <tr className="bg-slate-100/90 font-bold text-slate-900 border-t-2 border-slate-200">
+                      <td colSpan={ledgerData.is_aggregate ? 4 : 3} className="px-3 py-2.5">
+                        Period Totals & Closing Balance
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap">
+                        {formatCurrency(ledgerData.total_debit || 0)}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap">
+                        {formatCurrency(ledgerData.total_credit || 0)}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap">
+                        {formatCurrency(ledgerData.closing_balance ?? ledgerData.opening_balance ?? 0)}{' '}
+                        <span className="text-[10px] font-normal text-slate-600">
+                          {(ledgerData.closing_balance_type ?? ledgerData.opening_balance_type) === 'CREDIT'
+                            ? 'Cr'
+                            : 'Dr'}
+                        </span>
+                      </td>
+                    </tr>
                   </tbody>
                 </table>
               )}

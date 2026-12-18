@@ -65,8 +65,8 @@ export const FilterDropdown: React.FC<FilterDropdownProps> = ({
   const displayLabel = isFiltered ? (selectedOption?.label || value) : cleanAllLabel;
   const displayBadge = isFiltered ? selectedOption?.badge : effectiveAllBadge;
 
-  // Search visibility: explicit searchable prop, or default to true when options > 4
-  const isSearchEnabled = searchable !== undefined ? searchable : normalizedOptions.length > 4;
+  // Search visibility: explicit searchable prop, or default to true for all dropdown filters
+  const isSearchEnabled = searchable !== undefined ? searchable : true;
   const showSearch = isSearchEnabled && normalizedOptions.length > 0;
 
   // Filter options by search query
