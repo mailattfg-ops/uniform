@@ -11,8 +11,9 @@ import {
   CheckCircle2, PauseCircle, Building2, FileSpreadsheet, Sparkles, User, 
   Compass, UserCheck, ExternalLink, Flame, Snowflake, ArrowRight,
   Filter, Layers, Send, ChevronRight, CheckCircle, Navigation, AlertCircle, Lock,
-  ShoppingBag, Search, ChevronDown, Calendar, MessageSquare, Award
+  ShoppingBag, Search, ChevronDown, Calendar, MessageSquare, Award, Globe
 } from 'lucide-react';
+import { SectorManagementModal } from '@/components/entities/SectorManagementModal';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
 import { showLoginEmailResult } from '@/lib/receiptToast';
@@ -266,6 +267,7 @@ export default function LeadsRegistryPage() {
 
   // Modals
   const [isAddingLead, setIsAddingLead] = useState(false);
+  const [isSectorModalOpen, setIsSectorModalOpen] = useState(false);
   const [isAddingFeed, setIsAddingFeed] = useState(false);
   const [editingLead, setEditingLead] = useState<Lead | null>(null);
   const [prefillFeedData, setPrefillFeedData] = useState<Partial<Lead> | null>(null);
@@ -1233,6 +1235,13 @@ export default function LeadsRegistryPage() {
             printLabel="Print Leads"
             onUserReport={() => userReportTriggerRef.current?.()}
             userReportLabel="My Report"
+            extraActions={[
+              {
+                label: 'Sector Management',
+                icon: <Globe size={15} className="text-[#9E1B1D] shrink-0" />,
+                onClick: () => setIsSectorModalOpen(true),
+              },
+            ]}
           />
         </div>
       </div>
@@ -1553,6 +1562,11 @@ export default function LeadsRegistryPage() {
           }}
         />
       )}
+      <SectorManagementModal
+        isOpen={isSectorModalOpen}
+        onClose={() => setIsSectorModalOpen(false)}
+        onSaved={fetchData}
+      />
     </div>
   );
 }

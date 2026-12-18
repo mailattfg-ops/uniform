@@ -8,8 +8,9 @@ import { PageActionsMenu } from '@/components/ui/PageActionsMenu';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
 import { 
   Plus, Compass, MapPin, Phone, Mail, User, ShieldCheck, 
-  ExternalLink, Building2, ArrowRight, Clock, Snowflake
+  ExternalLink, Building2, ArrowRight, Clock, Snowflake, Globe
 } from 'lucide-react';
+import { SectorManagementModal } from '@/components/entities/SectorManagementModal';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
 import { formatDate, formatContactPerson, formatPhoneNumber } from '@/lib/formatters';
@@ -47,6 +48,7 @@ export default function FeedsRegistryPage() {
 
   // Modal States
   const [isAddingFeed, setIsAddingFeed] = useState(false);
+  const [isSectorModalOpen, setIsSectorModalOpen] = useState(false);
   const [editingFeed, setEditingFeed] = useState<Lead | null>(null);
   const [viewingLead, setViewingLead] = useState<Lead | null>(null);
   const [feedOutcomeLead, setFeedOutcomeLead] = useState<Lead | null>(null);
@@ -651,6 +653,13 @@ export default function FeedsRegistryPage() {
             printLabel="Print Feeds"
             onUserReport={() => userReportTriggerRef.current?.()}
             userReportLabel="My Report"
+            extraActions={[
+              {
+                label: 'Sector Management',
+                icon: <Globe size={15} className="text-[#9E1B1D] shrink-0" />,
+                onClick: () => setIsSectorModalOpen(true),
+              },
+            ]}
           />
         </div>
       </div>
@@ -869,6 +878,12 @@ export default function FeedsRegistryPage() {
         onConfirm={handleDeleteFeed}
         onCancel={() => setDeleteConfirm({ isOpen: false, id: null })}
         variant="danger"
+      />
+
+      <SectorManagementModal
+        isOpen={isSectorModalOpen}
+        onClose={() => setIsSectorModalOpen(false)}
+        onSaved={fetchData}
       />
     </div>
   );

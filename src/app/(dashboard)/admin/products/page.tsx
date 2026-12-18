@@ -2918,7 +2918,7 @@ export default function ProductManagement() {
   const columns: Column<Product>[] = [
     {
       header: 'Art No.',
-      className: 'whitespace-nowrap !px-2 w-px text-center align-middle',
+      className: 'whitespace-nowrap px-5 min-w-[140px] w-[150px] text-center align-middle',
       accessor: (p) => (
         <div className="flex items-center justify-center">
           <span className="text-sm font-mono font-black text-[#9E1B1D] whitespace-nowrap">

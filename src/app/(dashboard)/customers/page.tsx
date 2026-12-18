@@ -22,8 +22,10 @@ import {
   Search,
   ReceiptText,
   Printer,
-  MapPin
+  MapPin,
+  Globe
 } from 'lucide-react';
+import { SectorManagementModal } from '@/components/entities/SectorManagementModal';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
 import { showLoginEmailResult } from '@/lib/receiptToast';
@@ -464,6 +466,7 @@ export default function CustomersRegistry() {
   const [industries, setIndustries] = useState<Industry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isAdding, setIsAdding] = useState(false);
+  const [isSectorModalOpen, setIsSectorModalOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   
   // Filters
@@ -1300,6 +1303,13 @@ export default function CustomersRegistry() {
             printLabel="Print Customers"
             onUserReport={() => userReportTriggerRef.current?.()}
             userReportLabel="My Report"
+            extraActions={[
+              {
+                label: 'Sector Management',
+                icon: <Globe size={15} className="text-[#9E1B1D] shrink-0" />,
+                onClick: () => setIsSectorModalOpen(true),
+              },
+            ]}
           />
         </div>
       </div>
@@ -1384,6 +1394,13 @@ export default function CustomersRegistry() {
         onConfirm={handleConfirmedDelete}
         onCancel={() => setDeleteConfirm({ isOpen: false, id: null })}
         variant="danger"
+      />
+
+      {/* Generated Credentials Modal */}
+      <SectorManagementModal
+        isOpen={isSectorModalOpen}
+        onClose={() => setIsSectorModalOpen(false)}
+        onSaved={fetchData}
       />
 
       {/* Generated Credentials Modal */}

@@ -9,8 +9,9 @@ import { DateRangeFilter, DateFilterValue, matchesDateFilter } from '@/component
 import { formatDate, formatContactPerson, formatPhoneNumber } from '@/lib/formatters';
 import { 
   Phone, User, ExternalLink, Eye, Sparkles, Clock, CheckCircle2, FileText, Calendar,
-  MoreVertical, Send, Check, ShieldCheck, Lock, Edit3, MessageSquare, AlertCircle, X, ChevronRight, Loader2, Snowflake
+  MoreVertical, Send, Check, ShieldCheck, Lock, Edit3, MessageSquare, AlertCircle, X, ChevronRight, Loader2, Snowflake, Globe
 } from 'lucide-react';
+import { SectorManagementModal } from '@/components/entities/SectorManagementModal';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
 import { ContactPhoneLink } from '@/components/ui/ContactPhoneLink';
@@ -60,6 +61,7 @@ export default function DealsRegistryPage() {
   const [corpApprovalQuotation, setCorpApprovalQuotation] = useState<any | null>(null);
 
   const [currentUser, setCurrentUser] = useState<any>(null);
+  const [isSectorModalOpen, setIsSectorModalOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -862,6 +864,13 @@ export default function DealsRegistryPage() {
             printLabel="Print Deals"
             onUserReport={() => userReportTriggerRef.current?.()}
             userReportLabel="My Report"
+            extraActions={[
+              {
+                label: 'Sector Management',
+                icon: <Globe size={15} className="text-[#9E1B1D] shrink-0" />,
+                onClick: () => setIsSectorModalOpen(true),
+              },
+            ]}
           />
         </div>
       </div>
@@ -1011,6 +1020,11 @@ export default function DealsRegistryPage() {
       )}
 
       {/* Sales Order Item Remarks Modal (Editable or Read-Only) */}
+      <SectorManagementModal
+        isOpen={isSectorModalOpen}
+        onClose={() => setIsSectorModalOpen(false)}
+        onSaved={fetchData}
+      />
       {remarksModalDeal && (
         <DealItemRemarksModal
           isOpen={true}

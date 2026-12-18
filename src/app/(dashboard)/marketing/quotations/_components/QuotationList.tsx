@@ -537,8 +537,8 @@ export default function QuotationList({
           );
         } else if (q.status === 'Revision Requested') {
           badge = (
-            <span className="px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider border bg-purple-50 text-purple-700 border-purple-200 flex items-center justify-center gap-1 shadow-2xs">
-              <RotateCcw size={10} className="shrink-0 text-purple-600" />
+            <span className="px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider border bg-red-100 text-red-700 border-red-300 flex items-center justify-center gap-1 shadow-2xs">
+              <RotateCcw size={10} className="shrink-0 text-red-600" />
               Revision Requested
             </span>
           );
@@ -850,6 +850,11 @@ export default function QuotationList({
         isLoading={isLoading}
         searchPlaceholder="Search"
         onRowClick={(q) => onViewDetails(q)}
+        rowClassName={(q) =>
+          q.status === 'Revision Requested'
+            ? 'bg-red-50/90 hover:bg-red-100/80 border-l-4 border-l-red-600'
+            : undefined
+        }
         onPrint={handlePrintQuotations}
         hideTablePrint={true}
         printTriggerRef={printTriggerRef}

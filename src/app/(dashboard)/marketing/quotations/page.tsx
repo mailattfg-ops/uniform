@@ -7,7 +7,8 @@ import { PageActionsMenu } from '@/components/ui/PageActionsMenu';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
-import { Plus, ArrowLeft } from 'lucide-react';
+import { Plus, ArrowLeft, Globe } from 'lucide-react';
+import { SectorManagementModal } from '@/components/entities/SectorManagementModal';
 
 import QuotationList from './_components/QuotationList';
 import QuotationDetails from './_components/QuotationDetails';
@@ -284,6 +285,7 @@ export default function QuotationsPage() {
   const [bmApproveCandidate, setBmApproveCandidate] = useState<Quotation | null>(null);
   const [bmRejectCandidate, setBmRejectCandidate] = useState<Quotation | null>(null);
   const [isRejecting, setIsRejecting] = useState(false);
+  const [isSectorModalOpen, setIsSectorModalOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [editingQuotationId, setEditingQuotationId] = useState<number | null>(null);
   const [isRevisionMode, setIsRevisionMode] = useState<boolean>(false);
@@ -787,6 +789,13 @@ export default function QuotationsPage() {
               printLabel="Print Quotations"
               onUserReport={() => userReportTriggerRef.current?.()}
               userReportLabel="My Report"
+              extraActions={[
+                {
+                  label: 'Sector Management',
+                  icon: <Globe size={15} className="text-[#9E1B1D] shrink-0" />,
+                  onClick: () => setIsSectorModalOpen(true),
+                },
+              ]}
             />
           </div>
         ) : (
@@ -967,6 +976,12 @@ export default function QuotationsPage() {
           companySettings={null}
         />
       )}
+
+      <SectorManagementModal
+        isOpen={isSectorModalOpen}
+        onClose={() => setIsSectorModalOpen(false)}
+        onSaved={fetchQuotations}
+      />
     </div>
   );
 }
