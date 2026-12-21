@@ -14,6 +14,7 @@ import {
   ShoppingBag, Search, ChevronDown, Calendar, MessageSquare, Award, Globe
 } from 'lucide-react';
 import { SectorManagementModal } from '@/components/entities/SectorManagementModal';
+import { BranchZoneManagementModal } from '@/components/entities/BranchZoneManagementModal';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
 import { showLoginEmailResult } from '@/lib/receiptToast';
@@ -268,6 +269,7 @@ export default function LeadsRegistryPage() {
   // Modals
   const [isAddingLead, setIsAddingLead] = useState(false);
   const [isSectorModalOpen, setIsSectorModalOpen] = useState(false);
+  const [isBranchZoneModalOpen, setIsBranchZoneModalOpen] = useState(false);
   const [isAddingFeed, setIsAddingFeed] = useState(false);
   const [editingLead, setEditingLead] = useState<Lead | null>(null);
   const [prefillFeedData, setPrefillFeedData] = useState<Partial<Lead> | null>(null);
@@ -655,12 +657,13 @@ export default function LeadsRegistryPage() {
         const bId = String(l.branch_id || l.employees?.branch_id || '');
         if (bId !== String(currentUser.branchId)) return false;
       } else if (selectedBranch !== 'ALL') {
-        if (selectedBranch === 'HQ') {
-          const isHq = !l.branch_id || l.origin === 'HQ';
-          if (!isHq) return false;
-        } else {
-          const bId = String(l.branch_id || l.employees?.branch_id || '');
-          if (bId !== selectedBranch) return false;
+        const selBranchObj = branches.find(b => String(b.id) === selectedBranch);
+        const isSelHq = selBranchObj && ((selBranchObj as any).is_hq || String((selBranchObj as any).tier || '').toLowerCase() === 'corporate' || String(selBranchObj.name || '').toLowerCase().includes('headquarters'));
+        const bId = String(l.branch_id || l.employees?.branch_id || '');
+        if (isSelHq) {
+          if (bId !== selectedBranch && l.branch_id && l.origin !== 'HQ') return false;
+        } else if (bId !== selectedBranch) {
+          return false;
         }
       }
       // 2. Zone filter
@@ -1241,6 +1244,11 @@ export default function LeadsRegistryPage() {
                 icon: <Globe size={15} className="text-[#9E1B1D] shrink-0" />,
                 onClick: () => setIsSectorModalOpen(true),
               },
+              {
+                label: 'Branch & Zone Management',
+                icon: <Building2 size={15} className="text-[#9E1B1D] shrink-0" />,
+                onClick: () => setIsBranchZoneModalOpen(true),
+              },
             ]}
           />
         </div>
@@ -1314,18 +1322,17 @@ export default function LeadsRegistryPage() {
                   setSelectedBranch(val);
                   setSelectedZone('ALL');
                 }}
-                options={[
-                  {
-                    label: 'Headquarters (HQ Central)',
-                    value: 'HQ',
-                    badge: leads.filter(l => !l.branch_id || l.origin === 'HQ').length
-                  },
-                  ...branches.map((b) => ({
+                options={branches.map((b) => {
+                  const isHqB = (b as any).is_hq || String((b as any).tier || '').toLowerCase() === 'corporate' || String(b.name || '').toLowerCase().includes('headquarters');
+                  return {
                     label: b.name,
                     value: String(b.id),
-                    badge: leads.filter(l => String(l.branch_id || l.employees?.branch_id || '') === String(b.id)).length
-                  }))
-                ]}
+                    badge: leads.filter(l => {
+                      const bId = String(l.branch_id || l.employees?.branch_id || '');
+                      return isHqB ? (bId === String(b.id) || !l.branch_id || l.origin === 'HQ') : bId === String(b.id);
+                    }).length
+                  };
+                })}
               />
             )}
 
@@ -1565,6 +1572,12 @@ export default function LeadsRegistryPage() {
       <SectorManagementModal
         isOpen={isSectorModalOpen}
         onClose={() => setIsSectorModalOpen(false)}
+        onSaved={fetchData}
+      />
+
+      <BranchZoneManagementModal
+        isOpen={isBranchZoneModalOpen}
+        onClose={() => setIsBranchZoneModalOpen(false)}
         onSaved={fetchData}
       />
     </div>

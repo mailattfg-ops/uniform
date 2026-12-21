@@ -467,6 +467,13 @@ export default function CartonPackingModal({
           <div className="flex items-center gap-2">
             <button
               type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200 text-xs font-bold text-zinc-600 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
               onClick={handlePrintSlip}
               disabled={loading || cartons.length === 0}
               className="px-4 py-2 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200 text-xs font-black uppercase tracking-wider text-zinc-700 flex items-center gap-1.5 cursor-pointer"

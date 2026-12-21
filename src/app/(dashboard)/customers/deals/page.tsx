@@ -9,9 +9,10 @@ import { DateRangeFilter, DateFilterValue, matchesDateFilter } from '@/component
 import { formatDate, formatContactPerson, formatPhoneNumber } from '@/lib/formatters';
 import { 
   Phone, User, ExternalLink, Eye, Sparkles, Clock, CheckCircle2, FileText, Calendar,
-  MoreVertical, Send, Check, ShieldCheck, Lock, Edit3, MessageSquare, AlertCircle, X, ChevronRight, Loader2, Snowflake, Globe
+  MoreVertical, Send, Check, ShieldCheck, Lock, Edit3, MessageSquare, AlertCircle, X, ChevronRight, Loader2, Snowflake, Globe, Building2
 } from 'lucide-react';
 import { SectorManagementModal } from '@/components/entities/SectorManagementModal';
+import { BranchZoneManagementModal } from '@/components/entities/BranchZoneManagementModal';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
 import { ContactPhoneLink } from '@/components/ui/ContactPhoneLink';
@@ -62,6 +63,7 @@ export default function DealsRegistryPage() {
 
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [isSectorModalOpen, setIsSectorModalOpen] = useState(false);
+  const [isBranchZoneModalOpen, setIsBranchZoneModalOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -870,6 +872,11 @@ export default function DealsRegistryPage() {
                 icon: <Globe size={15} className="text-[#9E1B1D] shrink-0" />,
                 onClick: () => setIsSectorModalOpen(true),
               },
+              {
+                label: 'Branch & Zone Management',
+                icon: <Building2 size={15} className="text-[#9E1B1D] shrink-0" />,
+                onClick: () => setIsBranchZoneModalOpen(true),
+              },
             ]}
           />
         </div>
@@ -1023,6 +1030,12 @@ export default function DealsRegistryPage() {
       <SectorManagementModal
         isOpen={isSectorModalOpen}
         onClose={() => setIsSectorModalOpen(false)}
+        onSaved={fetchData}
+      />
+
+      <BranchZoneManagementModal
+        isOpen={isBranchZoneModalOpen}
+        onClose={() => setIsBranchZoneModalOpen(false)}
         onSaved={fetchData}
       />
       {remarksModalDeal && (

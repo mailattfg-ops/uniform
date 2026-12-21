@@ -312,6 +312,17 @@ export const SectorManagementModal: React.FC<SectorManagementModalProps> = ({
               ))
             )}
           </div>
+
+          <div className="px-6 py-3.5 border-t border-zinc-100 bg-zinc-50/70 flex items-center justify-end shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              className="h-9 px-5 rounded-xl text-xs font-bold cursor-pointer"
+            >
+              Close
+            </Button>
+          </div>
         </div>
       </div>
 

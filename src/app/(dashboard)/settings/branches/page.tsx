@@ -34,7 +34,7 @@ export default function BranchesPage() {
   const fetchBranches = async () => {
     try {
       setLoading(true);
-      const res = await api.get('/branches');
+      const res = await api.get('/branches?include_factories=true');
       setBranches(res.data || []);
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Failed to fetch branches');

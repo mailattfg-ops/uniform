@@ -97,42 +97,75 @@ export default function WizardStep1({
           />
         </div>
 
-        {setProjectStartDate && (
-          <div className="space-y-2">
-            <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">
-              Project / Quotation Date
-            </label>
-            <Input
-              type="date"
-              value={projectStartDate}
-              onChange={(e) => setProjectStartDate(e.target.value)}
-            />
-          </div>
-        )}
-
-        {setDeliveryDate && (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">
-                Expected Delivery Date
+        <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+          {setProjectStartDate && (
+            <div className="lg:col-span-3 space-y-2">
+              <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900 block truncate">
+                Project / Quotation Date
               </label>
-              <button
-                type="button"
-                onClick={() =>
-                  window.dispatchEvent(new CustomEvent('open-global-side-dock', { detail: { tab: 'tasks' } }))
-                }
-                className="text-[9px] font-bold text-[#C82A2B] hover:underline flex items-center gap-1 cursor-pointer"
-              >
-                <Calendar size={11} /> Check Schedule Registry
-              </button>
+              <Input
+                type="date"
+                value={projectStartDate}
+                onChange={(e) => setProjectStartDate(e.target.value)}
+              />
             </div>
-            <Input
-              type="date"
-              value={deliveryDate}
-              onChange={(e) => setDeliveryDate(e.target.value)}
+          )}
+
+          {setDeliveryDate && (
+            <div className="lg:col-span-4 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900 truncate">
+                  Expected Delivery Date
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    window.dispatchEvent(new CustomEvent('open-global-side-dock', { detail: { tab: 'tasks' } }))
+                  }
+                  className="text-[9px] font-bold text-[#C82A2B] hover:underline flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Calendar size={11} /> Check Schedule Registry
+                </button>
+              </div>
+              <Input
+                type="date"
+                value={deliveryDate}
+                onChange={(e) => setDeliveryDate(e.target.value)}
+              />
+            </div>
+          )}
+
+          <div className="lg:col-span-2 space-y-2">
+            <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900 block truncate">
+              Sales Channel
+            </label>
+            <Select
+              options={[
+                { label: 'Retail', value: 'RETAIL' },
+                { label: 'Wholesale', value: 'WHOLESALE' },
+              ]}
+              value={salesType || 'RETAIL'}
+              onChange={(val) => setSalesType(String(val || 'RETAIL'))}
+              placeholder="Select Sales Channel..."
             />
           </div>
-        )}
+
+          <div className="lg:col-span-3 space-y-2">
+            <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900 block truncate">
+              Customer Category
+            </label>
+            <Select
+              options={[
+                { label: 'Direct', value: 'DIRECT' },
+                { label: 'Best', value: 'BEST' },
+                { label: 'Agent', value: 'AGENT' },
+              ]}
+              value={customerType || 'DIRECT'}
+              onChange={(val) => setCustomerType(String(val || 'DIRECT'))}
+              placeholder="Select Customer Category..."
+            />
+          </div>
+        </div>
 
         {projectStartDate && deliveryDate && (() => {
           const start = new Date(projectStartDate);
@@ -187,40 +220,7 @@ export default function WizardStep1({
           </div>
         )}
 
-        <div className="md:col-span-2 pt-1">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-xl">
-            <div className="space-y-2">
-              <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">
-                Sales Channel
-              </label>
-              <Select
-                options={[
-                  { label: 'Retail', value: 'RETAIL' },
-                  { label: 'Wholesale', value: 'WHOLESALE' },
-                ]}
-                value={salesType || 'RETAIL'}
-                onChange={(val) => setSalesType(String(val || 'RETAIL'))}
-                placeholder="Select Sales Channel..."
-              />
-            </div>
 
-            <div className="space-y-2">
-              <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">
-                Customer Category
-              </label>
-              <Select
-                options={[
-                  { label: 'Direct', value: 'DIRECT' },
-                  { label: 'Best', value: 'BEST' },
-                  { label: 'Agent', value: 'AGENT' },
-                ]}
-                value={customerType || 'DIRECT'}
-                onChange={(val) => setCustomerType(String(val || 'DIRECT'))}
-                placeholder="Select Customer Category..."
-              />
-            </div>
-          </div>
-        </div>
 
       </div>
 
