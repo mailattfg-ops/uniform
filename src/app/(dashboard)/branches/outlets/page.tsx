@@ -120,7 +120,7 @@ export default function BranchOutletsPage() {
     try {
       setLoading(true);
       const [resBranches, resUsers, resEmployees, resZones, resStaff] = await Promise.all([
-        api.get('/branches'),
+        api.get('/branches?include_factories=true'),
         api.get('/branches/users/all').catch(() => ({ data: [] })),
         api.get('/branches/employees/all').catch(() => api.get('/employees')).catch(() => ({ data: [] })),
         api.get('/zones').catch(() => ({ data: [] })),

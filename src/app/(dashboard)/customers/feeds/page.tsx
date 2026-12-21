@@ -11,6 +11,7 @@ import {
   ExternalLink, Building2, ArrowRight, Clock, Snowflake, Globe
 } from 'lucide-react';
 import { SectorManagementModal } from '@/components/entities/SectorManagementModal';
+import { BranchZoneManagementModal } from '@/components/entities/BranchZoneManagementModal';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
 import { formatDate, formatContactPerson, formatPhoneNumber } from '@/lib/formatters';
@@ -49,6 +50,7 @@ export default function FeedsRegistryPage() {
   // Modal States
   const [isAddingFeed, setIsAddingFeed] = useState(false);
   const [isSectorModalOpen, setIsSectorModalOpen] = useState(false);
+  const [isBranchZoneModalOpen, setIsBranchZoneModalOpen] = useState(false);
   const [editingFeed, setEditingFeed] = useState<Lead | null>(null);
   const [viewingLead, setViewingLead] = useState<Lead | null>(null);
   const [feedOutcomeLead, setFeedOutcomeLead] = useState<Lead | null>(null);
@@ -225,12 +227,13 @@ export default function FeedsRegistryPage() {
         const bId = String(l.branch_id || l.employees?.branch_id || '');
         if (bId !== String(currentUser.branchId)) return false;
       } else if (selectedBranch !== 'ALL') {
-        if (selectedBranch === 'HQ') {
-          const isHq = !l.branch_id || l.origin === 'HQ';
-          if (!isHq) return false;
-        } else {
-          const bId = String(l.branch_id || l.employees?.branch_id || '');
-          if (bId !== selectedBranch) return false;
+        const selBranchObj = branches.find(b => String(b.id) === selectedBranch);
+        const isSelHq = selBranchObj && ((selBranchObj as any).is_hq || String((selBranchObj as any).tier || '').toLowerCase() === 'corporate' || String(selBranchObj.name || '').toLowerCase().includes('headquarters'));
+        const bId = String(l.branch_id || l.employees?.branch_id || '');
+        if (isSelHq) {
+          if (bId !== selectedBranch && l.branch_id && l.origin !== 'HQ') return false;
+        } else if (bId !== selectedBranch) {
+          return false;
         }
       }
       // 3. Zone filter
@@ -339,9 +342,7 @@ export default function FeedsRegistryPage() {
 
     const activeBranchName = selectedBranch === 'ALL'
       ? 'All Branches'
-      : selectedBranch === 'HQ'
-        ? 'Headquarters (HQ Central)'
-        : branches.find(b => String(b.id) === selectedBranch)?.name || `Branch #${selectedBranch}`;
+      : branches.find(b => String(b.id) === selectedBranch)?.name || `Branch #${selectedBranch}`;
 
     const rowsHtml = dataToPrint.map((l, idx) => {
       const zoneName = l.zones?.name || zones.find(z => z.id === l.zone_id)?.name;
@@ -659,6 +660,11 @@ export default function FeedsRegistryPage() {
                 icon: <Globe size={15} className="text-[#9E1B1D] shrink-0" />,
                 onClick: () => setIsSectorModalOpen(true),
               },
+              {
+                label: 'Branch & Zone Management',
+                icon: <Building2 size={15} className="text-[#9E1B1D] shrink-0" />,
+                onClick: () => setIsBranchZoneModalOpen(true),
+              },
             ]}
           />
         </div>
@@ -707,18 +713,17 @@ export default function FeedsRegistryPage() {
                   setSelectedBranch(val);
                   setSelectedZone('ALL');
                 }}
-                options={[
-                  {
-                    label: 'Headquarters (HQ Central)',
-                    value: 'HQ',
-                    badge: feedsList.filter(l => !l.branch_id || l.origin === 'HQ').length
-                  },
-                  ...branches.map((b) => ({
+                options={branches.map((b) => {
+                  const isHqB = (b as any).is_hq || String((b as any).tier || '').toLowerCase() === 'corporate' || String(b.name || '').toLowerCase().includes('headquarters');
+                  return {
                     label: b.name,
                     value: String(b.id),
-                    badge: feedsList.filter(l => String(l.branch_id || l.employees?.branch_id || '') === String(b.id)).length
-                  }))
-                ]}
+                    badge: feedsList.filter(l => {
+                      const bId = String(l.branch_id || l.employees?.branch_id || '');
+                      return isHqB ? (bId === String(b.id) || !l.branch_id || l.origin === 'HQ') : bId === String(b.id);
+                    }).length
+                  };
+                })}
               />
             )}
 
@@ -883,6 +888,12 @@ export default function FeedsRegistryPage() {
       <SectorManagementModal
         isOpen={isSectorModalOpen}
         onClose={() => setIsSectorModalOpen(false)}
+        onSaved={fetchData}
+      />
+
+      <BranchZoneManagementModal
+        isOpen={isBranchZoneModalOpen}
+        onClose={() => setIsBranchZoneModalOpen(false)}
         onSaved={fetchData}
       />
     </div>

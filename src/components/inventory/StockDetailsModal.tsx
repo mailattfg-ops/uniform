@@ -515,6 +515,16 @@ export const StockDetailsModal: React.FC<StockDetailsModalProps> = ({
               </div>
             )}
           </div>
+
+          <div className="px-6 py-3.5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-end shrink-0">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer transition-colors"
+            >
+              Close
+            </button>
+          </div>
         </div>
       </div>
     </div>

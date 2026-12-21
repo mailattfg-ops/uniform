@@ -293,7 +293,6 @@ export default function ChartOfAccountsPage() {
     userMeta.isHq || !userMeta.branchId ? 'all' : String(userMeta.branchId)
   );
   const [loading, setLoading] = useState(true);
-  const [statementFilter, setStatementFilter] = useState<'ALL' | 'PL' | 'BS'>('ALL');
   const [search, setSearch] = useState('');
   const [collapsedNodes, setCollapsedNodes] = useState<Record<string, boolean>>({});
 
@@ -416,7 +415,6 @@ export default function ChartOfAccountsPage() {
     ];
 
     return statements
-      .filter((s) => statementFilter === 'ALL' || statementFilter === s.id)
       .map((stmt): TreeNode | null => {
         const catNodes: TreeNode[] = stmt.categories
           .map(({ cat, normal }): TreeNode | null => {
@@ -458,7 +456,7 @@ export default function ChartOfAccountsPage() {
         };
       })
       .filter((x): x is TreeNode => x !== null);
-  }, [heads, statementFilter, search]);
+  }, [heads, search]);
 
   const toggleNode = (key: string) => {
     setCollapsedNodes((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -806,27 +804,7 @@ export default function ChartOfAccountsPage() {
 
       {/* Filters */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
-          {[
-            { id: 'ALL', label: 'All Accounts' },
-            { id: 'PL', label: 'Profit & Loss A/c' },
-            { id: 'BS', label: 'Balance Sheet' },
-          ].map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setStatementFilter(t.id as any)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
-                statementFilter === t.id
-                  ? 'bg-slate-900 text-white border-slate-900'
-                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 w-full justify-between">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -973,12 +951,6 @@ export default function ChartOfAccountsPage() {
                                     </button>
                                   )}
                                   <span className="relative flex items-center justify-center w-5 h-full shrink-0">
-                                    {isExpanded && (
-                                      <span
-                                        aria-hidden="true"
-                                        className="absolute left-1/2 -translate-x-1/2 top-[calc(50%+8px)] bottom-[-8px] w-px bg-slate-300"
-                                      />
-                                    )}
                                     {isCollapsed ? (
                                       <Folder className="w-4 h-4 text-slate-500" />
                                     ) : (
