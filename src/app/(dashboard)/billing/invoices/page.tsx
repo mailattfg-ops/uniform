@@ -28,8 +28,10 @@ import {
   FileCheck,
   UserPlus,
   ArrowRightLeft,
+  Phone,
   X
 } from 'lucide-react';
+import { PhoneStockQuoteModal } from '@/components/documents/PhoneStockQuoteModal';
 import toast from '@/components/ui/toast';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -109,6 +111,30 @@ interface SalesOrderOption {
 
 export default function InvoicesPage() {
   const router = useRouter();
+  const [currentUser, setCurrentUser] = useState<any>(null);
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem('user');
+      if (stored) setCurrentUser(JSON.parse(stored));
+    } catch {}
+  }, []);
+
+  const isGlobalOrHq =
+    currentUser?.role === 'Admin' ||
+    currentUser?.role === 'Super Admin' ||
+    currentUser?.role === 'SuperAdmin' ||
+    currentUser?.permissions?.includes('all') ||
+    !currentUser?.branchId;
+
+  const canConvertProforma =
+    isGlobalOrHq ||
+    currentUser?.role === 'Branch Manager' ||
+    Boolean(currentUser?.permissions?.includes('manage_invoices')) ||
+    Boolean(currentUser?.permissions?.includes('manage_system'));
+
+  const canActOnBranch = (branchId?: number | null) =>
+    isGlobalOrHq || !branchId || Number(branchId) === Number(currentUser?.branchId);
+
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [orders, setOrders] = useState<SalesOrderOption[]>([]);
@@ -178,6 +204,7 @@ export default function InvoicesPage() {
   const [taxMasters, setTaxMasters] = useState<any[]>([]);
   const [isScanning, setIsScanning] = useState(false);
   const [isSubmittingRetail, setIsSubmittingRetail] = useState(false);
+  const [showPhoneQuoteModal, setShowPhoneQuoteModal] = useState(false);
 
   // Fetch all invoices
   const fetchInvoices = async () => {
@@ -506,6 +533,7 @@ export default function InvoicesPage() {
         customer_name: customerName,
         customer_type: customerType,
         sale_type: 'retail',
+        deduct_open_stock: true,
         is_tax_inclusive: isTaxInclusive,
         items: retailItems
       });
@@ -785,6 +813,13 @@ export default function InvoicesPage() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                onClick={() => setShowPhoneQuoteModal(true)}
+                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-black uppercase tracking-wider shadow-2xs transition cursor-pointer"
+              >
+                <Phone size={14} />
+                <span>Phone Stock Quote</span>
+              </button>
               <button
                 onClick={() => {
                   setCreateMode('retail');
@@ -1186,7 +1221,7 @@ export default function InvoicesPage() {
                       >
                         <Eye size={16} />
                       </button>
-                      {row.isManual && row.status !== 'Converted' && (
+                      {row.isManual && row.status !== 'Converted' && canConvertProforma && canActOnBranch(row.branch_id) && (
                         <button
                           type="button"
                           onClick={() => handleConvertProformaToTax(row.rawId)}
@@ -1634,6 +1669,21 @@ export default function InvoicesPage() {
           </div>
         </div>
       )}
+
+      {/* Phone / Direct In-Stock Quote & Dispatch Modal */}
+      <PhoneStockQuoteModal
+        isOpen={showPhoneQuoteModal}
+        onClose={() => setShowPhoneQuoteModal(false)}
+        onCreated={(doc, mode) => {
+          fetchInvoices();
+          if (mode === 'tax_invoice' && doc) {
+            setSelectedInvoiceForModal(doc);
+            setShowTaxInvoiceModal(true);
+          } else {
+            setActiveTab('proforma');
+          }
+        }}
+      />
 
       {/* ── 7. OFFICIAL GST TAX INVOICE MODAL (SAME STYLE AS PRO FORMA) ───── */}
       <TaxInvoiceModal

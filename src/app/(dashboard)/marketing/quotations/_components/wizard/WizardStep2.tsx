@@ -10,7 +10,7 @@ import { convertFabricMetersByWidth } from '../../_lib/fabricWidthConverter';
 import { formatFabricDisplayName } from '@/lib/fabricFormatter';
 import { formatSpecificationDisplay } from '@/lib/formatters';
 import { generateDefaultSizeMatrix, normalizeSize, getGarmentDimensions, parseDualSize, formatDualSize } from '@/lib/sizing';
-import { getItemKind, createBlankLine, getLineError, parseQty, ITEM_KIND_LABELS, newLocalId, formatProductDisplayName, formatSpecificationDisplayName, getLineDisplayView, normalizeBrandTier, BRAND_TIER_LABELS } from '../../_lib/itemLines';
+import { getItemKind, createBlankLine, getLineError, parseQty, ITEM_KIND_LABELS, newLocalId, formatProductDisplayName, formatSpecificationDisplayName, getLineDisplayView, normalizeBrandTier, BRAND_TIER_LABELS, resolveDeptGenderEntityCount } from '../../_lib/itemLines';
 import ItemLinesTable, { ItemLineView } from './ItemLinesTable';
 import ItemLineModal from './ItemLineModal';
 import SetFabricForm from './SetFabricForm';
@@ -2134,6 +2134,22 @@ export default function WizardStep2({
                         department_name: newDeptName
                       };
 
+                      const resolvedCount = resolveDeptGenderEntityCount(
+                        deptId,
+                        item.gender || '',
+                        orgDepartments,
+                        orgAnalysis?.entities || []
+                      );
+                      if (resolvedCount > 0) {
+                        deptUpdates.no_of_members = String(resolvedCount);
+                        if (item.qty_mode !== 'direct_products') {
+                          const sets = parseInt(item.no_of_sets || '2', 10) || 2;
+                          deptUpdates.quantity = String(resolvedCount * sets);
+                        } else {
+                          deptUpdates.quantity = String(resolvedCount);
+                        }
+                      }
+
                       // Re-evaluate measurement matrix meters/trims whenever department changes on an already-chosen product
                       if (!isAccessoryType && matchedProduct) {
                         const autoDefaults = getAutoProductDefaults({
@@ -2203,16 +2219,35 @@ export default function WizardStep2({
                   value={effectiveGender}
                   onChange={(e) => {
                     const nextGender = e.target.value;
+                    const resolvedCount = item.department_id
+                      ? resolveDeptGenderEntityCount(
+                          item.department_id,
+                          nextGender,
+                          orgDepartments,
+                          orgAnalysis?.entities || []
+                        )
+                      : 0;
+                    const qtyPatch: Partial<ManualItem> =
+                      resolvedCount > 0
+                        ? {
+                            no_of_members: String(resolvedCount),
+                            quantity:
+                              item.qty_mode !== 'direct_products'
+                                ? String(resolvedCount * (parseInt(item.no_of_sets || '2', 10) || 2))
+                                : String(resolvedCount),
+                          }
+                        : {};
                     if (isAccessoryType) {
-                      updateItem(index, { gender: nextGender });
+                      updateItem(index, { gender: nextGender, ...qtyPatch });
                       return;
                     }
                     // Clear item & specification if gender changes so cascade stays strictly scoped
                     const keepsCurrent = matchedProduct && nextGender && doesProductMatchGender(matchedProduct, nextGender);
                     if (keepsCurrent) {
-                      updateItem(index, { gender: nextGender });
+                      updateItem(index, { gender: nextGender, ...qtyPatch });
                     } else {
                       updateItem(index, {
+                        ...qtyPatch,
                         gender: nextGender,
                         selected_item_key: '',
                         product_type_id: '',
@@ -3901,6 +3936,8 @@ export default function WizardStep2({
               fabricsList={fabricsList}
               masterItems={masterItems}
               orgDepartments={orgDepartments}
+              orgEntities={orgAnalysis?.entities || []}
+              calculateFabricCost={calculateFabricCost}
               onPatch={patchLine}
             />
           )

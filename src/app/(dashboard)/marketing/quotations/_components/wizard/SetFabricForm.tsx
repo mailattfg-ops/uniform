@@ -4,7 +4,8 @@ import React, { useMemo } from 'react';
 import { Plus, Trash2, Scissors, Layers } from 'lucide-react';
 import type { ManualItem } from '../../page';
 import { formatFabricDisplayName } from '@/lib/fabricFormatter';
-import { formatProductDisplayName, parseQty } from '../../_lib/itemLines';
+import { formatProductDisplayName, parseQty, resolveDeptGenderEntityCount } from '../../_lib/itemLines';
+import { useArtGenders } from '@/lib/artGenders';
 
 export interface SetFabricAttachment {
   fabric_id: string;
@@ -30,6 +31,7 @@ export interface SetFabricComponent {
 export interface SetFabricData {
   set_qty: number;
   department_name?: string;
+  gender?: string;
   manual_set_price?: string;
   meters_per_set: number;
   total_meters: number;
@@ -49,6 +51,8 @@ interface SetFabricFormProps {
   fabricsList: any[];
   masterItems: any[];
   orgDepartments: any[];
+  orgEntities?: any[];
+  calculateFabricCost?: (fabricId: string, metersStr: string, fabricSamStr: string, productTypeId: string, itemBrandTier?: string) => number;
   onPatch: (index: number, changes: Partial<ManualItem>) => void;
 }
 
@@ -88,7 +92,8 @@ function computeSetSummary(
   components: SetFabricComponent[],
   setQty: number,
   departmentName: string,
-  manualSetPrice?: string
+  manualSetPrice?: string,
+  gender?: string
 ) {
   const fabricMap = new Map<string, { fabric_id: string; fabric_name: string; meters_per_set: number }>();
   let metersPerSet = 0;
@@ -151,6 +156,7 @@ function computeSetSummary(
   const set_fabric: SetFabricData = {
     set_qty: safeQty,
     department_name: departmentName || '',
+    gender: gender || '',
     manual_set_price: hasManual ? String(manualSetPrice) : '',
     meters_per_set: roundedMetersPerSet,
     total_meters,
@@ -168,8 +174,20 @@ export default function SetFabricForm({
   fabricsList,
   masterItems,
   orgDepartments,
+  orgEntities = [],
+  calculateFabricCost,
   onPatch,
 }: SetFabricFormProps) {
+  const { genders: artGenders } = useArtGenders();
+  const resolveFabricRate = (fab: any): number => {
+    if (!fab) return 0;
+    if (calculateFabricCost) {
+      const samVal = Number(fab.latest_sam) > 0 ? String(fab.latest_sam) : '6.777';
+      const calc = calculateFabricCost(String(fab.id), '1', samVal, '', undefined);
+      if (calc > 0) return Number(calc.toFixed(2));
+    }
+    return getFabricRate(fab);
+  };
   const readymadeProducts = useMemo(() => {
     return (allProducts || []).filter((p: any) => {
       const cat = String(p.category || '').toLowerCase();
@@ -196,19 +214,23 @@ export default function SetFabricForm({
   const components: SetFabricComponent[] = Array.isArray(sf.components) ? sf.components : [];
   const setQty = parseQty(item) || sf.set_qty || 1;
   const deptName = item.department_name || sf.department_name || '';
+  const selectedGender = item.gender || sf.gender || '';
 
   const commitUpdate = (
     nextComps: SetFabricComponent[],
     nextQty: number,
     nextDept: string,
     nextManualPrice?: string,
-    explicitName?: string
+    explicitName?: string,
+    nextGender?: string
   ) => {
+    const resolvedGender = nextGender !== undefined ? nextGender : selectedGender;
     const { set_fabric, effectivePrice } = computeSetSummary(
       nextComps,
       nextQty,
       nextDept,
-      nextManualPrice !== undefined ? nextManualPrice : sf.manual_set_price
+      nextManualPrice !== undefined ? nextManualPrice : sf.manual_set_price,
+      resolvedGender
     );
 
     const autoName =
@@ -227,6 +249,7 @@ export default function SetFabricForm({
       quantity: String(nextQty),
       price: String(effectivePrice),
       department_name: nextDept,
+      gender: resolvedGender,
       fabric_id: nextComps[0]?.fabric_id || '',
       size_breakdown: {
         ...(item.size_breakdown || {}),
@@ -246,7 +269,7 @@ export default function SetFabricForm({
         fabric_id: String(prod.attachment_fabric1_id),
         fabric_name: formatFabricDisplayName(f1) || 'Attachment Fabric 1',
         meters_per_piece: cons.att1,
-        rate_per_meter: getFabricRate(f1),
+        rate_per_meter: resolveFabricRate(f1),
       });
     }
     if (prod.attachment_fabric2_id && cons.att2 > 0) {
@@ -255,7 +278,7 @@ export default function SetFabricForm({
         fabric_id: String(prod.attachment_fabric2_id),
         fabric_name: formatFabricDisplayName(f2) || 'Attachment Fabric 2',
         meters_per_piece: cons.att2,
-        rate_per_meter: getFabricRate(f2),
+        rate_per_meter: resolveFabricRate(f2),
       });
     }
     return list;
@@ -300,10 +323,21 @@ export default function SetFabricForm({
       fabric_id: mainFabId,
       fabric_name: formatFabricDisplayName(mainFab) || '',
       meters_per_piece: cons.main,
-      rate_per_meter: getFabricRate(mainFab),
+      rate_per_meter: resolveFabricRate(mainFab),
       attachments: buildAttachmentsForProduct(prod, deptName),
     };
     commitUpdate(next, setQty, deptName);
+  };
+
+  const resolveSetQtyForDeptGender = (targetDeptLabel: string, targetGender: string): number | null => {
+    if (!targetDeptLabel) return null;
+    const matchedD = (orgDepartments || []).find((d: any) => {
+      const label = d.division ? `${d.name} (${d.division})` : d.name;
+      return label === targetDeptLabel || d.name === targetDeptLabel;
+    });
+    if (!matchedD) return null;
+    const cnt = resolveDeptGenderEntityCount(matchedD.id, targetGender, orgDepartments, orgEntities);
+    return cnt > 0 ? cnt : null;
   };
 
   const handleDepartmentChange = (nextDept: string) => {
@@ -318,7 +352,13 @@ export default function SetFabricForm({
         attachments: buildAttachmentsForProduct(prod, nextDept),
       };
     });
-    commitUpdate(next, setQty, nextDept);
+    const autoQty = resolveSetQtyForDeptGender(nextDept, selectedGender);
+    commitUpdate(next, autoQty ?? setQty, nextDept, undefined, undefined, selectedGender);
+  };
+
+  const handleGenderChange = (nextGender: string) => {
+    const autoQty = resolveSetQtyForDeptGender(deptName, nextGender);
+    commitUpdate(components, autoQty ?? setQty, deptName, undefined, undefined, nextGender);
   };
 
   const updateComponent = (compIdx: number, patch: Partial<SetFabricComponent>) => {
@@ -335,9 +375,9 @@ export default function SetFabricForm({
 
   return (
     <div className="space-y-4">
-      {/* Top Row: Set Title, Department/Class, Number of Sets */}
+      {/* Top Row: Set Title, Department/Class, Gender, Number of Sets */}
       <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 p-3.5 bg-zinc-50 rounded-2xl border border-zinc-200/80">
-        <div className="sm:col-span-5">
+        <div className="sm:col-span-4">
           <label className="text-[10px] font-black uppercase tracking-wider text-zinc-500 block mb-1">
             Set / Kit Title
           </label>
@@ -350,9 +390,9 @@ export default function SetFabricForm({
           />
         </div>
 
-        <div className="sm:col-span-4">
+        <div className="sm:col-span-3">
           <label className="text-[10px] font-black uppercase tracking-wider text-zinc-500 block mb-1">
-            Department / Class (Consumption)
+            Department / Class
           </label>
           <select
             value={deptName}
@@ -368,6 +408,24 @@ export default function SetFabricForm({
                 </option>
               );
             })}
+          </select>
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="text-[10px] font-black uppercase tracking-wider text-zinc-500 block mb-1">
+            Gender
+          </label>
+          <select
+            value={selectedGender}
+            onChange={(e) => handleGenderChange(e.target.value)}
+            className="w-full px-3 py-2 text-xs font-bold bg-white border border-zinc-200 rounded-xl focus:outline-none focus:border-[#C82A2B]"
+          >
+            <option value="">All / Unisex</option>
+            {artGenders.map((g) => (
+              <option key={g.id || g.name} value={g.name}>
+                {g.name}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -515,7 +573,7 @@ export default function SetFabricForm({
                           updateComponent(idx, {
                             fabric_id: String(e.target.value),
                             fabric_name: formatFabricDisplayName(fab) || '',
-                            rate_per_meter: fab ? getFabricRate(fab) : comp.rate_per_meter,
+                            rate_per_meter: fab ? resolveFabricRate(fab) : comp.rate_per_meter,
                           });
                         }}
                         className="w-full px-2.5 py-1 text-[11px] font-semibold bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-[#C82A2B]"
