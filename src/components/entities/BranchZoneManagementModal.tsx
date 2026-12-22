@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { Building2, MapPin, Plus, Edit2, Trash2, Search, X, Check, Loader2 } from 'lucide-react';
+import { Building2, MapPin, Plus, Edit2, Trash2, Search, X, Check, Loader2, ArrowUp, ArrowDown } from 'lucide-react';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
 import { Button } from '@/components/ui/Button';
@@ -130,6 +130,47 @@ export const BranchZoneManagementModal: React.FC<BranchZoneManagementModalProps>
     );
   }, [zones, searchQuery]);
 
+  const notifyDropdowns = () => {
+    onSaved?.();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('branches-zones-updated'));
+    }
+  };
+
+  const handleMoveBranch = async (idx: number, dir: -1 | 1) => {
+    const targetIdx = idx + dir;
+    if (targetIdx < 0 || targetIdx >= branches.length) return;
+    const prev = branches;
+    const next = [...branches];
+    const [moved] = next.splice(idx, 1);
+    next.splice(targetIdx, 0, moved);
+    setBranches(next);
+    try {
+      await api.put('/branches/reorder', { ordered_ids: next.map((b) => b.id) });
+      notifyDropdowns();
+    } catch (err: any) {
+      setBranches(prev);
+      toast.error(err.response?.data?.error || 'Failed to save branch order');
+    }
+  };
+
+  const handleMoveZone = async (idx: number, dir: -1 | 1) => {
+    const targetIdx = idx + dir;
+    if (targetIdx < 0 || targetIdx >= zones.length) return;
+    const prev = zones;
+    const next = [...zones];
+    const [moved] = next.splice(idx, 1);
+    next.splice(targetIdx, 0, moved);
+    setZones(next);
+    try {
+      await api.put('/zones/reorder', { ordered_ids: next.map((z) => z.id) });
+      notifyDropdowns();
+    } catch (err: any) {
+      setZones(prev);
+      toast.error(err.response?.data?.error || 'Failed to save zone order');
+    }
+  };
+
   const handleSaveBranch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!bName.trim()) {
@@ -155,7 +196,7 @@ export const BranchZoneManagementModal: React.FC<BranchZoneManagementModalProps>
       }
       resetBranchForm();
       await fetchData();
-      onSaved?.();
+      notifyDropdowns();
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Failed to save branch', { id: loadingToast });
     } finally {
@@ -190,7 +231,7 @@ export const BranchZoneManagementModal: React.FC<BranchZoneManagementModalProps>
       }
       resetZoneForm();
       await fetchData();
-      onSaved?.();
+      notifyDropdowns();
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Failed to save zone', { id: loadingToast });
     } finally {
@@ -207,7 +248,7 @@ export const BranchZoneManagementModal: React.FC<BranchZoneManagementModalProps>
       setDeleteZoneCandidate(null);
       if (editingZone?.id === deleteZoneCandidate.id) resetZoneForm();
       await fetchData();
-      onSaved?.();
+      notifyDropdowns();
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Failed to delete zone', { id: loadingToast });
     }
@@ -472,7 +513,7 @@ export const BranchZoneManagementModal: React.FC<BranchZoneManagementModalProps>
                   No matching branches found.
                 </div>
               ) : (
-                filteredBranches.map((b) => (
+                filteredBranches.map((b, idx) => (
                   <div
                     key={b.id}
                     className={`flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border transition-all ${
@@ -481,41 +522,70 @@ export const BranchZoneManagementModal: React.FC<BranchZoneManagementModalProps>
                         : 'border-zinc-100 bg-zinc-50/50 hover:bg-white hover:border-zinc-200'
                     }`}
                   >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-black text-zinc-900 truncate">{b.name}</span>
-                        {b.code && (
-                          <span className="text-[10px] font-mono font-bold text-zinc-500 bg-zinc-100 px-1.5 py-0.5 rounded">
-                            {b.code}
-                          </span>
-                        )}
-                        {b.tier && (
-                          <span className="text-[10px] font-bold uppercase text-[#9E1B1D] bg-[#FFF1F1] px-1.5 py-0.5 rounded">
-                            {b.tier}
-                          </span>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-6 h-6 rounded-lg bg-zinc-100 border border-zinc-200 text-[10px] font-black text-zinc-600 flex items-center justify-center shrink-0">
+                        {idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-black text-zinc-900 truncate">{b.name}</span>
+                          {b.code && (
+                            <span className="text-[10px] font-mono font-bold text-zinc-500 bg-zinc-100 px-1.5 py-0.5 rounded">
+                              {b.code}
+                            </span>
+                          )}
+                          {b.tier && (
+                            <span className="text-[10px] font-bold uppercase text-[#9E1B1D] bg-[#FFF1F1] px-1.5 py-0.5 rounded">
+                              {b.tier}
+                            </span>
+                          )}
+                        </div>
+                        {(b.address || b.contact_number) && (
+                          <p className="text-[11px] font-semibold text-zinc-500 truncate mt-0.5">
+                            {[b.address, b.contact_number].filter(Boolean).join(' · ')}
+                          </p>
                         )}
                       </div>
-                      {(b.address || b.contact_number) && (
-                        <p className="text-[11px] font-semibold text-zinc-500 truncate mt-0.5">
-                          {[b.address, b.contact_number].filter(Boolean).join(' · ')}
-                        </p>
-                      )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingBranch(b);
-                        setBName(b.name || '');
-                        setBCode(b.code || '');
-                        setBTier(b.tier || 'Branch');
-                        setBPhone(b.contact_number || '');
-                        setBAddress(b.address || '');
-                      }}
-                      className="p-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-600 hover:text-zinc-900 transition-colors cursor-pointer shrink-0"
-                      title="Edit branch"
-                    >
-                      <Edit2 size={13} />
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {!searchQuery.trim() && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => handleMoveBranch(idx, -1)}
+                            className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-600 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                            title="Move up"
+                          >
+                            <ArrowUp size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === filteredBranches.length - 1}
+                            onClick={() => handleMoveBranch(idx, 1)}
+                            className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-600 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                            title="Move down"
+                          >
+                            <ArrowDown size={13} />
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingBranch(b);
+                          setBName(b.name || '');
+                          setBCode(b.code || '');
+                          setBTier(b.tier || 'Branch');
+                          setBPhone(b.contact_number || '');
+                          setBAddress(b.address || '');
+                        }}
+                        className="p-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-600 hover:text-zinc-900 transition-colors cursor-pointer shrink-0"
+                        title="Edit branch"
+                      >
+                        <Edit2 size={13} />
+                      </button>
+                    </div>
                   </div>
                 ))
               )
@@ -524,7 +594,7 @@ export const BranchZoneManagementModal: React.FC<BranchZoneManagementModalProps>
                 No matching zones found.
               </div>
             ) : (
-              filteredZones.map((z) => {
+              filteredZones.map((z, idx) => {
                 const branchName =
                   z.branches?.name ||
                   branches.find((b) => Number(b.id) === Number(z.branch_id))?.name ||
@@ -538,20 +608,47 @@ export const BranchZoneManagementModal: React.FC<BranchZoneManagementModalProps>
                         : 'border-zinc-100 bg-zinc-50/50 hover:bg-white hover:border-zinc-200'
                     }`}
                   >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-black text-zinc-900 truncate">{z.name}</span>
-                        <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">
-                          {branchName}
-                        </span>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-6 h-6 rounded-lg bg-zinc-100 border border-zinc-200 text-[10px] font-black text-zinc-600 flex items-center justify-center shrink-0">
+                        {idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-black text-zinc-900 truncate">{z.name}</span>
+                          <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">
+                            {branchName}
+                          </span>
+                        </div>
+                        {z.description && (
+                          <p className="text-[11px] font-semibold text-zinc-500 truncate mt-0.5">
+                            {z.description}
+                          </p>
+                        )}
                       </div>
-                      {z.description && (
-                        <p className="text-[11px] font-semibold text-zinc-500 truncate mt-0.5">
-                          {z.description}
-                        </p>
-                      )}
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
+                      {!searchQuery.trim() && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => handleMoveZone(idx, -1)}
+                            className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-600 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                            title="Move up"
+                          >
+                            <ArrowUp size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === filteredZones.length - 1}
+                            onClick={() => handleMoveZone(idx, 1)}
+                            className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-600 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                            title="Move down"
+                          >
+                            <ArrowDown size={13} />
+                          </button>
+                        </>
+                      )}
                       <button
                         type="button"
                         onClick={() => {

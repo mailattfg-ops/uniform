@@ -30,7 +30,8 @@ import {
   Sliders,
   TrendingUp,
   Mail,
-  Printer
+  Printer,
+  FileText
 } from 'lucide-react';
 
 interface Organization {
@@ -120,10 +121,9 @@ interface PrintOrderDetails extends Order {
 }
 
 export default function OrderPlacementPage() {
-  const [quotations, setQuotations] = useState<Quotation[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'awaiting' | 'all' | 'held' | 'pending' | 'active'>('awaiting');
+  const [activeTab, setActiveTab] = useState<'all' | 'held' | 'pending' | 'active'>('all');
   const [currentUser, setCurrentUser] = useState<any>(null);
 
   // Modal State for Placing Order
@@ -192,37 +192,40 @@ export default function OrderPlacementPage() {
     currentUser?.role === 'Branch Staff' ||
     Boolean(currentUser?.branchId);
 
+  const isGlobalOrHq =
+    currentUser?.role === 'Admin' ||
+    currentUser?.role === 'Super Admin' ||
+    currentUser?.role === 'SuperAdmin' ||
+    currentUser?.permissions?.includes('all') ||
+    !currentUser?.branchId;
+
+  const isBranchMatch = (order: Order) =>
+    isGlobalOrHq || !(order as any)?.branch_id || Number((order as any).branch_id) === Number(currentUser?.branchId);
+
+  const canConvertToProforma =
+    isGlobalOrHq ||
+    currentUser?.role === 'Branch Manager' ||
+    Boolean(currentUser?.permissions?.includes('manage_invoices')) ||
+    Boolean(currentUser?.permissions?.includes('manage_quotations')) ||
+    Boolean(currentUser?.permissions?.includes('manage_system'));
+
+  const canSubmitOrder =
+    isGlobalOrHq ||
+    currentUser?.role === 'Branch Manager' ||
+    Boolean(currentUser?.permissions?.includes('manage_quotations')) ||
+    Boolean(currentUser?.permissions?.includes('manage_system'));
+
   const fetchData = async () => {
     setIsLoading(true);
     try {
-      const [quotesRes, ordersRes] = await Promise.all([
-        api.get('/quotations'),
-        api.get('/orders')
-      ]);
-
-      const paidQuotes = quotesRes.data.filter(
-        (q: Quotation) => q.status === 'Approved' && parseFloat(q.paid_amount as any) > 0
-      );
-      setQuotations(paidQuotes);
+      const ordersRes = await api.get('/orders');
       setOrders(ordersRes.data || []);
     } catch (err: any) {
-      toast.error('Failed to load workflow data: ' + (err.response?.data?.error || err.message));
+      toast.error('Failed to load sales orders: ' + (err.response?.data?.error || err.message));
     } finally {
       setIsLoading(false);
     }
   };
-
-  // Filter: Quotations awaiting placement (strictly exclude quotes with existing orders)
-  const awaitingOrders = React.useMemo(() => {
-    return quotations.filter(q => {
-      const hasOrder = Boolean(
-        (q as any).orders?.id ||
-        (Array.isArray((q as any).orders) && (q as any).orders.length > 0) ||
-        orders.some(o => o.quotation_id === q.id)
-      );
-      return !hasOrder;
-    });
-  }, [quotations, orders]);
 
   // Tabbed datasets
   const heldOrders = React.useMemo(() => {
@@ -714,6 +717,23 @@ export default function OrderPlacementPage() {
     }
   ];
 
+  const handleCreateProformaFromOrder = async (orderId: number) => {
+    const loadingToast = toast.loading('Creating Proforma Invoice & committing stock...');
+    try {
+      const res = await api.post(`/orders/${orderId}/create-proforma`);
+      const pfNo = res.data?.proforma?.invoice_number || 'Proforma';
+      toast.success(
+        res.data?.created
+          ? `Proforma ${pfNo} created & stock moved to Committed!`
+          : `Proforma ${pfNo} already exists (stock committed).`,
+        { id: loadingToast }
+      );
+      fetchData();
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Failed to create proforma', { id: loadingToast });
+    }
+  };
+
   const orderColumns: Column<Order>[] = [
     {
       header: 'Order No',
@@ -774,7 +794,7 @@ export default function OrderPlacementPage() {
         return (
           <div className="flex items-center justify-end gap-1.5">
             {/* Branch Manager: Submit to Corporate */}
-            {canSubmit && (
+            {canSubmit && canSubmitOrder && isBranchMatch(item) && (
               <Button
                 variant="primary"
                 size="sm"
@@ -818,29 +838,47 @@ export default function OrderPlacementPage() {
               Label
             </Button>
 
+            {/* Create Proforma Invoice from Sales Order (moves stock to Committed) */}
+            {canConvertToProforma && isBranchMatch(item) && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => handleCreateProformaFromOrder(item.id)}
+                className="rounded-lg flex items-center gap-1 border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800 text-[10px] font-black tracking-wider h-7 px-2"
+                title="Create Proforma Invoice from Sales Order & Commit Stock"
+              >
+                <FileText size={11} />
+                Proforma
+              </Button>
+            )}
+
             {/* Carton & Per-Person Packet Packing */}
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setPackingOrderId(item.id)}
-              className="rounded-lg flex items-center gap-1 border-violet-200 bg-violet-50/70 hover:bg-violet-100 text-violet-800 text-[10px] font-black tracking-wider h-7 px-2"
-              title="Configure Carton Boxes & Per-Person Packets"
-            >
-              <Package size={11} />
-              Packing
-            </Button>
+            {isBranchMatch(item) && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setPackingOrderId(item.id)}
+                className="rounded-lg flex items-center gap-1 border-violet-200 bg-violet-50/70 hover:bg-violet-100 text-violet-800 text-[10px] font-black tracking-wider h-7 px-2"
+                title="Configure Carton Boxes & Per-Person Packets"
+              >
+                <Package size={11} />
+                Packing
+              </Button>
+            )}
 
             {/* PRD M5.7 Customer Notification Button */}
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => handleOpenNotifyModal(item)}
-              className="rounded-lg flex items-center gap-1 text-[10px] font-black tracking-wider text-[#9E1B1D] bg-[#FFF1F1] hover:bg-[#C82A2B]/10 border-[#C82A2B]/25 h-7 px-2"
-              title="Notify Customer of SO (PRD M5.7)"
-            >
-              <Mail size={11} />
-              Notify
-            </Button>
+            {isBranchMatch(item) && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => handleOpenNotifyModal(item)}
+                className="rounded-lg flex items-center gap-1 text-[10px] font-black tracking-wider text-[#9E1B1D] bg-[#FFF1F1] hover:bg-[#C82A2B]/10 border-[#C82A2B]/25 h-7 px-2"
+                title="Notify Customer of SO (PRD M5.7)"
+              >
+                <Mail size={11} />
+                Notify
+              </Button>
+            )}
 
             {/* Direct shortcut to Job Cards for active orders */}
             {(item.status === 'Corporate Accepted' || item.status === 'In Production') && (
@@ -868,7 +906,7 @@ export default function OrderPlacementPage() {
             Order Placement &amp; Corporate Approval
           </h1>
           <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#C82A2B] mt-1 opacity-70">
-            Branch Confirmation &gt; Corporate Triage Pipeline
+            Sales Orders Lifecycle · Branch Verification to Delivery
           </p>
         </div>
         <button
@@ -884,12 +922,12 @@ export default function OrderPlacementPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <Card variant="solid" className="p-6 rounded-3xl border border-zinc-100 flex items-center gap-4 bg-white shadow-sm">
           <div className="w-12 h-12 rounded-2xl bg-[#C82A2B]/10 flex items-center justify-center text-[#C82A2B]">
-            <Clock size={24} />
+            <Package size={24} />
           </div>
           <div>
-            <p className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider">Awaiting Placement</p>
-            <p className="text-xl font-black text-amber-600 mt-0.5">
-              {awaitingOrders.length} Quotations
+            <p className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider">All Sales Orders</p>
+            <p className="text-xl font-black text-zinc-900 mt-0.5">
+              {orders.length} Orders
             </p>
           </div>
         </Card>
@@ -935,18 +973,18 @@ export default function OrderPlacementPage() {
       <div className="flex bg-zinc-100/80 p-1.5 rounded-2xl border border-zinc-200/50 flex-wrap gap-1 w-fit">
         {!isHqApproverOnly && (
         <button
-          onClick={() => setActiveTab('awaiting')}
+          onClick={() => setActiveTab('all')}
           className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 ${
-            activeTab === 'awaiting'
+            activeTab === 'all'
               ? 'bg-[#9E1B1D] text-white shadow-md'
               : 'text-zinc-500 hover:text-zinc-800'
           }`}
         >
-          <span>Awaiting Placement</span>
+          <span>All Orders</span>
           <span className={`px-2 py-0.5 rounded-full text-[9px] font-mono ${
-            activeTab === 'awaiting' ? 'bg-white/20 text-white' : 'bg-zinc-200 text-zinc-700'
+            activeTab === 'all' ? 'bg-white/20 text-white' : 'bg-zinc-200 text-zinc-700'
           }`}>
-            {awaitingOrders.length}
+            {orders.length}
           </span>
         </button>
         )}
@@ -1002,51 +1040,22 @@ export default function OrderPlacementPage() {
           </span>
         </button>
         )}
-
-        {!isHqApproverOnly && (
-        <button
-          onClick={() => setActiveTab('all')}
-          className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 ${
-            activeTab === 'all'
-              ? 'bg-[#9E1B1D] text-white shadow-md'
-              : 'text-zinc-500 hover:text-zinc-800'
-          }`}
-        >
-          <span>All Orders</span>
-          <span className={`px-2 py-0.5 rounded-full text-[9px] font-mono ${
-            activeTab === 'all' ? 'bg-white/20 text-white' : 'bg-zinc-200 text-zinc-700'
-          }`}>
-            {orders.length}
-          </span>
-        </button>
-        )}
       </div>
 
       {/* Data Table */}
-      {activeTab === 'awaiting' ? (
-        <DataTable
-          columns={awaitingColumns}
-          data={awaitingOrders}
-          title="Quotations Awaiting Sales Order Conversion"
-          subtitle="Approved client quotations with registered payments ready to be placed in branch hold"
-          isLoading={isLoading}
-          searchPlaceholder="Search"
-        />
-      ) : (
-        <DataTable
-          columns={orderColumns}
-          data={displayedOrders}
-          title={
-            activeTab === 'held' ? 'Orders Held at Branch (Awaiting Corporate Submission)' :
-            activeTab === 'pending' ? 'Corporate Triage Queue (Approval Pending / Corporate Hold)' :
-            activeTab === 'active' ? 'Active Production & Fulfillment Orders' :
-            'Complete Sales Orders Registry'
-          }
-          subtitle="Real-time multi-tier order tracking with industrial barcode IDs and corporate decision audit"
-          isLoading={isLoading}
-          searchPlaceholder="Search"
-        />
-      )}
+      <DataTable
+        columns={orderColumns}
+        data={displayedOrders}
+        title={
+          activeTab === 'held' ? 'Orders Held at Branch (Awaiting Corporate Submission)' :
+          activeTab === 'pending' ? 'Corporate Triage Queue (Approval Pending / Corporate Hold)' :
+          activeTab === 'active' ? 'Active Production & Fulfillment Orders' :
+          'Complete Sales Orders Registry'
+        }
+        subtitle="Real-time multi-tier order tracking with industrial barcode IDs and corporate decision audit"
+        isLoading={isLoading}
+        searchPlaceholder="Search"
+      />
 
       {/* 1. Modal Dialog: Create Order / Place Order */}
       {isPlaceOrderModalOpen && selectedQuotation && (

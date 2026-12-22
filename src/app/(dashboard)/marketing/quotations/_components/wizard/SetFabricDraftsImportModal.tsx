@@ -169,6 +169,8 @@ interface SetFabricDraftsImportModalProps {
   departments?: Array<{ id: number | string; name: string }>;
   entities?: Array<{ id: number | string; department_id?: number | string | null; gender?: string | null }>;
   fabricsList: any[];
+  salesType?: string;
+  customerType?: string;
   onImportDrafts: (lines: ManualItem[], importedDraftIds: number[]) => void;
   onDraftsChanged?: () => void;
 }
@@ -181,6 +183,8 @@ export const SetFabricDraftsImportModal: React.FC<SetFabricDraftsImportModalProp
   departments = [],
   entities = [],
   fabricsList,
+  salesType = 'RETAIL',
+  customerType = 'DIRECT',
   onImportDrafts,
   onDraftsChanged,
 }) => {
@@ -458,6 +462,8 @@ export const SetFabricDraftsImportModal: React.FC<SetFabricDraftsImportModalProp
         organizationId={orgId}
         departments={departments}
         entities={entities}
+        salesType={salesType}
+        customerType={customerType}
         editingDraft={editingDraft}
         onSaved={(saved) => {
           fetchDrafts(saved?.id ? Number(saved.id) : undefined);

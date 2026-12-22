@@ -110,17 +110,24 @@ export default function QuotationList({
   const [dateFilter, setDateFilter] = useState<DateFilterValue>({ preset: 'ALL' });
 
   useEffect(() => {
-    Promise.all([
-      api.get('/branches').catch(() => ({ data: [] })),
-      api.get('/industries').catch(() => ({ data: [] })),
-      api.get('/zones').catch(() => ({ data: [] })),
-      api.get('/employees').catch(() => ({ data: [] }))
-    ]).then(([brRes, indRes, zoneRes, empRes]) => {
-      setBranches(brRes.data || []);
-      setIndustries(indRes.data || []);
-      setZones(zoneRes.data || []);
-      setEmployees(empRes.data || []);
-    });
+    const loadDropdownRefs = () => {
+      Promise.all([
+        api.get('/branches').catch(() => ({ data: [] })),
+        api.get('/industries').catch(() => ({ data: [] })),
+        api.get('/zones').catch(() => ({ data: [] })),
+        api.get('/employees').catch(() => ({ data: [] }))
+      ]).then(([brRes, indRes, zoneRes, empRes]) => {
+        setBranches(brRes.data || []);
+        setIndustries(indRes.data || []);
+        setZones(zoneRes.data || []);
+        setEmployees(empRes.data || []);
+      });
+    };
+    loadDropdownRefs();
+    window.addEventListener('branches-zones-updated', loadDropdownRefs);
+    return () => {
+      window.removeEventListener('branches-zones-updated', loadDropdownRefs);
+    };
   }, []);
 
   // Filter available zones by selected branch

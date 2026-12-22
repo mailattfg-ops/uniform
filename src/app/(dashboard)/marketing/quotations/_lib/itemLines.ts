@@ -462,3 +462,72 @@ export const formatSpecificationDisplayName = (
   }
   return '';
 };
+
+/**
+ * Resolve total entity count for a department (or division) + optional gender.
+ * Prioritizes the department's `expected_gender_counts` / `expected_count` entered at dept creation,
+ * falling back to registered `entities` matching that department and gender.
+ */
+export const resolveDeptGenderEntityCount = (
+  deptId: string | number | null | undefined,
+  gender: string | null | undefined,
+  orgDepartments: any[] = [],
+  orgEntities: any[] = [],
+  genderMatcher?: (entityGender: string | null | undefined, targetGender: string) => boolean
+): number => {
+  if (!deptId && !gender) return 0;
+  const deptIdStr = deptId ? String(deptId) : '';
+  const baseDeptId = deptIdStr ? deptIdStr.split('_')[0] : '';
+  const targetG = (gender || '').trim().toLowerCase();
+  const isUnisexOrAll = !targetG || targetG === 'unisex' || targetG === 'all' || targetG === '3';
+
+  const defaultMatchGender = (egRaw: string | null | undefined, tgRaw: string): boolean => {
+    if (genderMatcher) return genderMatcher(egRaw, tgRaw);
+    const eg = (egRaw || '').trim().toLowerCase();
+    const tg = tgRaw.trim().toLowerCase();
+    if (!tg || tg === 'unisex' || tg === 'all' || tg === '3') return true;
+    if (eg === tg) return true;
+    if ((tg === 'boys' || tg === 'boy' || tg === 'male' || tg === 'm' || tg === 'men' || tg === '1') &&
+        (eg === 'boys' || eg === 'boy' || eg === 'male' || eg === 'm' || eg === 'men' || eg === '1')) return true;
+    if ((tg === 'girls' || tg === 'girl' || tg === 'female' || tg === 'f' || tg === 'women' || tg === '2') &&
+        (eg === 'girls' || eg === 'girl' || eg === 'female' || eg === 'f' || eg === 'women' || eg === '2')) return true;
+    return false;
+  };
+
+  if (deptIdStr) {
+    const matchedDept = (orgDepartments || []).find(
+      (d: any) => String(d.id) === deptIdStr || String(d.id).split('_')[0] === baseDeptId
+    );
+    if (matchedDept) {
+      const gMap = matchedDept.expected_gender_counts;
+      if (gMap && typeof gMap === 'object' && Object.keys(gMap).length > 0) {
+        if (isUnisexOrAll) {
+          const gSum = Object.values(gMap).reduce((s: number, v: any) => s + Math.max(0, Number(v || 0)), 0);
+          if (gSum > 0) return gSum;
+        } else {
+          const matchedSum = Object.entries(gMap)
+            .filter(([k]) => defaultMatchGender(k, gender || ''))
+            .reduce((s: number, [, v]: [string, any]) => s + Math.max(0, Number(v || 0)), 0);
+          if (matchedSum > 0) return matchedSum;
+        }
+      }
+      const expTotal = Number(matchedDept.expected_count || 0);
+      if (expTotal > 0 && isUnisexOrAll) return expTotal;
+    }
+
+    // Fallback to registered entities for this department + gender
+    const matchedEntities = (orgEntities || []).filter((e: any) => {
+      const eDept = e.department_id != null ? String(e.department_id) : '';
+      const deptMatch = eDept === deptIdStr || (baseDeptId && eDept.split('_')[0] === baseDeptId);
+      return deptMatch && (isUnisexOrAll || defaultMatchGender(e.gender, gender || ''));
+    });
+    if (matchedEntities.length > 0) return matchedEntities.length;
+
+    // Last fallback to department's total expected_count if gender-specific wasn't set
+    if (matchedDept && Number(matchedDept.expected_count || 0) > 0) {
+      return Number(matchedDept.expected_count);
+    }
+  }
+
+  return 0;
+};

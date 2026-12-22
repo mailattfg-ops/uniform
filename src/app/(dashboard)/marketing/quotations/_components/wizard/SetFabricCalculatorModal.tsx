@@ -83,11 +83,19 @@ interface SetFabricCalculatorModalProps {
     expected_gender_counts?: Record<string, number>;
   }>;
   entities: Array<{ id: number | string; department_id?: number | string | null; gender?: string | null }>;
+  salesType?: string;
+  customerType?: string;
   editingDraft?: SetFabricDraftEditable | null;
   onSaved: (savedDraft?: any) => void;
 }
 
-function computeFabricRateFromSam(fab: any, inwardRates: any[], fabricMargins: any[]): number {
+function computeFabricRateFromSam(
+  fab: any,
+  inwardRates: any[],
+  fabricMargins: any[],
+  salesType = 'RETAIL',
+  customerType = 'DIRECT'
+): number {
   if (!fab) return 0;
   const hasLatestSam = Number(fab.latest_sam) > 0;
   const sam = hasLatestSam ? Number(fab.latest_sam) : 6.777;
@@ -113,16 +121,22 @@ function computeFabricRateFromSam(fab: any, inwardRates: any[], fabricMargins: a
   );
   const transportCost = matchedTransport ? Number(matchedTransport.rate) : matchedCat === 'SUITING' ? 4 : 2.5;
 
-  const retailDirect = (fabricMargins || []).find(
-    (m) => String(m.sales_type || '').toUpperCase() === 'RETAIL' && String(m.customer_type || '').toUpperCase() === 'DIRECT'
-  );
+  const matchedMargin =
+    (fabricMargins || []).find(
+      (m) =>
+        String(m.sales_type || '').toUpperCase() === String(salesType || 'RETAIL').toUpperCase() &&
+        String(m.customer_type || '').toUpperCase() === String(customerType || 'DIRECT').toUpperCase()
+    ) ||
+    (fabricMargins || []).find(
+      (m) => String(m.sales_type || '').toUpperCase() === 'RETAIL' && String(m.customer_type || '').toUpperCase() === 'DIRECT'
+    );
   const brandTier = String(fab.brand_type || '').toUpperCase();
   let marginPct = 100;
-  if (retailDirect) {
-    if (brandTier.includes('SEMI') && retailDirect.semi_branded != null) marginPct = Number(retailDirect.semi_branded);
-    else if (brandTier.includes('BRAND') && !brandTier.includes('NON') && retailDirect.branded != null)
-      marginPct = Number(retailDirect.branded);
-    else if (retailDirect.non_branded != null) marginPct = Number(retailDirect.non_branded);
+  if (matchedMargin) {
+    if (brandTier.includes('SEMI') && matchedMargin.semi_branded != null) marginPct = Number(matchedMargin.semi_branded);
+    else if (brandTier.includes('BRAND') && !brandTier.includes('NON') && matchedMargin.branded != null)
+      marginPct = Number(matchedMargin.branded);
+    else if (matchedMargin.non_branded != null) marginPct = Number(matchedMargin.non_branded);
   }
 
   const computed = (purchaseCost + transportCost) * (1 + marginPct / 100) * 1.05;
@@ -186,6 +200,8 @@ export const SetFabricCalculatorModal: React.FC<SetFabricCalculatorModalProps> =
   organizationId,
   departments,
   entities,
+  salesType = 'RETAIL',
+  customerType = 'DIRECT',
   editingDraft,
   onSaved,
 }) => {
@@ -264,8 +280,8 @@ export const SetFabricCalculatorModal: React.FC<SetFabricCalculatorModalProps> =
   }, [isOpen, organizationId]);
 
   const getFabricRate = useCallback(
-    (fab: any) => computeFabricRateFromSam(fab, inwardRates, fabricMargins),
-    [inwardRates, fabricMargins]
+    (fab: any) => computeFabricRateFromSam(fab, inwardRates, fabricMargins, salesType, customerType),
+    [inwardRates, fabricMargins, salesType, customerType]
   );
 
   const hubGenderNames = useMemo(() => artGenders.map((ag) => ag.name), [artGenders]);
@@ -274,14 +290,16 @@ export const SetFabricCalculatorModal: React.FC<SetFabricCalculatorModalProps> =
     (targetDeptIds: string[], targetGender: string) => {
       if (!targetGender) return 0;
       const idSet = new Set(targetDeptIds.map(String));
+      const baseIdSet = new Set(targetDeptIds.map((id) => String(id).split('_')[0]));
       const hasMain = targetDeptIds.some((id) => {
         if (id === 'main') return true;
         const deptObj = effectiveDepartments.find((d) => String(d.id) === String(id));
         return (deptObj?.name || '').trim().toLowerCase() === 'main';
       });
       return (effectiveEntities || []).filter((e) => {
+        const eDept = e.department_id != null ? String(e.department_id) : '';
         const deptMatches =
-          (e.department_id != null && idSet.has(String(e.department_id))) ||
+          (eDept && (idSet.has(eDept) || baseIdSet.has(eDept.split('_')[0]))) ||
           (hasMain && !e.department_id);
         return deptMatches && matchesHubGender(e.gender, targetGender, hubGenderNames);
       }).length;
@@ -293,8 +311,12 @@ export const SetFabricCalculatorModal: React.FC<SetFabricCalculatorModalProps> =
     (targetDeptId: string) => {
       const deptObj = effectiveDepartments.find((d) => String(d.id) === String(targetDeptId));
       const isMain = targetDeptId === 'main' || (deptObj?.name || '').trim().toLowerCase() === 'main';
+      const baseId = String(targetDeptId).split('_')[0];
       return (effectiveEntities || []).filter(
-        (e) => String(e.department_id || '') === String(targetDeptId) || (isMain && !e.department_id)
+        (e) =>
+          String(e.department_id || '') === String(targetDeptId) ||
+          String(e.department_id || '').split('_')[0] === baseId ||
+          (isMain && !e.department_id)
       ).length;
     },
     [effectiveEntities, effectiveDepartments]
@@ -304,31 +326,55 @@ export const SetFabricCalculatorModal: React.FC<SetFabricCalculatorModalProps> =
     (targetDeptIds: string[], targetGender: string) => {
       if (!targetGender) return 0;
       const idSet = new Set(targetDeptIds.map(String));
+      const baseIdSet = new Set(targetDeptIds.map((id) => String(id).split('_')[0]));
       const targetLower = targetGender.trim().toLowerCase();
+      const isUnisexOrAll = targetLower === 'unisex' || targetLower === 'all' || targetLower === '3';
+
       return effectiveDepartments
-        .filter((d) => idSet.has(String(d.id)))
+        .filter((d) => idSet.has(String(d.id)) || baseIdSet.has(String(d.id).split('_')[0]))
         .reduce((sum, d) => {
           const gMap = d.expected_gender_counts;
           if (gMap && typeof gMap === 'object' && Object.keys(gMap).length > 0) {
-            const matchedEntry = Object.entries(gMap).find(
-              ([k]) => k.trim().toLowerCase() === targetLower
-            );
-            if (matchedEntry) return sum + Math.max(0, Number(matchedEntry[1] || 0));
-            return sum;
+            if (isUnisexOrAll) {
+              const gSum = Object.values(gMap).reduce((s, v) => s + Math.max(0, Number(v || 0)), 0);
+              return sum + (Number(d.expected_count || 0) > 0 ? Number(d.expected_count || 0) : gSum);
+            }
+            const matchedSum = Object.entries(gMap)
+              .filter(([k]) => matchesHubGender(k, targetGender, hubGenderNames) || k.trim().toLowerCase() === targetLower)
+              .reduce((s, [, v]) => s + Math.max(0, Number(v || 0)), 0);
+            return sum + matchedSum;
           }
           return sum + Math.max(0, Number(d.expected_count || 0));
         }, 0);
     },
-    [effectiveDepartments]
+    [effectiveDepartments, hubGenderNames]
   );
 
   const getDefaultCountForDeptsAndGender = useCallback(
     (targetDeptIds: string[], targetGender: string) => {
-      const spec = countSpecifiedForDeptsAndGender(targetDeptIds, targetGender);
-      const added = countMembersForDeptsAndGender(targetDeptIds, targetGender);
-      return spec > 0 ? spec : added;
+      if (!targetGender || targetDeptIds.length === 0) return 0;
+      return targetDeptIds.reduce((total, dId) => {
+        const spec = countSpecifiedForDeptsAndGender([dId], targetGender);
+        const added = countMembersForDeptsAndGender([dId], targetGender);
+        return total + (spec > 0 ? spec : added);
+      }, 0);
     },
     [countSpecifiedForDeptsAndGender, countMembersForDeptsAndGender]
+  );
+
+  const pickBestGenderForDepts = useCallback(
+    (targetDeptIds: string[], preferredGender?: string): string => {
+      const avail = artGenders.map((ag) => ag.name);
+      if (avail.length === 0) return '';
+      if (preferredGender && avail.includes(preferredGender)) {
+        if (getDefaultCountForDeptsAndGender(targetDeptIds, preferredGender) > 0) {
+          return preferredGender;
+        }
+      }
+      const firstNonZero = avail.find((g) => getDefaultCountForDeptsAndGender(targetDeptIds, g) > 0);
+      return firstNonZero || (preferredGender && avail.includes(preferredGender) ? preferredGender : avail[0]);
+    },
+    [artGenders, getDefaultCountForDeptsAndGender]
   );
 
   const getAvailableGenders = useCallback(
@@ -391,8 +437,7 @@ export const SetFabricCalculatorModal: React.FC<SetFabricCalculatorModalProps> =
     } else {
       lastAutoSyncRef.current = '';
       const initialDepts = effectiveDepartments[0] ? [String(effectiveDepartments[0].id)] : [];
-      const avail = getAvailableGenders();
-      const resolvedGender = avail[0] || '';
+      const resolvedGender = pickBestGenderForDepts(initialDepts);
       const defaultFab = fabrics[0];
       const detectedCount =
         initialDepts.length > 0 && resolvedGender
@@ -423,13 +468,17 @@ export const SetFabricCalculatorModal: React.FC<SetFabricCalculatorModalProps> =
   useEffect(() => {
     if (!isOpen || editingDraft) return;
     const avail = getAvailableGenders();
-    const nextGender = gender && avail.includes(gender) ? gender : avail[0] || '';
     const nextDepts =
       selectedDeptIds.length > 0
         ? selectedDeptIds
         : effectiveDepartments[0]
           ? [String(effectiveDepartments[0].id)]
           : [];
+    const currentCount = gender ? getDefaultCountForDeptsAndGender(nextDepts, gender) : 0;
+    const nextGender =
+      gender && avail.includes(gender) && currentCount > 0
+        ? gender
+        : pickBestGenderForDepts(nextDepts, gender);
     if (nextDepts.length !== selectedDeptIds.length) {
       setSelectedDeptIds(nextDepts);
     }
@@ -444,7 +493,7 @@ export const SetFabricCalculatorModal: React.FC<SetFabricCalculatorModalProps> =
         setMembersCount(detected);
       }
     }
-  }, [isOpen, editingDraft, effectiveDepartments, artGenders, gender, selectedDeptIds, getAvailableGenders, getDefaultCountForDeptsAndGender]);
+  }, [isOpen, editingDraft, effectiveDepartments, effectiveEntities, artGenders, gender, selectedDeptIds, getAvailableGenders, getDefaultCountForDeptsAndGender, pickBestGenderForDepts]);
 
   // Backfill default fabric once fabrics load if still empty
   useEffect(() => {

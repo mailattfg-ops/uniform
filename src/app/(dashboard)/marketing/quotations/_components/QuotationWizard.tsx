@@ -342,7 +342,9 @@ export default function QuotationWizard({
                   division: part,
                   selected: isSelected,
                   persons: persons,
-                  sets: sets
+                  sets: sets,
+                  expected_count: Number(d.expected_count || 0),
+                  expected_gender_counts: d.expected_gender_counts && typeof d.expected_gender_counts === 'object' ? d.expected_gender_counts : {}
                 });
               });
             } else {
@@ -368,7 +370,9 @@ export default function QuotationWizard({
                 division: divString,
                 selected: isSelected,
                 persons: persons,
-                sets: sets
+                sets: sets,
+                expected_count: Number(d.expected_count || 0),
+                expected_gender_counts: d.expected_gender_counts && typeof d.expected_gender_counts === 'object' ? d.expected_gender_counts : {}
               });
             }
           });
@@ -737,7 +741,17 @@ export default function QuotationWizard({
     }
 
     try {
-      const res = await api.get(`/departments?orgId=${orgId}`);
+      const [res, detailsRes] = await Promise.all([
+        api.get(`/departments?orgId=${orgId}`),
+        api.get(`/organizations/${orgId}/details`).catch(() => ({ data: null }))
+      ]);
+      if (detailsRes?.data?.entities) {
+        setOrgAnalysis((prev: any) => ({
+          ...prev,
+          entities: detailsRes.data.entities,
+          total_entities: detailsRes.data.entities.length,
+        }));
+      }
       const mappedDepts: any[] = [];
       (res.data || []).forEach((dept: any) => {
         const divString = dept.division || dept.section || '';
@@ -750,7 +764,9 @@ export default function QuotationWizard({
               division: part,
               selected: false,
               persons: '',
-              sets: '2'
+              sets: '2',
+              expected_count: Number(dept.expected_count || 0),
+              expected_gender_counts: dept.expected_gender_counts && typeof dept.expected_gender_counts === 'object' ? dept.expected_gender_counts : {}
             });
           });
         } else {
@@ -760,7 +776,9 @@ export default function QuotationWizard({
             division: divString,
             selected: false,
             persons: '',
-            sets: '2'
+            sets: '2',
+            expected_count: Number(dept.expected_count || 0),
+            expected_gender_counts: dept.expected_gender_counts && typeof dept.expected_gender_counts === 'object' ? dept.expected_gender_counts : {}
           });
         }
       });
@@ -896,6 +914,89 @@ export default function QuotationWizard({
     }, 0);
     return productSAMCost + mainFabricCost + att1Cost + att2Cost + extraAttCost;
   };
+
+  // Automatically recalculate un-overridden item prices whenever Sales Channel or Customer Category changes
+  const prevPricingRef = useRef<string>(`${salesType}|${customerType}`);
+  useEffect(() => {
+    const key = `${salesType}|${customerType}`;
+    if (isInitializingEdit) {
+      prevPricingRef.current = key;
+      return;
+    }
+    if (prevPricingRef.current === key) return;
+    prevPricingRef.current = key;
+
+    setManualItems((prev) => {
+      if (!prev || prev.length === 0) return prev;
+      let changed = false;
+      const next = prev.map((item) => {
+        const kind = getItemKind(item);
+        if (kind === 'READYMADE' && !item.rate_manual) {
+          const newPrice = computeItemUnitCost(item).toFixed(2);
+          if (newPrice !== item.price) {
+            changed = true;
+            return { ...item, price: newPrice };
+          }
+        } else if (kind === 'FABRIC' && !item.rate_manual && item.fabric_id) {
+          const fab = fabricsList.find((f: any) => String(f.id) === String(item.fabric_id));
+          if (fab) {
+            const samVal = Number(fab.latest_sam) > 0 ? String(fab.latest_sam) : '6.777';
+            const calc = calculateFabricCost(fab.id, '1', samVal, '', item.brand_tier);
+            const newPrice = (calc > 0 ? calc : (parseFloat(fab.cost_per_meter) || 0)).toFixed(2);
+            if (newPrice !== item.price) {
+              changed = true;
+              return { ...item, price: newPrice };
+            }
+          }
+        } else if (kind === 'SET_FABRIC' && item.size_breakdown?.set_fabric) {
+          const sf = item.size_breakdown.set_fabric;
+          const comps = Array.isArray(sf.components) ? sf.components : [];
+          let setCalcPrice = 0;
+          const updatedComps = comps.map((comp: any) => {
+            const pcs = Math.max(1, Number(comp.pieces_per_set) || 1);
+            const mPerPc = Math.max(0, Number(comp.meters_per_piece) || 0);
+            const fab = fabricsList.find((f: any) => String(f.id) === String(comp.fabric_id));
+            let compRate = Number(comp.rate_per_meter || 0);
+            if (fab) {
+              const samVal = Number(fab.latest_sam) > 0 ? String(fab.latest_sam) : '6.777';
+              const calc = calculateFabricCost(fab.id, '1', samVal, '', undefined);
+              if (calc > 0) compRate = Number(calc.toFixed(2));
+            }
+            setCalcPrice += pcs * mPerPc * compRate;
+            const updatedAtts = Array.isArray(comp.attachments)
+              ? comp.attachments.map((att: any) => {
+                  const attFab = fabricsList.find((f: any) => String(f.id) === String(att.fabric_id));
+                  let attRate = Number(att.rate_per_meter || 0);
+                  if (attFab) {
+                    const samVal = Number(attFab.latest_sam) > 0 ? String(attFab.latest_sam) : '6.777';
+                    const calc = calculateFabricCost(attFab.id, '1', samVal, '', undefined);
+                    if (calc > 0) attRate = Number(calc.toFixed(2));
+                  }
+                  if (comp.include_attachments) {
+                    setCalcPrice += pcs * (Number(att.meters_per_piece) || 0) * attRate;
+                  }
+                  return { ...att, rate_per_meter: attRate };
+                })
+              : [];
+            return { ...comp, rate_per_meter: compRate, attachments: updatedAtts };
+          });
+          const hasManualSet = sf.manual_set_price !== undefined && sf.manual_set_price !== '';
+          const nextPrice = hasManualSet ? String(sf.manual_set_price) : String(Math.round(setCalcPrice * 100) / 100);
+          changed = true;
+          return {
+            ...item,
+            price: nextPrice,
+            size_breakdown: {
+              ...item.size_breakdown,
+              set_fabric: { ...sf, components: updatedComps },
+            },
+          };
+        }
+        return item;
+      });
+      return changed ? next : prev;
+    });
+  }, [salesType, customerType, isInitializingEdit]);
 
   // Run lead time & delivery calculations dynamically
   const getCalculatedTimeMetrics = () => {
@@ -1799,7 +1900,7 @@ Forma Apparels Co.`;
               {/* PRICE BREAKDOWN BELOW ITEM LINES */}
               <div className="pt-6 border-t border-zinc-100">
                 <div className="bg-gradient-to-br from-zinc-50/80 via-white to-zinc-50/50 rounded-2xl border border-zinc-200 p-6 shadow-sm space-y-5">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-zinc-200 gap-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-zinc-200 gap-3">
                     <div>
                       <h4 className="text-xs font-black uppercase tracking-wider text-zinc-900 flex flex-wrap items-center gap-2">
                         <span>Quotation Price Breakdown</span>
@@ -1817,6 +1918,22 @@ Forma Apparels Co.`;
                       <p className="text-[10px] font-semibold text-zinc-400 mt-0.5">
                         Taxes calculated per line according to item HSN codes and custom tax rates
                       </p>
+                    </div>
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <Button
+                        disabled={!canSave}
+                        onClick={onSave}
+                        className="h-10 px-6 bg-[#C82A2B] hover:bg-[#A81D1E] text-white rounded-xl font-black uppercase tracking-widest text-[11px] shadow-md shadow-[#C82A2B]/20 disabled:opacity-50 transition-all cursor-pointer"
+                      >
+                        {isSaving ? 'Saving...' : editingQuotationId && !isRevisionMode ? 'Update Quotation' : 'Save Quotation'}
+                      </Button>
+                      <button
+                        type="button"
+                        onClick={onClose}
+                        className="h-10 px-4 rounded-xl border border-zinc-200 bg-white text-xs font-bold text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer"
+                      >
+                        Cancel
+                      </button>
                     </div>
                   </div>
 
@@ -1934,31 +2051,17 @@ Forma Apparels Co.`;
         </section>
       )}
 
-      {/* BOTTOM ACTION BAR */}
-      <div className="flex flex-col sm:flex-row items-center justify-between p-5 bg-white border border-zinc-200 rounded-2xl shadow-sm gap-4">
-        <div className="space-y-0.5">
-          <p className="text-xs font-black text-zinc-900 truncate">{quoteTitle.trim() || 'Untitled quotation'}</p>
-          <p className="text-[10px] font-bold text-zinc-400">
-            Total Contract Value: <span className="font-mono font-black text-base text-[#C82A2B]">{money(totals.finalValue)}</span>
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <Button
-            disabled={!canSave}
-            onClick={onSave}
-            className="h-11 px-8 bg-[#C82A2B] hover:bg-[#A81D1E] text-white rounded-xl font-black uppercase tracking-widest text-[11px] shadow-lg shadow-[#C82A2B]/20 disabled:opacity-50 transition-all cursor-pointer"
-          >
-            {isSaving ? 'Saving...' : editingQuotationId && !isRevisionMode ? 'Update Quotation' : 'Save Quotation'}
-          </Button>
+      {!selectedOrgId && (
+        <div className="flex justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="h-11 px-5 rounded-xl border border-zinc-200 text-xs font-bold text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer"
+            className="h-10 px-5 rounded-xl border border-zinc-200 bg-white text-xs font-bold text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer"
           >
             Cancel
           </button>
         </div>
-      </div>
+      )}
 
       <PreviousOrdersModal
         isOpen={isPrevOrdersModalOpen}
@@ -1982,6 +2085,8 @@ Forma Apparels Co.`;
         departments={orgDepartments}
         entities={orgAnalysis.entities || []}
         fabricsList={fabricsList}
+        salesType={salesType}
+        customerType={customerType}
         onImportDrafts={handleImportSetFabricDrafts}
         onDraftsChanged={refreshSetFabricDrafts}
       />
