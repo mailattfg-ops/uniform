@@ -1076,7 +1076,6 @@ export default function InventoryGrnEntryPage() {
         initialLine={modalLineDraft}
         isEditing={Boolean(editingLineKey)}
         viewOnly={viewOnly}
-        getItemOptions={getItemOptions}
         onSave={handleSaveLineModal}
       />
     </div>

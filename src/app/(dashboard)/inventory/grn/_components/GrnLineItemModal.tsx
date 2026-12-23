@@ -1,13 +1,12 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { X, Layers, Scissors, Box, Plus, Trash2 } from 'lucide-react';
-import { Select } from '@/components/ui/Select';
+import { X, Layers, Scissors, Box, Plus, Trash2, CheckCircle2 } from 'lucide-react';
 import { RackSlotPicker, RackSlotValue, formatRackSlot } from '@/components/inventory/RackSlotPicker';
 import toast from '@/components/ui/toast';
 
 export type GrnItemType = 'fabric' | 'trim' | 'accessory';
-export type GrnPackMode = 'lump' | 'packet' | 'roll' | 'unit';
+export type GrnPackMode = 'lump' | 'packet' | 'roll' | 'box' | 'unit';
 
 export interface GrnLumpDetail {
   lump_no: string;
@@ -39,33 +38,60 @@ export interface GrnLineForm {
 
 const EMPTY_RACK: RackSlotValue = { rack_no: '', rack_section: '', rack_layer: '' };
 
+const CATEGORY_META: Record<
+  GrnItemType,
+  { label: string; titleLabel: string; badgeClass: string; placeholder: string; icon: React.ComponentType<{ className?: string }> }
+> = {
+  fabric: {
+    label: 'FABRIC',
+    titleLabel: 'Fabric',
+    badgeClass: 'bg-rose-50 text-[#C82A2B] border-rose-200',
+    placeholder: 'e.g. Navy Suiting 58" Roll / Raymond Poly-Viscose',
+    icon: Layers,
+  },
+  trim: {
+    label: 'TRIM',
+    titleLabel: 'Trim',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    placeholder: 'e.g. 4-Hole Shirt Button Box / White Interlining Roll',
+    icon: Scissors,
+  },
+  accessory: {
+    label: 'ACCESSORY',
+    titleLabel: 'Accessory',
+    badgeClass: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+    placeholder: 'e.g. School Belt Buckle / Embroidered Tie Pack',
+    icon: Box,
+  },
+};
+
+const PACK_MODES_BY_TYPE: Record<GrnItemType, Array<{ value: GrnPackMode; label: string }>> = {
+  fabric: [{ value: 'lump', label: 'Lumps' }],
+  trim: [
+    { value: 'roll', label: 'Rolls' },
+    { value: 'packet', label: 'Packets' },
+    { value: 'box', label: 'Boxes' },
+  ],
+  accessory: [
+    { value: 'packet', label: 'Packets' },
+    { value: 'unit', label: 'Direct Pcs' },
+  ],
+};
+
+const getAllowedUoms = (itemType: GrnItemType, packMode: GrnPackMode): string[] => {
+  if (itemType === 'fabric') return ['Meters'];
+  if (itemType === 'trim') {
+    if (packMode === 'roll') return ['Meters'];
+    if (packMode === 'box') return ['Pcs', 'Cones'];
+    return ['Pcs', 'Kg']; // packet
+  }
+  return ['Pcs', 'Pairs', 'Sets', 'Kg']; // accessory
+};
+
 const formatBatchLumpNo = (batchNo: string, index: number) => {
   const seq = String(index + 1).padStart(2, '0');
   const cleanBatch = String(batchNo || '').trim();
   return cleanBatch ? `${cleanBatch}/${seq}` : seq;
-};
-
-const buildLumpsFromQuickFill = (
-  batchNo: string,
-  countStr: string,
-  perUnitStr: string,
-  uom: string,
-  defaultRack?: RackSlotValue
-): GrnLumpDetail[] => {
-  const count = Math.max(0, Math.min(200, parseInt(countStr || '0', 10)));
-  const qty = parseFloat(perUnitStr || '0');
-  if (!count || count <= 0) return [];
-  const slot = formatRackSlot(defaultRack);
-  return Array.from({ length: count }, (_, idx) => ({
-    lump_no: formatBatchLumpNo(batchNo, idx),
-    qty: qty > 0 ? String(qty) : '',
-    uom,
-    label: '',
-    rack_no: defaultRack?.rack_no || '',
-    rack_section: defaultRack?.rack_section || '',
-    rack_layer: defaultRack?.rack_layer || '',
-    rack_slot: slot || '',
-  }));
 };
 
 interface GrnLineItemModalProps {
@@ -74,7 +100,6 @@ interface GrnLineItemModalProps {
   initialLine: GrnLineForm | null;
   isEditing: boolean;
   viewOnly: boolean;
-  getItemOptions: (type: GrnItemType) => Array<{ value: string; label: string; code: string; name: string }>;
   onSave: (line: GrnLineForm, addAnother: boolean) => void;
 }
 
@@ -84,48 +109,48 @@ export const GrnLineItemModal: React.FC<GrnLineItemModalProps> = ({
   initialLine,
   isEditing,
   viewOnly,
-  getItemOptions,
   onSave,
 }) => {
   const [draft, setDraft] = useState<GrnLineForm | null>(initialLine);
 
   useEffect(() => {
     if (isOpen && initialLine) {
-      setDraft(JSON.parse(JSON.stringify(initialLine)));
+      const cloned: GrnLineForm = JSON.parse(JSON.stringify(initialLine));
+      const allowedModes = PACK_MODES_BY_TYPE[cloned.item_type] || PACK_MODES_BY_TYPE.fabric;
+      if (!allowedModes.some((m) => m.value === cloned.pack_mode)) {
+        cloned.pack_mode = allowedModes[0].value;
+      }
+      const allowedUoms = getAllowedUoms(cloned.item_type, cloned.pack_mode);
+      if (!allowedUoms.includes(cloned.uom)) {
+        cloned.uom = allowedUoms[0];
+      }
+      if (cloned.item_type === 'fabric') {
+        cloned.size = '';
+      }
+      setDraft(cloned);
     }
   }, [isOpen, initialLine]);
 
   if (!isOpen || !draft) return null;
+
+  const meta = CATEGORY_META[draft.item_type] || CATEGORY_META.fabric;
+  const CategoryIcon = meta.icon;
+  const allowedPackModes = PACK_MODES_BY_TYPE[draft.item_type] || PACK_MODES_BY_TYPE.fabric;
+  const allowedUoms = getAllowedUoms(draft.item_type, draft.pack_mode);
+  const isFabric = draft.item_type === 'fabric';
 
   const totalQty = draft.lump_details.reduce(
     (s, l) => s + (parseFloat(l.qty || '0') || 0),
     0
   );
 
-  const handleCategoryChange = (nextType: GrnItemType) => {
-    const defaultPack: GrnPackMode =
-      nextType === 'fabric' ? 'lump' : nextType === 'trim' ? 'packet' : 'unit';
-    const defaultUom = nextType === 'fabric' ? 'Meters' : 'Pcs';
-    setDraft((prev) =>
-      prev
-        ? {
-            ...prev,
-            item_type: nextType,
-            item_id: '',
-            item_code: '',
-            item_name: '',
-            pack_mode: defaultPack,
-            uom: defaultUom,
-            lump_details: prev.lump_details.map((l) => ({ ...l, uom: defaultUom })),
-          }
-        : prev
-    );
-  };
-
   const handlePackModeChange = (nextMode: GrnPackMode) => {
+    const nextAllowedUoms = getAllowedUoms(draft.item_type, nextMode);
     let nextUom = draft.uom;
     if (nextMode === 'lump' || nextMode === 'roll') nextUom = 'Meters';
-    if (nextMode === 'packet' || nextMode === 'unit') nextUom = 'Pcs';
+    else if (nextMode === 'packet' || nextMode === 'box' || nextMode === 'unit') nextUom = 'Pcs';
+    if (!nextAllowedUoms.includes(nextUom)) nextUom = nextAllowedUoms[0];
+
     setDraft((prev) =>
       prev
         ? {
@@ -190,21 +215,20 @@ export const GrnLineItemModal: React.FC<GrnLineItemModalProps> = ({
 
   const handleSave = (addAnother: boolean) => {
     if (!draft.invoice_alias.trim() && !draft.item_name.trim()) {
-      toast.error('Select a company item or enter a package / invoice description.');
+      toast.error('Enter a package / invoice description.');
       return;
     }
     if (draft.lump_details.length === 0 || totalQty <= 0) {
       toast.error('Add at least one unit/lump with a positive quantity.');
       return;
     }
-    onSave(draft, addAnother);
+    const sanitized: GrnLineForm = isFabric ? { ...draft, size: '' } : draft;
+    onSave(sanitized, addAnother);
   };
-
-  const opts = getItemOptions(draft.item_type);
 
   return (
     <div
-      className="fixed inset-0 z-[130] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+      className="fixed inset-0 z-[130] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
       onClick={onClose}
     >
       <div
@@ -212,148 +236,51 @@ export const GrnLineItemModal: React.FC<GrnLineItemModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-2">
+        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border text-[10px] font-black tracking-wider ${meta.badgeClass}`}
+              >
+                <CategoryIcon className="w-3 h-3" />
+                {meta.label}
+              </span>
               <span className="px-2.5 py-0.5 rounded-lg bg-slate-900 text-white text-[10px] font-mono font-bold">
                 Batch: {draft.batch_no}
               </span>
               <span className="text-xs font-bold text-slate-500">
-                {viewOnly ? 'Inspect Received Item Line' : isEditing ? 'Edit Received Item Line' : 'Add Received Item Line'}
+                {viewOnly
+                  ? 'Inspect Received Line'
+                  : isEditing
+                    ? 'Edit Received Line'
+                    : 'Add Received Line'}
               </span>
             </div>
-            <h3 className="text-lg font-black text-slate-900 mt-0.5">
-              {draft.item_name || draft.invoice_alias || `New ${draft.item_type.toUpperCase()} Line`}
+            <h3 className="text-lg font-black text-slate-900 mt-1 truncate">
+              {draft.invoice_alias || draft.item_name || `New ${meta.titleLabel} Line`}
             </h3>
+            {draft.item_name && (
+              <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 mt-0.5">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                Purchase Catalog Matched: {draft.item_name}
+                {draft.item_code ? ` (${draft.item_code})` : ''}
+              </p>
+            )}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer"
+            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto custom-scrollbar">
-          {/* Category, Pack Mode, UOM */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
-            <div className="md:col-span-5">
-              <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
-                Category *
-              </label>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(
-                  [
-                    { v: 'fabric', label: 'Fabric', icon: Layers },
-                    { v: 'trim', label: 'Trim', icon: Scissors },
-                    { v: 'accessory', label: 'Acc.', icon: Box },
-                  ] as const
-                ).map(({ v, label, icon: Icon }) => (
-                  <button
-                    key={v}
-                    type="button"
-                    disabled={viewOnly}
-                    onClick={() => handleCategoryChange(v)}
-                    className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                      draft.item_type === v
-                        ? 'bg-[#C82A2B] text-white border-[#C82A2B] shadow-xs'
-                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5" />
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="md:col-span-3">
-              <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
-                Pack Mode
-              </label>
-              <select
-                value={draft.pack_mode}
-                onChange={(e) => handlePackModeChange(e.target.value as GrnPackMode)}
-                disabled={viewOnly}
-                className="w-full px-3 py-2 text-xs font-semibold bg-white border border-slate-200 rounded-xl"
-              >
-                <option value="lump">Lumps</option>
-                <option value="roll">Rolls</option>
-                <option value="packet">Packets</option>
-                <option value="unit">Direct Pcs</option>
-              </select>
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
-                UOM
-              </label>
-              <select
-                value={draft.uom}
-                onChange={(e) =>
-                  setDraft((prev) =>
-                    prev
-                      ? {
-                          ...prev,
-                          uom: e.target.value,
-                          lump_details: prev.lump_details.map((l) => ({ ...l, uom: e.target.value })),
-                        }
-                      : prev
-                  )
-                }
-                disabled={viewOnly}
-                className="w-full px-3 py-2 text-xs font-semibold bg-white border border-slate-200 rounded-xl"
-              >
-                <option value="Meters">Meters</option>
-                <option value="Pcs">Pcs</option>
-                <option value="Kg">Kg</option>
-                <option value="Cones">Cones</option>
-              </select>
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
-                Size / Spec
-              </label>
-              <input
-                type="text"
-                value={draft.size}
-                disabled={viewOnly}
-                onChange={(e) => setDraft((p) => (p ? { ...p, size: e.target.value } : p))}
-                placeholder="Standard"
-                className="w-full px-3 py-2 text-xs font-semibold bg-white border border-slate-200 rounded-xl"
-              />
-            </div>
-
-            <div className="md:col-span-6">
-              <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
-                Item Name (Company Catalog){' '}
-                <span className="font-normal normal-case text-slate-400">(Optional)</span>
-              </label>
-              <Select
-                value={draft.item_id}
-                disabled={viewOnly}
-                onChange={(v) => {
-                  const match = opts.find((o) => o.value === v);
-                  setDraft((p) =>
-                    p
-                      ? {
-                          ...p,
-                          item_id: v,
-                          item_code: match?.code || '',
-                          item_name: match?.name || '',
-                        }
-                      : p
-                  );
-                }}
-                options={opts.map((o) => ({ value: o.value, label: o.label }))}
-                placeholder={`Select ${draft.item_type}...`}
-              />
-            </div>
-
-            <div className="md:col-span-6">
+        <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto custom-scrollbar">
+          {/* 1. Package Description, Size (Trim/Acc only), Pack Mode & UOM */}
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+            <div className={isFabric ? 'md:col-span-12' : 'md:col-span-8'}>
               <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
                 Package / Invoice Description (Alias) *
               </label>
@@ -362,72 +289,158 @@ export const GrnLineItemModal: React.FC<GrnLineItemModalProps> = ({
                 value={draft.invoice_alias}
                 onChange={(e) => setDraft((p) => (p ? { ...p, invoice_alias: e.target.value } : p))}
                 disabled={viewOnly}
-                placeholder='e.g. Navy Suiting 58" Roll / 4-Hole Button Box'
-                className="w-full px-3 py-2 text-xs font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#C82A2B] disabled:bg-slate-100"
+                placeholder={meta.placeholder}
+                className="w-full px-3.5 py-2.5 text-xs font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#C82A2B] disabled:bg-slate-100"
               />
+            </div>
+
+            {!isFabric && (
+              <div className="md:col-span-4">
+                <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
+                  Size / Spec
+                </label>
+                <input
+                  type="text"
+                  value={draft.size}
+                  disabled={viewOnly}
+                  onChange={(e) => setDraft((p) => (p ? { ...p, size: e.target.value } : p))}
+                  placeholder="e.g. Standard / 20mm / L"
+                  className="w-full px-3.5 py-2.5 text-xs font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#C82A2B] disabled:bg-slate-100"
+                />
+              </div>
+            )}
+
+            <div className="md:col-span-6">
+              <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
+                Pack Mode
+              </label>
+              {allowedPackModes.length === 1 ? (
+                <div className="w-full px-3.5 py-2.5 text-xs font-bold text-slate-700 bg-slate-100/80 border border-slate-200 rounded-xl flex items-center justify-between">
+                  <span>{allowedPackModes[0].label}</span>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    Fixed for {meta.titleLabel}
+                  </span>
+                </div>
+              ) : (
+                <select
+                  value={draft.pack_mode}
+                  onChange={(e) => handlePackModeChange(e.target.value as GrnPackMode)}
+                  disabled={viewOnly}
+                  className="w-full px-3.5 py-2.5 text-xs font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#C82A2B] disabled:bg-slate-100"
+                >
+                  {allowedPackModes.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            <div className="md:col-span-6">
+              <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
+                Unit of Measure (UOM)
+              </label>
+              {allowedUoms.length === 1 ? (
+                <div className="w-full px-3.5 py-2.5 text-xs font-bold text-slate-700 bg-slate-100/80 border border-slate-200 rounded-xl flex items-center justify-between">
+                  <span>{allowedUoms[0]}</span>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    Fixed for {allowedPackModes.find((m) => m.value === draft.pack_mode)?.label || draft.pack_mode}
+                  </span>
+                </div>
+              ) : (
+                <select
+                  value={draft.uom}
+                  onChange={(e) =>
+                    setDraft((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            uom: e.target.value,
+                            lump_details: prev.lump_details.map((l) => ({ ...l, uom: e.target.value })),
+                          }
+                        : prev
+                    )
+                  }
+                  disabled={viewOnly}
+                  className="w-full px-3.5 py-2.5 text-xs font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#C82A2B] disabled:bg-slate-100"
+                >
+                  {allowedUoms.map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
           </div>
 
-          {/* Quick Fill & Default Rack */}
+          {/* 2. Quick Add Units & Default Rack (2-row spacious layout) */}
           {!viewOnly && (
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
-              <div className="md:col-span-2">
-                <label className="block text-[10px] font-black uppercase text-slate-500 mb-1">
-                  No. of Units
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={200}
-                  value={draft.unit_count}
-                  onChange={(e) => setDraft((p) => (p ? { ...p, unit_count: e.target.value } : p))}
-                  className="w-full px-2.5 py-1.5 text-xs font-bold border border-slate-200 rounded-lg bg-white"
-                />
+            <div className="bg-slate-50/90 p-4 rounded-2xl border border-slate-200 space-y-3.5">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
+                <div className="md:col-span-4">
+                  <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
+                    No. of Units
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={200}
+                    placeholder="e.g. 5"
+                    value={draft.unit_count}
+                    onChange={(e) => setDraft((p) => (p ? { ...p, unit_count: e.target.value } : p))}
+                    className="w-full px-3 py-2 text-xs font-bold border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-[#C82A2B]"
+                  />
+                </div>
+                <div className="md:col-span-4">
+                  <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
+                    Qty / Unit ({draft.uom})
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    placeholder="e.g. 40"
+                    value={draft.default_unit_qty}
+                    onChange={(e) =>
+                      setDraft((p) => (p ? { ...p, default_unit_qty: e.target.value } : p))
+                    }
+                    className="w-full px-3 py-2 text-xs font-bold border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-[#C82A2B]"
+                  />
+                </div>
+                <div className="md:col-span-4">
+                  <button
+                    type="button"
+                    onClick={handleQuickGenerate}
+                    className="w-full px-4 py-2.5 text-xs font-black uppercase tracking-wider text-[#C82A2B] bg-rose-50 border border-rose-200 rounded-xl hover:bg-rose-100 transition cursor-pointer"
+                  >
+                    + Add {draft.unit_count || 0} Units
+                  </button>
+                </div>
               </div>
-              <div className="md:col-span-2">
-                <label className="block text-[10px] font-black uppercase text-slate-500 mb-1">
-                  Qty / Unit ({draft.uom})
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  value={draft.default_unit_qty}
-                  onChange={(e) =>
-                    setDraft((p) => (p ? { ...p, default_unit_qty: e.target.value } : p))
-                  }
-                  className="w-full px-2.5 py-1.5 text-xs font-bold border border-slate-200 rounded-lg bg-white"
-                />
-              </div>
-              <div className="md:col-span-5">
-                <label className="block text-[10px] font-black uppercase text-slate-500 mb-1">
-                  Default Rack Slot (Optional)
+
+              <div className="pt-1 border-t border-slate-200/70">
+                <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
+                  Default Rack Slot (Optional — applies to generated &amp; existing units)
                 </label>
                 <RackSlotPicker
                   value={draft.default_rack || EMPTY_RACK}
                   onChange={handleApplyRackToAll}
                 />
               </div>
-              <div className="md:col-span-3">
-                <button
-                  type="button"
-                  onClick={handleQuickGenerate}
-                  className="w-full px-3 py-2 text-xs font-black uppercase tracking-wider text-[#C82A2B] bg-rose-50 border border-rose-200 rounded-xl hover:bg-rose-100 cursor-pointer"
-                >
-                  + Add {draft.unit_count || 0} Units
-                </button>
-              </div>
             </div>
           )}
 
-          {/* Unit / Lump Breakdown */}
-          <div className="space-y-2.5">
+          {/* 3. Unit / Lump Breakdown */}
+          <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                Unit / Lump Breakdown ({draft.lump_details.length} units · {totalQty.toFixed(2)} {draft.uom})
+              <span className="text-[11px] font-black uppercase tracking-wider text-slate-700">
+                {isFabric ? 'Lump Breakdown' : 'Unit Breakdown'} ({draft.lump_details.length} units ·{' '}
+                {totalQty.toFixed(2)} {draft.uom})
               </span>
               {!viewOnly && (
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-4">
                   {draft.lump_details.length > 0 && (
                     <button
                       type="button"
@@ -468,92 +481,104 @@ export const GrnLineItemModal: React.FC<GrnLineItemModalProps> = ({
               )}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1 custom-scrollbar">
-              {draft.lump_details.map((l, lIdx) => (
-                <div
-                  key={lIdx}
-                  className="flex flex-wrap items-center gap-2 bg-slate-50/70 p-2 rounded-xl border border-slate-200"
-                >
-                  <span className="text-[11px] font-mono font-bold text-slate-700 px-2 py-1 bg-white border border-slate-200 rounded-lg">
-                    {l.lump_no}
-                  </span>
-                  <input
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    value={l.qty}
-                    disabled={viewOnly}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setDraft((p) =>
-                        p
-                          ? {
-                              ...p,
-                              lump_details: p.lump_details.map((x, xi) =>
-                                xi === lIdx ? { ...x, qty: val } : x
-                              ),
-                            }
-                          : p
-                      );
-                    }}
-                    placeholder="Qty"
-                    className="w-20 px-2 py-1 text-xs font-bold border border-slate-200 rounded-lg bg-white"
-                  />
-                  <span className="text-[11px] text-slate-500 font-semibold">{l.uom || draft.uom}</span>
-                  <div className="flex-1 min-w-[130px]">
-                    <RackSlotPicker
-                      value={{
-                        rack_no: l.rack_no || '',
-                        rack_section: l.rack_section || '',
-                        rack_layer: l.rack_layer || '',
-                      }}
+            {draft.lump_details.length === 0 ? (
+              <div className="py-6 px-4 text-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 text-xs text-slate-400 font-medium">
+                Use the Quick Add box above or click &ldquo;+ Add Unit&rdquo; to record received{' '}
+                {isFabric ? 'lumps' : 'units'}.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-64 overflow-y-auto pr-1 custom-scrollbar">
+                {draft.lump_details.map((l, lIdx) => (
+                  <div
+                    key={lIdx}
+                    className="flex flex-wrap items-center gap-2.5 bg-slate-50/70 p-2.5 rounded-xl border border-slate-200"
+                  >
+                    <span className="text-[11px] font-mono font-bold text-slate-700 px-2.5 py-1 bg-white border border-slate-200 rounded-lg">
+                      {l.lump_no}
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={l.qty}
                       disabled={viewOnly}
-                      onChange={(r) => {
-                        const slot = formatRackSlot(r);
+                      onChange={(e) => {
+                        const val = e.target.value;
                         setDraft((p) =>
                           p
                             ? {
                                 ...p,
                                 lump_details: p.lump_details.map((x, xi) =>
-                                  xi === lIdx
-                                    ? {
-                                        ...x,
-                                        rack_no: r.rack_no || '',
-                                        rack_section: r.rack_section || '',
-                                        rack_layer: r.rack_layer || '',
-                                        rack_slot: slot || '',
-                                      }
-                                    : x
+                                  xi === lIdx ? { ...x, qty: val } : x
                                 ),
                               }
                             : p
                         );
                       }}
+                      placeholder="Qty"
+                      className="w-20 px-2.5 py-1.5 text-xs font-bold border border-slate-200 rounded-lg bg-white"
                     />
+                    <span className="text-[11px] text-slate-500 font-semibold">
+                      {l.uom || draft.uom}
+                    </span>
+                    <div className="flex-1 min-w-[150px]">
+                      <RackSlotPicker
+                        value={{
+                          rack_no: l.rack_no || '',
+                          rack_section: l.rack_section || '',
+                          rack_layer: l.rack_layer || '',
+                        }}
+                        disabled={viewOnly}
+                        onChange={(r) => {
+                          const slot = formatRackSlot(r);
+                          setDraft((p) =>
+                            p
+                              ? {
+                                  ...p,
+                                  lump_details: p.lump_details.map((x, xi) =>
+                                    xi === lIdx
+                                      ? {
+                                          ...x,
+                                          rack_no: r.rack_no || '',
+                                          rack_section: r.rack_section || '',
+                                          rack_layer: r.rack_layer || '',
+                                          rack_slot: slot || '',
+                                        }
+                                      : x
+                                  ),
+                                }
+                              : p
+                          );
+                        }}
+                      />
+                    </div>
+                    {!viewOnly && draft.lump_details.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraft((p) =>
+                            p
+                              ? {
+                                  ...p,
+                                  lump_details: p.lump_details
+                                    .filter((_, xi) => xi !== lIdx)
+                                    .map((x, xi) => ({
+                                      ...x,
+                                      lump_no: formatBatchLumpNo(p.batch_no, xi),
+                                    })),
+                                }
+                              : p
+                          )
+                        }
+                        className="p-1.5 text-slate-400 hover:text-rose-600 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
-                  {!viewOnly && draft.lump_details.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setDraft((p) =>
-                          p
-                            ? {
-                                ...p,
-                                lump_details: p.lump_details
-                                  .filter((_, xi) => xi !== lIdx)
-                                  .map((x, xi) => ({ ...x, lump_no: formatBatchLumpNo(p.batch_no, xi) })),
-                              }
-                            : p
-                        )
-                      }
-                      className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -565,7 +590,7 @@ export const GrnLineItemModal: React.FC<GrnLineItemModalProps> = ({
               {totalQty.toFixed(2)} {draft.uom}
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={onClose}
