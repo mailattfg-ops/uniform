@@ -224,17 +224,24 @@ export default function TaxInvoiceModal({ isOpen, onClose, data, defaultCustomer
   }
 
   // Calculate totals
-  const subTotalCalculated = data.subtotal
+  const rawSubtotal = data.subtotal
     ? parseFloat(String(data.subtotal))
     : lineItems.reduce((acc, it) => acc + (it.total_price || 0), 0);
 
   const grandTotal = data.total_amount
     ? parseFloat(String(data.total_amount))
-    : subTotalCalculated * 1.05;
+    : rawSubtotal * 1.05;
 
   const totalTaxCalculated = data.tax_amount
     ? parseFloat(String(data.tax_amount))
-    : Math.max(0, grandTotal - subTotalCalculated);
+    : Math.max(0, grandTotal - rawSubtotal);
+
+  // If invoice was saved as tax-inclusive with raw inclusive subtotal (e.g. 630 + 30 = 630),
+  // derive the true tax-exclusive subtotal (600) so Sub Total + CGST + SGST = Grand Total.
+  const subTotalCalculated =
+    data.is_tax_inclusive && Math.abs(rawSubtotal + totalTaxCalculated - grandTotal) > 0.05
+      ? Math.max(0, grandTotal - totalTaxCalculated)
+      : rawSubtotal;
 
   const halfTax = totalTaxCalculated / 2;
 

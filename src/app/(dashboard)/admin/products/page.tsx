@@ -470,18 +470,7 @@ const DualSizeCombinationEditor: React.FC<{
 
   const [dim1List, setDim1List] = useState<string[]>([]);
   const [dim2List, setDim2List] = useState<string[]>([]);
-
-  useEffect(() => {
-    const d1Set: string[] = [];
-    const d2Set: string[] = [];
-    parsedCombinations.forEach((combo) => {
-      const parts = combo.split(/\s*(?:[×xL])\s*/i).map((p) => p.trim()).filter(Boolean);
-      if (parts[0] && !d1Set.includes(parts[0])) d1Set.push(parts[0]);
-      if (parts[1] && !d2Set.includes(parts[1])) d2Set.push(parts[1]);
-    });
-    if (d1Set.length > 0) setDim1List(d1Set);
-    if (d2Set.length > 0) setDim2List(d2Set);
-  }, [value]);
+  const hasManualRemovalRef = useRef(false);
 
   const emitCombinations = (nextD1: string[], nextD2: string[]) => {
     if (nextD1.length === 0 || nextD2.length === 0) {
@@ -497,9 +486,31 @@ const DualSizeCombinationEditor: React.FC<{
     onChange(combos.join(', '));
   };
 
+  useEffect(() => {
+    const d1Set: string[] = [];
+    const d2Set: string[] = [];
+    parsedCombinations.forEach((combo) => {
+      const parts = combo.split(/\s*(?:[×xL])\s*/i).map((p) => p.trim()).filter(Boolean);
+      if (parts[0] && !d1Set.includes(parts[0])) d1Set.push(parts[0]);
+      if (parts[1] && !d2Set.includes(parts[1])) d2Set.push(parts[1]);
+    });
+    if (d1Set.length > 0) setDim1List(d1Set);
+    if (d2Set.length > 0) setDim2List(d2Set);
+
+    if (
+      !hasManualRemovalRef.current &&
+      d1Set.length > 0 &&
+      d2Set.length > 0 &&
+      parsedCombinations.length < d1Set.length * d2Set.length
+    ) {
+      emitCombinations(d1Set, d2Set);
+    }
+  }, [value]);
+
   const addDim1 = () => {
     const raw = dim1Input.trim();
     if (!raw) return;
+    hasManualRemovalRef.current = false;
     const parts = raw.split(',').map((s) => s.trim()).filter(Boolean);
     const nextD1 = [...dim1List];
     parts.forEach((p) => {
@@ -513,6 +524,7 @@ const DualSizeCombinationEditor: React.FC<{
   const addDim2 = () => {
     const raw = dim2Input.trim();
     if (!raw) return;
+    hasManualRemovalRef.current = false;
     const parts = raw.split(',').map((s) => s.trim()).filter(Boolean);
     const nextD2 = [...dim2List];
     parts.forEach((p) => {
@@ -524,18 +536,21 @@ const DualSizeCombinationEditor: React.FC<{
   };
 
   const removeDim1 = (val: string) => {
+    hasManualRemovalRef.current = false;
     const nextD1 = dim1List.filter((v) => v !== val);
     setDim1List(nextD1);
     emitCombinations(nextD1, dim2List);
   };
 
   const removeDim2 = (val: string) => {
+    hasManualRemovalRef.current = false;
     const nextD2 = dim2List.filter((v) => v !== val);
     setDim2List(nextD2);
     emitCombinations(dim1List, nextD2);
   };
 
   const handleLoadStandard = () => {
+    hasManualRemovalRef.current = false;
     const d1 = dim1Presets.length > 0 ? dim1Presets : ['28', '30', '32', '34', '36'];
     const d2 = dim2Presets.length > 0 ? dim2Presets : ['38', '40', '42'];
     setDim1List(d1);
@@ -545,6 +560,7 @@ const DualSizeCombinationEditor: React.FC<{
   };
 
   const removeSingleCombo = (combo: string) => {
+    hasManualRemovalRef.current = true;
     const updated = parsedCombinations.filter((c) => c !== combo);
     onChange(updated.join(', '));
   };
@@ -668,30 +684,47 @@ const DualSizeCombinationEditor: React.FC<{
 
       {/* Generated Combinations Preview */}
       <div className="bg-white p-3.5 rounded-xl border border-zinc-200 space-y-2">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <span className="text-[10px] font-black uppercase tracking-wider text-zinc-700">
             Generated Combinations ({parsedCombinations.length})
           </span>
-          {parsedCombinations.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setDim1List([]);
-                setDim2List([]);
-                onChange('');
-              }}
-              className="text-[10px] font-bold text-red-500 hover:underline cursor-pointer"
-            >
-              Clear All
-            </button>
-          )}
+          <div className="flex items-center gap-3">
+            {dim1List.length > 0 &&
+              dim2List.length > 0 &&
+              parsedCombinations.length < dim1List.length * dim2List.length && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    hasManualRemovalRef.current = false;
+                    emitCombinations(dim1List, dim2List);
+                  }}
+                  className="text-[10px] font-black uppercase tracking-wider text-[#C82A2B] hover:underline cursor-pointer"
+                >
+                  Generate All ({dim1List.length * dim2List.length})
+                </button>
+              )}
+            {parsedCombinations.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  hasManualRemovalRef.current = false;
+                  setDim1List([]);
+                  setDim2List([]);
+                  onChange('');
+                }}
+                className="text-[10px] font-bold text-red-500 hover:underline cursor-pointer"
+              >
+                Clear All
+              </button>
+            )}
+          </div>
         </div>
         {parsedCombinations.length === 0 ? (
           <p className="text-[11px] text-zinc-400 italic">
             Add values in both {dim1Label} and {dim2Label} above to generate all size combinations.
           </p>
         ) : (
-          <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto custom-scrollbar">
+          <div className="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto custom-scrollbar">
             {parsedCombinations.map((combo) => (
               <span
                 key={combo}

@@ -9,6 +9,7 @@ interface DashboardHeaderProps {
   icon?: LucideIcon;
   onRefresh?: () => void;
   isRefreshing?: boolean;
+  rightContent?: React.ReactNode;
 }
 
 export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
@@ -17,6 +18,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   icon: Icon,
   onRefresh,
   isRefreshing,
+  rightContent,
 }) => {
   return (
     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2">
@@ -36,16 +38,21 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
         </p>
       </div>
 
-      {onRefresh && (
-        <button
-          onClick={onRefresh}
-          disabled={isRefreshing}
-          className="self-start md:self-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-zinc-50 border border-zinc-200 text-zinc-800 text-xs font-black uppercase tracking-wider shadow-xs hover:shadow transition-all disabled:opacity-50 cursor-pointer"
-          title="Refresh statistics"
-        >
-          <RefreshCw size={14} className={isRefreshing ? 'animate-spin text-[#C82A2B]' : ''} />
-          <span>{isRefreshing ? 'Updating...' : 'Refresh'}</span>
-        </button>
+      {(rightContent || onRefresh) && (
+        <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
+          {rightContent}
+          {onRefresh && (
+            <button
+              onClick={onRefresh}
+              disabled={isRefreshing}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-zinc-50 border border-zinc-200 text-zinc-800 text-xs font-black uppercase tracking-wider shadow-xs hover:shadow transition-all disabled:opacity-50 cursor-pointer"
+              title="Refresh statistics"
+            >
+              <RefreshCw size={14} className={isRefreshing ? 'animate-spin text-[#C82A2B]' : ''} />
+              <span>{isRefreshing ? 'Updating...' : 'Refresh'}</span>
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

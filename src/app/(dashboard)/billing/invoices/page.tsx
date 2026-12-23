@@ -37,6 +37,7 @@ import { formatCurrency, formatDate } from '@/lib/formatters';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
 import { Select } from '@/components/ui/Select';
+import { DataTable, Column } from '@/components/ui/DataTable';
 import { DashboardHeader } from '@/components/dashboard/DashboardHeader';
 import { DashboardStatCard } from '@/components/dashboard/DashboardStatCard';
 import { CustomerRiskFavBadge } from '@/components/ui/CustomerRiskFavBadge';
@@ -179,8 +180,7 @@ export default function InvoicesPage() {
     branch_id?: number | string | null;
   } | null>(null);
 
-  // Search & Filters
-  const [searchTerm, setSearchTerm] = useState('');
+  // Filters
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [proformaSourceFilter, setProformaSourceFilter] = useState('ALL');
@@ -298,10 +298,12 @@ export default function InvoicesPage() {
   const proformaRows = useMemo(() => {
     const manualRows = manualProformas.map((inv: any) => {
       const cust = inv.organizations || inv.customer || null;
+      const isAuto = Boolean(inv.is_auto);
       return {
         id: `manual-${inv.id}`,
         rawId: inv.id,
-        isManual: true,
+        isAuto,
+        isManual: !isAuto,
         pi_no: inv.invoice_no,
         date: inv.invoice_date || inv.created_at,
         valid_until: inv.due_date,
@@ -309,7 +311,7 @@ export default function InvoicesPage() {
         customer_name: cust?.name || inv.customer_name || 'Walk-in Customer',
         organization_id: inv.organization_id || cust?.id || null,
         customer: cust,
-        source: 'Manual',
+        source: isAuto ? (inv.order_no || inv.orders?.order_no || 'Auto') : 'Manual',
         branch_id: inv.branch_id || null,
         subtotal: Number(inv.subtotal ?? (Number(inv.total_amount || 0) - Number(inv.tax_amount || 0))),
         tax_amount: Number(inv.tax_amount || 0),
@@ -335,6 +337,7 @@ export default function InvoicesPage() {
         return {
           id: `quote-${q.id}`,
           rawId: q.id,
+          isAuto: true,
           isManual: false,
           pi_no: piNo,
           date: q.created_at,
@@ -368,31 +371,16 @@ export default function InvoicesPage() {
   }, [manualProformas, quotations]);
 
   const filteredProformas = useMemo(() => {
-    const s = searchTerm.toLowerCase().trim();
     return proformaRows.filter(p => {
       if (proformaSourceFilter === 'MANUAL' && !p.isManual) return false;
       if (proformaSourceFilter === 'QUOTATION' && p.isManual) return false;
-      if (!s) return true;
-      return (
-        (p.pi_no || '').toLowerCase().includes(s) ||
-        (p.customer_name || '').toLowerCase().includes(s) ||
-        (p.source || '').toLowerCase().includes(s)
-      );
+      return true;
     });
-  }, [proformaRows, searchTerm, proformaSourceFilter]);
+  }, [proformaRows, proformaSourceFilter]);
 
   // Filtered invoices
   const filteredInvoices = useMemo(() => {
     return taxInvoices.filter(inv => {
-      // Search
-      const search = searchTerm.toLowerCase();
-      const matchSearch =
-        !search ||
-        (inv.invoice_no || '').toLowerCase().includes(search) ||
-        (inv.customer_name || '').toLowerCase().includes(search) ||
-        (inv.order_no || inv.orders?.order_no || '').toLowerCase().includes(search);
-
-      // Status
       const matchStatus =
         statusFilter === 'ALL' ||
         (statusFilter === 'OVERDUE' && inv.due_status === 'Overdue') ||
@@ -400,15 +388,14 @@ export default function InvoicesPage() {
         (statusFilter === 'UNPAID' && inv.payment_status === 'Unpaid') ||
         (statusFilter === 'PARTIAL' && inv.payment_status === 'Partially Paid');
 
-      // Type
       const matchType =
         typeFilter === 'ALL' ||
         (typeFilter === 'BULK' && (inv.sale_type === 'bulk' || inv.order_id || inv.orders?.order_no)) ||
         (typeFilter === 'RETAIL' && (inv.sale_type === 'retail' || (!inv.order_id && !inv.orders?.order_no)));
 
-      return matchSearch && matchStatus && matchType;
+      return matchStatus && matchType;
     });
-  }, [taxInvoices, searchTerm, statusFilter, typeFilter]);
+  }, [taxInvoices, statusFilter, typeFilter]);
 
   // Dashboard Summary Metrics
   const stats = useMemo(() => {
@@ -723,8 +710,8 @@ export default function InvoicesPage() {
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500 pb-12">
-      {/* ── 1. HEADER ──────────────────────────────────────────────────────── */}
+    <div className="space-y-5 animate-in fade-in duration-500 pb-6">
+      {/* ── 1. HEADER WITH TABS & REFRESH ──────────────────────────────────── */}
       <DashboardHeader
         title="Invoices & Proforma"
         subtitle="Official GST tax invoices, standalone manual proforma invoices, and commercial receivables."
@@ -733,37 +720,35 @@ export default function InvoicesPage() {
         category={null}
         onRefresh={fetchInvoices}
         isRefreshing={loading}
+        rightContent={
+          <div className="inline-flex items-center p-1 rounded-2xl bg-white border border-zinc-200 shadow-xs gap-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab('tax')}
+              className={`px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer flex items-center gap-1.5 ${
+                activeTab === 'tax'
+                  ? 'bg-[#C82A2B] text-white shadow-sm'
+                  : 'text-zinc-600 hover:bg-zinc-100'
+              }`}
+            >
+              <Receipt size={14} />
+              <span>Tax Invoices ({taxInvoices.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('proforma')}
+              className={`px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer flex items-center gap-1.5 ${
+                activeTab === 'proforma'
+                  ? 'bg-[#C82A2B] text-white shadow-sm'
+                  : 'text-zinc-600 hover:bg-zinc-100'
+              }`}
+            >
+              <FileText size={14} />
+              <span>Proforma Invoices ({proformaRows.length})</span>
+            </button>
+          </div>
+        }
       />
-
-      {/* ── TABS SWITCHER: TAX INVOICES / PROFORMA INVOICES ────────────────── */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center p-1.5 rounded-2xl bg-white border border-zinc-200 shadow-xs gap-1">
-          <button
-            type="button"
-            onClick={() => setActiveTab('tax')}
-            className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer flex items-center gap-2 ${
-              activeTab === 'tax'
-                ? 'bg-[#C82A2B] text-white shadow-sm'
-                : 'text-zinc-600 hover:bg-zinc-100'
-            }`}
-          >
-            <Receipt size={14} />
-            <span>Tax Invoices ({taxInvoices.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('proforma')}
-            className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer flex items-center gap-2 ${
-              activeTab === 'proforma'
-                ? 'bg-[#C82A2B] text-white shadow-sm'
-                : 'text-zinc-600 hover:bg-zinc-100'
-            }`}
-          >
-            <FileText size={14} />
-            <span>Proforma Invoices ({proformaRows.length})</span>
-          </button>
-        </div>
-      </div>
 
       {/* ── 2. OVERDUE RECEIVABLES ALERT BANNER (IF APPLICABLE) ─────────────── */}
       {stats.overdueCount > 0 && (
@@ -801,19 +786,47 @@ export default function InvoicesPage() {
         </div>
       )}
 
-      {/* ── 4. INVOICES / PROFORMA REGISTER TABLE (WITH INTEGRATED TOOLBAR) ─── */}
+      {/* ── 4. INVOICES / PROFORMA REGISTER TABLE (CRM DATATABLE) ─────────── */}
       {activeTab === 'tax' ? (
-      <div className="bg-white rounded-[2rem] border border-[#C82A2B]/15 shadow-xs overflow-hidden">
-        <div className="p-5 border-b border-zinc-100 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h3 className="text-base font-black text-zinc-900 tracking-tight">Invoices Register</h3>
-              <p className="text-xs font-semibold text-zinc-500 mt-0.5">
-                Showing {filteredInvoices.length} of {taxInvoices.length} invoices. Click an invoice number to view & print the official GST Tax Invoice.
-              </p>
+        <DataTable<Invoice>
+          data={filteredInvoices}
+          isLoading={loading}
+          searchPlaceholder="Search invoice no, customer, sales order..."
+          onRowClick={(inv) => openTaxInvoice(inv)}
+          hidePageSizeDropdown={true}
+          pageSize={10}
+          pageSizeOptions={[10, 20, 30, 50]}
+          emptyMessage="No invoices found matching your criteria."
+          headerAction={
+            <div className="flex flex-wrap items-center gap-2">
+              <FilterDropdown
+                label="Status"
+                allLabel="All Statuses"
+                value={statusFilter}
+                onChange={(val) => setStatusFilter(val)}
+                options={[
+                  { label: '🚨 Payment Overdue', value: 'OVERDUE' },
+                  { label: 'Unpaid Balance', value: 'UNPAID' },
+                  { label: 'Partially Paid', value: 'PARTIAL' },
+                  { label: 'Fully Settled', value: 'PAID' }
+                ]}
+              />
+              <FilterDropdown
+                label="Sale Type"
+                allLabel="All Sale Types"
+                value={typeFilter}
+                onChange={(val) => setTypeFilter(val)}
+                options={[
+                  { label: 'Against Sales Order (Bulk)', value: 'BULK' },
+                  { label: 'Counter / OTC Sale', value: 'RETAIL' }
+                ]}
+              />
             </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+          }
+          rightAction={
+            <div className="flex flex-wrap items-center gap-2">
               <button
+                type="button"
                 onClick={() => setShowPhoneQuoteModal(true)}
                 className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-black uppercase tracking-wider shadow-2xs transition cursor-pointer"
               >
@@ -821,6 +834,7 @@ export default function InvoicesPage() {
                 <span>Phone Stock Quote</span>
               </button>
               <button
+                type="button"
                 onClick={() => {
                   setCreateMode('retail');
                   setShowCreateModal(true);
@@ -831,6 +845,7 @@ export default function InvoicesPage() {
                 <span>Counter Sale</span>
               </button>
               <button
+                type="button"
                 onClick={() => {
                   setCreateMode('order');
                   setShowCreateModal(true);
@@ -841,259 +856,183 @@ export default function InvoicesPage() {
                 <span>Invoice Against Sales Order</span>
               </button>
             </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <FilterDropdown
-              label="Status"
-              allLabel="All Statuses"
-              value={statusFilter}
-              onChange={(val) => setStatusFilter(val)}
-              options={[
-                { label: '🚨 Payment Overdue', value: 'OVERDUE' },
-                { label: 'Unpaid Balance', value: 'UNPAID' },
-                { label: 'Partially Paid', value: 'PARTIAL' },
-                { label: 'Fully Settled', value: 'PAID' }
-              ]}
-            />
-            <FilterDropdown
-              label="Sale Type"
-              allLabel="All Sale Types"
-              value={typeFilter}
-              onChange={(val) => setTypeFilter(val)}
-              options={[
-                { label: 'Against Sales Order (Bulk)', value: 'BULK' },
-                { label: 'Counter / OTC Sale', value: 'RETAIL' }
-              ]}
-            />
-            <div className="relative min-w-[240px] flex-1 max-w-md ml-auto">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" size={16} />
-              <input
-                type="text"
-                placeholder="Search invoice no, customer, sales order..."
-                value={searchTerm}
-                onChange={e => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 rounded-xl border border-zinc-200 text-xs font-semibold focus:outline-none focus:border-[#C82A2B] bg-zinc-50/50"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="max-h-[calc(100vh-15rem)] min-h-[300px] overflow-auto custom-scrollbar">
-          <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 z-10 bg-zinc-50 text-zinc-900 font-black uppercase text-[10px] tracking-wider border-b border-zinc-200">
-              <tr>
-                <th className="px-5 py-3.5 text-center align-middle">Invoice Date</th>
-                <th className="px-5 py-3.5 text-center">Invoice No</th>
-                <th className="px-5 py-3.5 text-center">Sales Order</th>
-                <th className="px-5 py-3.5 text-center">Customer / Organization</th>
-                <th className="px-5 py-3.5 text-center">Type</th>
-                <th className="px-5 py-3.5 text-center align-middle">Due Date</th>
-                <th className="px-5 py-3.5 text-center">Total Amount</th>
-                <th className="px-5 py-3.5 text-center align-middle">Status</th>
-                <th className="px-5 py-3.5 text-center">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-200/50 text-zinc-700">
-              {filteredInvoices.map(inv => {
+          }
+          columns={[
+            {
+              header: 'Invoice Date',
+              sortValue: (inv) => inv.invoice_date || inv.created_at || '',
+              className: 'text-center whitespace-nowrap font-bold text-zinc-800',
+              accessor: (inv) => formatDate(inv.invoice_date || inv.created_at),
+            },
+            {
+              header: 'Invoice No',
+              sortValue: (inv) => inv.invoice_no || '',
+              accessor: (inv) => (
+                <div className="font-mono font-bold text-[#991b1b] text-xs flex items-center gap-1.5">
+                  <FileText size={14} />
+                  <span>{inv.invoice_no}</span>
+                </div>
+              ),
+            },
+            {
+              header: 'Sales Order',
+              sortValue: (inv) => inv.order_no || inv.orders?.order_no || 'Retail',
+              accessor: (inv) => {
                 const linkedOrderNo = inv.order_no || inv.orders?.order_no;
-                const isOverdue = inv.due_status === 'Overdue';
-
-                return (
-                  <tr 
-                    key={inv.id} 
-                    onClick={(e) => {
-                      const target = e.target as HTMLElement;
-                      if (target.closest('button, a, input, select, textarea, [data-prevent-row-click]')) {
-                        return;
-                      }
-                      openTaxInvoice(inv);
-                    }}
-                    className="hover:bg-red-50/45 cursor-pointer transition-colors group border-b border-zinc-200/50"
-                  >
-                    {/* Invoice Date */}
-                    <td className="px-5 py-4 text-zinc-800 font-bold whitespace-nowrap text-center align-middle">
-                      {formatDate(inv.invoice_date || inv.created_at)}
-                    </td>
-
-                    {/* Invoice No */}
-                    <td className="px-5 py-4">
-                      <div className="font-mono font-bold text-[#991b1b] text-xs flex items-center gap-1.5">
-                        <FileText size={14} />
-                        <span>{inv.invoice_no}</span>
-                      </div>
-                    </td>
-
-                    {/* Sales Order Reference */}
-                    <td className="px-5 py-4">
-                      {linkedOrderNo ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-900 font-mono text-[11px] font-bold">
-                          <ShoppingBag size={12} className="text-indigo-600" />
-                          {linkedOrderNo}
-                        </span>
-                      ) : (
-                        <span className="text-zinc-400 font-mono text-[11px]">— Retail</span>
-                      )}
-                    </td>
-
-                    {/* Customer */}
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        {inv.organization_id ? (
-                          <Link
-                            href={`/customers/${inv.organization_id}`}
-                            className="font-bold text-zinc-900 hover:text-[#C82A2B] text-xs underline-offset-2 hover:underline"
-                          >
-                            {inv.customer_name}
-                          </Link>
-                        ) : (
-                          <p className="font-bold text-zinc-900 text-xs">{inv.customer_name}</p>
-                        )}
-                        <CustomerRiskFavBadge 
-                          isRisk={Boolean(inv.organizations?.is_risk)} 
-                          isSpecial={Boolean(inv.organizations?.is_special)} 
-                          size={18} 
-                        />
-                        {!inv.organization_id && !linkedOrderNo && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setCustomerModalInvoiceTarget({
-                                id: inv.id,
-                                name: inv.customer_name || '',
-                                branch_id: (inv as any).branch_id || null
-                              })
-                            }
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-[#C82A2B] text-[10px] font-black uppercase tracking-wider transition cursor-pointer"
-                            title="Create official Customer record prefilled with this invoice's details"
-                          >
-                            <UserPlus size={11} />
-                            <span>Add Customer</span>
-                          </button>
-                        )}
-                      </div>
-                      {(() => {
-                        const sector = inv.organizations?.industries?.name || inv.organizations?.industry;
-                        return sector ? (
-                          <p className="text-[10px] font-bold text-[#9E1B1D] uppercase tracking-wider truncate mt-0.5">
-                            {sector}
-                          </p>
-                        ) : null;
-                      })()}
-                      {inv.organizations?.gst_number && (
-                        <p className="text-[10px] font-mono text-zinc-400 mt-0.5">
-                          GST: {inv.organizations.gst_number}
-                        </p>
-                      )}
-                    </td>
-
-                    {/* Sale Type */}
-                    <td className="px-5 py-4">
-                      <span
-                        className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                          inv.sale_type === 'bulk' || linkedOrderNo
-                            ? 'bg-purple-100 text-purple-900'
-                            : 'bg-emerald-100 text-emerald-900'
-                        }`}
-                      >
-                        {inv.sale_type === 'bulk' || linkedOrderNo ? 'Bulk Order' : 'Counter Sale'}
-                      </span>
-                    </td>
-
-                    {/* Due Date & Overdue Tag */}
-                    <td className="px-5 py-4 text-center align-middle">
-                      {inv.due_date ? (
-                        <div className="text-center">
-                          <p className={`font-mono text-xs text-center font-bold ${isOverdue ? 'font-black text-rose-600' : inv.due_status === 'Due' ? 'font-black text-amber-600' : 'text-zinc-800'}`}>
-                            {formatDate(inv.due_date)}
-                          </p>
-                          {isOverdue && (
-                            <span className="inline-block mt-0.5 px-2 py-0.2 rounded text-[9px] font-black uppercase tracking-wide bg-rose-600 text-white">
-                              {inv.days_overdue}d Overdue
-                            </span>
-                          )}
-                          {inv.due_status === 'Due' && inv.payment_status !== 'Fully Paid' && inv.payment_status !== 'Paid' && (
-                            <span className="inline-block mt-0.5 px-2 py-0.2 rounded text-[9px] font-black uppercase tracking-wide bg-amber-500 text-white">
-                              Due Today
-                            </span>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="text-zinc-400">—</span>
-                      )}
-                    </td>
-
-                    {/* Total Amount */}
-                    <td className="px-5 py-4 text-right">
-                      <p className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-zinc-900">
-                        {formatCurrency(inv.total_amount, false)}
-                      </p>
-                      <span className="text-[10px] text-zinc-400">
-                        {inv.is_tax_inclusive ? 'Tax Inclusive' : '+ GST Tax'}
-                      </span>
-                    </td>
-
-                    {/* Payment Status */}
-                    <td className="px-5 py-4 text-center align-middle">
-                      <StatusBadge status={isOverdue ? 'Overdue' : inv.payment_status} size="sm" />
-                    </td>
-
-                    {/* Actions */}
-                    <td className="px-5 py-4 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          onClick={() => openTaxInvoice(inv)}
-                          className="p-2 text-[#991b1b] hover:text-[#7f1d1d] hover:bg-rose-50 rounded-xl transition cursor-pointer"
-                          title="View & Print Official GST Tax Invoice"
-                        >
-                          <Eye size={16} />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteInvoice(inv.id)}
-                          className="p-2 text-zinc-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition cursor-pointer"
-                          title="Delete Invoice (Branch Manager Only)"
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+                return linkedOrderNo ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-900 font-mono text-[11px] font-bold">
+                    <ShoppingBag size={12} className="text-indigo-600" />
+                    {linkedOrderNo}
+                  </span>
+                ) : (
+                  <span className="text-zinc-400 font-mono text-[11px]">— Retail</span>
                 );
-              })}
-
-              {filteredInvoices.length === 0 && !loading && (
-                <tr>
-                  <td colSpan={9} className="px-6 py-12 text-center text-zinc-400">
-                    <Receipt size={32} className="mx-auto mb-2 text-zinc-300" />
-                    <p className="font-semibold text-sm">No invoices found matching your criteria.</p>
-                    <p className="text-xs text-zinc-400 mt-1">Generate an invoice against a sales order or perform a counter sale.</p>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+              },
+            },
+            {
+              header: 'Customer / Organization',
+              sortValue: (inv) => inv.customer_name || '',
+              accessor: (inv) => {
+                const linkedOrderNo = inv.order_no || inv.orders?.order_no;
+                const sector = inv.organizations?.industries?.name || inv.organizations?.industry;
+                return (
+                  <div>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {inv.organization_id ? (
+                        <Link
+                          href={`/customers/${inv.organization_id}`}
+                          className="font-bold text-zinc-900 hover:text-[#C82A2B] text-xs underline-offset-2 hover:underline"
+                        >
+                          {inv.customer_name}
+                        </Link>
+                      ) : (
+                        <p className="font-bold text-zinc-900 text-xs">{inv.customer_name}</p>
+                      )}
+                      <CustomerRiskFavBadge
+                        isRisk={Boolean(inv.organizations?.is_risk)}
+                        isSpecial={Boolean(inv.organizations?.is_special)}
+                        size={18}
+                      />
+                      {!inv.organization_id && !linkedOrderNo && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCustomerModalInvoiceTarget({
+                              id: inv.id,
+                              name: inv.customer_name || '',
+                              branch_id: (inv as any).branch_id || null,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-[#C82A2B] text-[10px] font-black uppercase tracking-wider transition cursor-pointer"
+                          title="Create official Customer record prefilled with this invoice's details"
+                        >
+                          <UserPlus size={11} />
+                          <span>Add Customer</span>
+                        </button>
+                      )}
+                    </div>
+                    {sector && (
+                      <p className="text-[10px] font-bold text-[#9E1B1D] uppercase tracking-wider truncate mt-0.5">
+                        {sector}
+                      </p>
+                    )}
+                    {inv.organizations?.gst_number && (
+                      <p className="text-[10px] font-mono text-zinc-400 mt-0.5">
+                        GST: {inv.organizations.gst_number}
+                      </p>
+                    )}
+                  </div>
+                );
+              },
+            },
+            {
+              header: 'Type',
+              sortValue: (inv) =>
+                inv.sale_type === 'bulk' || inv.order_no || inv.orders?.order_no ? 'Bulk Order' : 'Counter Sale',
+              accessor: (inv) => {
+                const isBulk = inv.sale_type === 'bulk' || inv.order_no || inv.orders?.order_no;
+                return (
+                  <span
+                    className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                      isBulk ? 'bg-purple-100 text-purple-900' : 'bg-emerald-100 text-emerald-900'
+                    }`}
+                  >
+                    {isBulk ? 'Bulk Order' : 'Counter Sale'}
+                  </span>
+                );
+              },
+            },
+            {
+              header: 'Due Date',
+              sortValue: (inv) => inv.due_date || '',
+              className: 'text-center',
+              accessor: (inv) => {
+                const isOverdue = inv.due_status === 'Overdue';
+                return inv.due_date ? (
+                  <div className="text-center">
+                    <p
+                      className={`font-mono text-xs text-center font-bold ${
+                        isOverdue
+                          ? 'font-black text-rose-600'
+                          : inv.due_status === 'Due'
+                            ? 'font-black text-amber-600'
+                            : 'text-zinc-800'
+                      }`}
+                    >
+                      {formatDate(inv.due_date)}
+                    </p>
+                    {isOverdue && (
+                      <span className="inline-block mt-0.5 px-2 py-0.2 rounded text-[9px] font-black uppercase tracking-wide bg-rose-600 text-white">
+                        {inv.days_overdue}d Overdue
+                      </span>
+                    )}
+                    {inv.due_status === 'Due' && inv.payment_status !== 'Fully Paid' && inv.payment_status !== 'Paid' && (
+                      <span className="inline-block mt-0.5 px-2 py-0.2 rounded text-[9px] font-black uppercase tracking-wide bg-amber-500 text-white">
+                        Due Today
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <span className="text-zinc-400">—</span>
+                );
+              },
+            },
+            {
+              header: 'Total Amount',
+              sortValue: (inv) => Number(inv.total_amount || 0),
+              className: 'text-right',
+              accessor: (inv) => (
+                <div className="text-right">
+                  <p className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-zinc-900">
+                    {formatCurrency(inv.total_amount, false)}
+                  </p>
+                  <span className="text-[10px] text-zinc-400">
+                    {inv.is_tax_inclusive ? 'Tax Inclusive' : '+ GST Tax'}
+                  </span>
+                </div>
+              ),
+            },
+            {
+              header: 'Status',
+              sortValue: (inv) => (inv.due_status === 'Overdue' ? 'Overdue' : inv.payment_status || ''),
+              className: 'text-center',
+              accessor: (inv) => (
+                <StatusBadge status={inv.due_status === 'Overdue' ? 'Overdue' : inv.payment_status} size="sm" />
+              ),
+            },
+          ]}
+        />
       ) : (
-      <div className="bg-white rounded-[2rem] border border-[#C82A2B]/15 shadow-xs overflow-hidden">
-        <div className="p-5 border-b border-zinc-100 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h3 className="text-base font-black text-zinc-900 tracking-tight">Proforma Invoices Register</h3>
-              <p className="text-xs font-semibold text-zinc-500 mt-0.5">
-                Showing {filteredProformas.length} of {proformaRows.length} proforma invoices (manual standalone & quotation-derived).
-              </p>
-            </div>
-            <button
-              onClick={() => setShowCreateProformaModal(true)}
-              className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-xs font-black uppercase tracking-wider shadow-sm transition cursor-pointer shrink-0"
-            >
-              <Plus size={15} />
-              <span>Create Proforma Invoice</span>
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 pt-1">
+        <DataTable<any>
+          data={filteredProformas}
+          isLoading={loading}
+          searchPlaceholder="Search proforma no, customer, quotation..."
+          onRowClick={(row) => openProformaModal(row)}
+          hidePageSizeDropdown={true}
+          pageSize={10}
+          pageSizeOptions={[10, 20, 30, 50]}
+          emptyMessage="No proforma invoices found."
+          headerAction={
             <FilterDropdown
               label="Source"
               allLabel="All Sources"
@@ -1104,161 +1043,143 @@ export default function InvoicesPage() {
                 { label: 'From Quotation', value: 'QUOTATION' }
               ]}
             />
-            <div className="relative min-w-[240px] flex-1 max-w-md ml-auto">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" size={16} />
-              <input
-                type="text"
-                placeholder="Search proforma no, customer, quotation..."
-                value={searchTerm}
-                onChange={e => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 rounded-xl border border-zinc-200 text-xs font-semibold focus:outline-none focus:border-[#C82A2B] bg-zinc-50/50"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="max-h-[calc(100vh-15rem)] min-h-[300px] overflow-auto custom-scrollbar">
-          <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 z-10 bg-zinc-50 text-zinc-900 font-black uppercase text-[10px] tracking-wider border-b border-zinc-200">
-              <tr>
-                <th className="px-5 py-3.5 text-center">Date</th>
-                <th className="px-5 py-3.5 text-center">Proforma No</th>
-                <th className="px-5 py-3.5 text-center">Source</th>
-                <th className="px-5 py-3.5 text-center">Customer</th>
-                <th className="px-5 py-3.5 text-center">Valid Until</th>
-                <th className="px-5 py-3.5 text-center">Total Amount</th>
-                <th className="px-5 py-3.5 text-center">Status</th>
-                <th className="px-5 py-3.5 text-center">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-200/50 text-zinc-700">
-              {filteredProformas.map(row => (
-                <tr
-                  key={row.id}
-                  onClick={(e) => {
-                    const target = e.target as HTMLElement;
-                    if (target.closest('button, a, input, select, textarea')) return;
-                    openProformaModal(row);
-                  }}
-                  className="hover:bg-red-50/45 cursor-pointer transition-colors border-b border-zinc-200/50"
-                >
-                  <td className="px-5 py-4 text-zinc-800 font-bold whitespace-nowrap text-center">
-                    {formatDate(row.date)}
-                  </td>
-                  <td className="px-5 py-4">
-                    <div className="font-mono font-bold text-[#991b1b] text-xs flex items-center gap-1.5">
-                      <FileText size={14} />
-                      <span>{row.pi_no}</span>
-                    </div>
-                  </td>
-                  <td className="px-5 py-4 text-center">
-                    {row.isManual ? (
-                      <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-900">
-                        Manual
-                      </span>
-                    ) : (
-                      <span className="inline-block px-2.5 py-0.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-900 font-mono text-[11px] font-bold">
-                        {row.source}
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-5 py-4">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {row.organization_id ? (
-                        <Link
-                          href={`/customers/${row.organization_id}`}
-                          className="font-bold text-zinc-900 hover:text-[#C82A2B] text-xs underline-offset-2 hover:underline"
-                        >
-                          {row.customer_name}
-                        </Link>
-                      ) : (
-                        <span className="font-bold text-zinc-900 text-xs">{row.customer_name}</span>
-                      )}
-                      {row.isManual && !row.organization_id && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const phoneMatch = (row.notes || '').match(/Phone:\s*([^|]+)/i);
-                            const addrMatch = (row.notes || '').match(/Address:\s*([^|]+)/i);
-                            setCustomerModalInvoiceTarget({
-                              id: row.rawId,
-                              name: row.customer_name || '',
-                              phone: row.customer?.phone || row.customer?.contact_number || (phoneMatch ? phoneMatch[1].trim() : ''),
-                              address: row.customer?.address || (addrMatch ? addrMatch[1].trim() : ''),
-                              branch_id: row.branch_id || null
-                            });
-                          }}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-[#C82A2B] text-[10px] font-black uppercase tracking-wider transition cursor-pointer"
-                          title="Add as official customer with prefilled details"
-                        >
-                          <UserPlus size={11} />
-                          <span>Add Customer</span>
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                  <td className="px-5 py-4 text-center font-mono text-xs font-bold text-zinc-700">
-                    {row.valid_until ? formatDate(row.valid_until) : `${row.validity_days}d`}
-                  </td>
-                  <td className="px-5 py-4 text-right">
-                    <p className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-zinc-900">
-                      {formatCurrency(row.total_amount, false)}
-                    </p>
-                    <span className="text-[10px] text-zinc-400">
-                      {row.is_tax_inclusive ? 'Tax Inclusive' : '+ GST Tax'}
-                    </span>
-                  </td>
-                  <td className="px-5 py-4 text-center">
-                    <StatusBadge status={row.status} size="sm" />
-                  </td>
-                  <td className="px-5 py-4 text-right">
-                    <div className="flex items-center justify-end gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => openProformaModal(row)}
-                        className="p-2 text-[#991b1b] hover:text-[#7f1d1d] hover:bg-rose-50 rounded-xl transition cursor-pointer"
-                        title="View & Print Proforma Invoice"
-                      >
-                        <Eye size={16} />
-                      </button>
-                      {row.isManual && row.status !== 'Converted' && canConvertProforma && canActOnBranch(row.branch_id) && (
-                        <button
-                          type="button"
-                          onClick={() => handleConvertProformaToTax(row.rawId)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[10px] font-black uppercase tracking-wider transition cursor-pointer"
-                          title="Convert to Official Tax Invoice"
-                        >
-                          <ArrowRightLeft size={12} />
-                          <span>To Tax Inv</span>
-                        </button>
-                      )}
-                      {row.isManual && row.status !== 'Converted' && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteInvoice(row.rawId)}
-                          className="p-2 text-zinc-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition cursor-pointer"
-                          title="Delete Proforma Invoice"
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {filteredProformas.length === 0 && !loading && (
-                <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-zinc-400">
-                    <FileText size={32} className="mx-auto mb-2 text-zinc-300" />
-                    <p className="font-semibold text-sm">No proforma invoices found.</p>
-                    <p className="text-xs text-zinc-400 mt-1">Click &quot;Create Proforma Invoice&quot; to issue a standalone proforma.</p>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+          }
+          rightAction={
+            <button
+              type="button"
+              onClick={() => setShowCreateProformaModal(true)}
+              className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-xs font-black uppercase tracking-wider shadow-sm transition cursor-pointer shrink-0"
+            >
+              <Plus size={15} />
+              <span>Create Proforma Invoice</span>
+            </button>
+          }
+          columns={[
+            {
+              header: 'Date',
+              sortValue: (row) => row.date || '',
+              className: 'text-center whitespace-nowrap font-bold text-zinc-800',
+              accessor: (row) => formatDate(row.date),
+            },
+            {
+              header: 'Proforma No',
+              sortValue: (row) => row.pi_no || '',
+              accessor: (row) => (
+                <div className="font-mono font-bold text-[#991b1b] text-xs flex items-center gap-1.5">
+                  <FileText size={14} />
+                  <span>{row.pi_no}</span>
+                </div>
+              ),
+            },
+            {
+              header: 'Source',
+              sortValue: (row) => (row.isManual ? 'Manual' : row.source || ''),
+              className: 'text-center',
+              accessor: (row) =>
+                row.isManual ? (
+                  <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-900">
+                    Manual
+                  </span>
+                ) : (
+                  <span className="inline-block px-2.5 py-0.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-900 font-mono text-[11px] font-bold">
+                    {row.source}
+                  </span>
+                ),
+            },
+            {
+              header: 'Customer',
+              sortValue: (row) => row.customer_name || '',
+              accessor: (row) => (
+                <div className="flex items-center gap-2 flex-wrap">
+                  {row.organization_id ? (
+                    <Link
+                      href={`/customers/${row.organization_id}`}
+                      className="font-bold text-zinc-900 hover:text-[#C82A2B] text-xs underline-offset-2 hover:underline"
+                    >
+                      {row.customer_name}
+                    </Link>
+                  ) : (
+                    <span className="font-bold text-zinc-900 text-xs">{row.customer_name}</span>
+                  )}
+                  {row.isManual && !row.organization_id && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const phoneMatch = (row.notes || '').match(/Phone:\s*([^|]+)/i);
+                        const addrMatch = (row.notes || '').match(/Address:\s*([^|]+)/i);
+                        setCustomerModalInvoiceTarget({
+                          id: row.rawId,
+                          name: row.customer_name || '',
+                          phone:
+                            row.customer?.phone ||
+                            row.customer?.contact_number ||
+                            (phoneMatch ? phoneMatch[1].trim() : ''),
+                          address:
+                            row.customer?.address || (addrMatch ? addrMatch[1].trim() : ''),
+                          branch_id: row.branch_id || null,
+                        });
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-[#C82A2B] text-[10px] font-black uppercase tracking-wider transition cursor-pointer"
+                      title="Add as official customer with prefilled details"
+                    >
+                      <UserPlus size={11} />
+                      <span>Add Customer</span>
+                    </button>
+                  )}
+                </div>
+              ),
+            },
+            {
+              header: 'Valid Until',
+              sortValue: (row) => row.valid_until || `${row.validity_days || 30}d`,
+              className: 'text-center font-mono text-xs font-bold text-zinc-700',
+              accessor: (row) => (row.valid_until ? formatDate(row.valid_until) : `${row.validity_days}d`),
+            },
+            {
+              header: 'Total Amount',
+              sortValue: (row) => Number(row.total_amount || 0),
+              className: 'text-right',
+              accessor: (row) => (
+                <div className="text-right">
+                  <p className="text-sm md:text-base font-mono font-medium tracking-tight tabular-nums text-zinc-900">
+                    {formatCurrency(row.total_amount, false)}
+                  </p>
+                  <span className="text-[10px] text-zinc-400">
+                    {row.is_tax_inclusive ? 'Tax Inclusive' : '+ GST Tax'}
+                  </span>
+                </div>
+              ),
+            },
+            {
+              header: 'Status',
+              sortValue: (row) => row.status || '',
+              className: 'text-center',
+              accessor: (row) => <StatusBadge status={row.status} size="sm" />,
+            },
+            {
+              header: 'Actions',
+              sortable: false,
+              className: 'text-right',
+              accessor: (row) => (
+                <div className="flex items-center justify-end gap-1.5">
+                  {row.isManual && row.status !== 'Converted' && canConvertProforma && canActOnBranch(row.branch_id) ? (
+                    <button
+                      type="button"
+                      onClick={() => handleConvertProformaToTax(row.rawId)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[10px] font-black uppercase tracking-wider transition cursor-pointer"
+                      title="Convert to Official Tax Invoice"
+                    >
+                      <ArrowRightLeft size={12} />
+                      <span>To Tax Inv</span>
+                    </button>
+                  ) : (
+                    <span className="text-zinc-300 text-xs">—</span>
+                  )}
+                </div>
+              ),
+            },
+          ]}
+        />
       )}
 
       {/* ── 6. CREATE INVOICE MODAL (DUAL MODE) ─────────────────────────────── */}
