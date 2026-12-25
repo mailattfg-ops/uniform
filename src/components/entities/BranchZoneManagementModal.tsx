@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { Building2, MapPin, Plus, Edit2, Trash2, Search, X, Check, Loader2, ArrowUp, ArrowDown } from 'lucide-react';
+import { Building2, MapPin, Plus, Edit2, Trash2, Search, X, Check, Loader2, GripVertical } from 'lucide-react';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
 import { Button } from '@/components/ui/Button';
@@ -61,6 +61,8 @@ export const BranchZoneManagementModal: React.FC<BranchZoneManagementModalProps>
   const [zBranchId, setZBranchId] = useState('');
   const [zDesc, setZDesc] = useState('');
   const [deleteZoneCandidate, setDeleteZoneCandidate] = useState<ZoneItem | null>(null);
+  const [dragIdx, setDragIdx] = useState<number | null>(null);
+  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
 
   const fetchData = async () => {
     setIsLoading(true);
@@ -137,14 +139,19 @@ export const BranchZoneManagementModal: React.FC<BranchZoneManagementModalProps>
     }
   };
 
-  const handleMoveBranch = async (idx: number, dir: -1 | 1) => {
-    const targetIdx = idx + dir;
-    if (targetIdx < 0 || targetIdx >= branches.length) return;
+  const handleDropBranch = async (targetIdx: number) => {
+    if (dragIdx === null || dragIdx === targetIdx || searchQuery.trim()) {
+      setDragIdx(null);
+      setDragOverIdx(null);
+      return;
+    }
     const prev = branches;
     const next = [...branches];
-    const [moved] = next.splice(idx, 1);
+    const [moved] = next.splice(dragIdx, 1);
     next.splice(targetIdx, 0, moved);
     setBranches(next);
+    setDragIdx(null);
+    setDragOverIdx(null);
     try {
       await api.put('/branches/reorder', { ordered_ids: next.map((b) => b.id) });
       notifyDropdowns();
@@ -154,14 +161,19 @@ export const BranchZoneManagementModal: React.FC<BranchZoneManagementModalProps>
     }
   };
 
-  const handleMoveZone = async (idx: number, dir: -1 | 1) => {
-    const targetIdx = idx + dir;
-    if (targetIdx < 0 || targetIdx >= zones.length) return;
+  const handleDropZone = async (targetIdx: number) => {
+    if (dragIdx === null || dragIdx === targetIdx || searchQuery.trim()) {
+      setDragIdx(null);
+      setDragOverIdx(null);
+      return;
+    }
     const prev = zones;
     const next = [...zones];
-    const [moved] = next.splice(idx, 1);
+    const [moved] = next.splice(dragIdx, 1);
     next.splice(targetIdx, 0, moved);
     setZones(next);
+    setDragIdx(null);
+    setDragOverIdx(null);
     try {
       await api.put('/zones/reorder', { ordered_ids: next.map((z) => z.id) });
       notifyDropdowns();
@@ -513,16 +525,52 @@ export const BranchZoneManagementModal: React.FC<BranchZoneManagementModalProps>
                   No matching branches found.
                 </div>
               ) : (
-                filteredBranches.map((b, idx) => (
+                filteredBranches.map((b, idx) => {
+                  const canDrag = !searchQuery.trim() && !isSaving;
+                  return (
                   <div
                     key={b.id}
+                    draggable={canDrag}
+                    onDragStart={(e) => {
+                      if (!canDrag) return;
+                      setDragIdx(idx);
+                      e.dataTransfer.effectAllowed = 'move';
+                    }}
+                    onDragOver={(e) => {
+                      if (!canDrag || dragIdx === null) return;
+                      e.preventDefault();
+                      if (dragOverIdx !== idx) setDragOverIdx(idx);
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverIdx === idx) setDragOverIdx(null);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      handleDropBranch(idx);
+                    }}
+                    onDragEnd={() => {
+                      setDragIdx(null);
+                      setDragOverIdx(null);
+                    }}
                     className={`flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border transition-all ${
-                      editingBranch?.id === b.id
-                        ? 'border-[#C82A2B]/40 bg-[#FFF1F1]/50'
-                        : 'border-zinc-100 bg-zinc-50/50 hover:bg-white hover:border-zinc-200'
+                      dragOverIdx === idx && dragIdx !== idx
+                        ? 'border-[#C82A2B] bg-rose-50/70 ring-2 ring-[#C82A2B]/20'
+                        : dragIdx === idx
+                          ? 'opacity-50 border-dashed border-zinc-300 bg-zinc-100'
+                          : editingBranch?.id === b.id
+                            ? 'border-[#C82A2B]/40 bg-[#FFF1F1]/50'
+                            : 'border-zinc-100 bg-zinc-50/50 hover:bg-white hover:border-zinc-200'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
+                      {canDrag && (
+                        <span
+                          className="text-zinc-300 hover:text-zinc-600 cursor-grab active:cursor-grabbing shrink-0"
+                          title="Drag to reorder"
+                        >
+                          <GripVertical size={15} />
+                        </span>
+                      )}
                       <span className="w-6 h-6 rounded-lg bg-zinc-100 border border-zinc-200 text-[10px] font-black text-zinc-600 flex items-center justify-center shrink-0">
                         {idx + 1}
                       </span>
@@ -548,28 +596,6 @@ export const BranchZoneManagementModal: React.FC<BranchZoneManagementModalProps>
                       </div>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
-                      {!searchQuery.trim() && (
-                        <>
-                          <button
-                            type="button"
-                            disabled={idx === 0}
-                            onClick={() => handleMoveBranch(idx, -1)}
-                            className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-600 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
-                            title="Move up"
-                          >
-                            <ArrowUp size={13} />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={idx === filteredBranches.length - 1}
-                            onClick={() => handleMoveBranch(idx, 1)}
-                            className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-600 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
-                            title="Move down"
-                          >
-                            <ArrowDown size={13} />
-                          </button>
-                        </>
-                      )}
                       <button
                         type="button"
                         onClick={() => {
@@ -587,7 +613,8 @@ export const BranchZoneManagementModal: React.FC<BranchZoneManagementModalProps>
                       </button>
                     </div>
                   </div>
-                ))
+                  );
+                })
               )
             ) : filteredZones.length === 0 ? (
               <div className="py-10 text-center text-xs font-semibold text-zinc-400">
@@ -595,6 +622,7 @@ export const BranchZoneManagementModal: React.FC<BranchZoneManagementModalProps>
               </div>
             ) : (
               filteredZones.map((z, idx) => {
+                const canDrag = !searchQuery.trim() && !isSaving;
                 const branchName =
                   z.branches?.name ||
                   branches.find((b) => Number(b.id) === Number(z.branch_id))?.name ||
@@ -602,13 +630,47 @@ export const BranchZoneManagementModal: React.FC<BranchZoneManagementModalProps>
                 return (
                   <div
                     key={z.id}
+                    draggable={canDrag}
+                    onDragStart={(e) => {
+                      if (!canDrag) return;
+                      setDragIdx(idx);
+                      e.dataTransfer.effectAllowed = 'move';
+                    }}
+                    onDragOver={(e) => {
+                      if (!canDrag || dragIdx === null) return;
+                      e.preventDefault();
+                      if (dragOverIdx !== idx) setDragOverIdx(idx);
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverIdx === idx) setDragOverIdx(null);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      handleDropZone(idx);
+                    }}
+                    onDragEnd={() => {
+                      setDragIdx(null);
+                      setDragOverIdx(null);
+                    }}
                     className={`flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border transition-all ${
-                      editingZone?.id === z.id
-                        ? 'border-[#C82A2B]/40 bg-[#FFF1F1]/50'
-                        : 'border-zinc-100 bg-zinc-50/50 hover:bg-white hover:border-zinc-200'
+                      dragOverIdx === idx && dragIdx !== idx
+                        ? 'border-[#C82A2B] bg-rose-50/70 ring-2 ring-[#C82A2B]/20'
+                        : dragIdx === idx
+                          ? 'opacity-50 border-dashed border-zinc-300 bg-zinc-100'
+                          : editingZone?.id === z.id
+                            ? 'border-[#C82A2B]/40 bg-[#FFF1F1]/50'
+                            : 'border-zinc-100 bg-zinc-50/50 hover:bg-white hover:border-zinc-200'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
+                      {canDrag && (
+                        <span
+                          className="text-zinc-300 hover:text-zinc-600 cursor-grab active:cursor-grabbing shrink-0"
+                          title="Drag to reorder"
+                        >
+                          <GripVertical size={15} />
+                        </span>
+                      )}
                       <span className="w-6 h-6 rounded-lg bg-zinc-100 border border-zinc-200 text-[10px] font-black text-zinc-600 flex items-center justify-center shrink-0">
                         {idx + 1}
                       </span>
@@ -627,28 +689,6 @@ export const BranchZoneManagementModal: React.FC<BranchZoneManagementModalProps>
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      {!searchQuery.trim() && (
-                        <>
-                          <button
-                            type="button"
-                            disabled={idx === 0}
-                            onClick={() => handleMoveZone(idx, -1)}
-                            className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-600 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
-                            title="Move up"
-                          >
-                            <ArrowUp size={13} />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={idx === filteredZones.length - 1}
-                            onClick={() => handleMoveZone(idx, 1)}
-                            className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-600 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
-                            title="Move down"
-                          >
-                            <ArrowDown size={13} />
-                          </button>
-                        </>
-                      )}
                       <button
                         type="button"
                         onClick={() => {

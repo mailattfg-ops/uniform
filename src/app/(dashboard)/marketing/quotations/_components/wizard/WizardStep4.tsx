@@ -9,13 +9,7 @@ import { Select } from '@/components/ui/Select';
 import { Clock, X, Trash2, ChevronLeft, Calendar, CheckCircle2, Scale, Building2, ChevronRight } from 'lucide-react';
 import { formatDate } from '@/lib/formatters';
 import { formatFabricDisplayName } from '@/lib/fabricFormatter';
-
-interface ExtraCharge {
-  label: string;
-  quantity: string;
-  rate: string;
-  type?: 'product' | 'service';
-}
+import type { ExtraCharge } from '../../_lib/itemLines';
 
 interface WizardStep4Props {
   hasMeasurements: boolean;

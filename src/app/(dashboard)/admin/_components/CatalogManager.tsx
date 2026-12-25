@@ -631,6 +631,12 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
 
   const columns: Column<Item>[] = type === 'fabrics' ? [
     {
+      header: 'Fabric No.',
+      className: 'whitespace-nowrap font-normal text-[#9E1B1D]',
+      accessor: (item: Item) => item.code || '—',
+      sortValue: (item) => item.code || ''
+    },
+    {
       header: 'Fabric Type',
       className: 'text-center',
       accessor: (item: Item) => (

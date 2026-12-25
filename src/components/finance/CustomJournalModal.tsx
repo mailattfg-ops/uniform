@@ -8,7 +8,6 @@ import { X, Plus, Trash2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import toast from '@/components/ui/toast';
 import api from '@/lib/api';
-import { formatDocumentNumber } from '@/lib/documentNumberGenerator';
 
 interface JournalRow {
   id: string;
@@ -85,7 +84,7 @@ export default function CustomJournalModal({
 
   useEffect(() => {
     if (isOpen) {
-      setJournalNo(formatDocumentNumber({ prefix: 'JV', branch: 1, date: new Date(), seq: Math.floor(1 + Math.random() * 90) }));
+      setJournalNo('');
       setJournalDate(new Date().toISOString().split('T')[0]);
       setTitle('');
       setNotes('');
@@ -198,7 +197,7 @@ export default function CustomJournalModal({
 
     const journalEntry = {
       id: `CUSTOM-JN-${Date.now()}`,
-      journal_no: journalNo.trim() || formatDocumentNumber({ prefix: 'JV', branch: 1, date: journalDate || new Date(), seq: 1 }),
+      journal_no: journalNo.trim() || undefined, // blank -> backend assigns the next JV number
       reference_no: referenceNo.trim() || undefined,
       title: title.trim(),
       date: journalDate,
@@ -260,14 +259,13 @@ export default function CustomJournalModal({
 
             <div>
               <label className="block text-xs font-bold text-[#C82A2B] mb-1.5">
-                Journal # *
+                Journal #
               </label>
               <input
                 type="text"
                 value={journalNo}
                 onChange={e => setJournalNo(e.target.value)}
-                required
-                placeholder="e.g. JV-IU01-26/1101"
+                placeholder="Auto-generated on save"
                 className="w-full h-10 px-3.5 bg-white border border-zinc-300 rounded-xl text-xs font-mono font-bold text-zinc-800 outline-none focus:ring-2 focus:ring-[#C82A2B]/15 focus:border-[#C82A2B] transition-all"
               />
             </div>

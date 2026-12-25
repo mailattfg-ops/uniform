@@ -10,7 +10,7 @@ import { convertFabricMetersByWidth } from '../../_lib/fabricWidthConverter';
 import { formatFabricDisplayName } from '@/lib/fabricFormatter';
 import { formatSpecificationDisplay } from '@/lib/formatters';
 import { generateDefaultSizeMatrix, normalizeSize, getGarmentDimensions, parseDualSize, formatDualSize } from '@/lib/sizing';
-import { getItemKind, createBlankLine, getLineError, parseQty, ITEM_KIND_LABELS, newLocalId, formatProductDisplayName, formatSpecificationDisplayName, getLineDisplayView, normalizeBrandTier, BRAND_TIER_LABELS, resolveDeptGenderEntityCount } from '../../_lib/itemLines';
+import { getItemKind, createBlankLine, getLineError, parseQty, ITEM_KIND_LABELS, newLocalId, formatProductDisplayName, formatSpecificationDisplayName, getLineDisplayView, normalizeBrandTier, BRAND_TIER_LABELS, resolveDeptGenderEntityCount, ExtraCharge } from '../../_lib/itemLines';
 import ItemLinesTable, { ItemLineView } from './ItemLinesTable';
 import ItemLineModal from './ItemLineModal';
 import SetFabricForm from './SetFabricForm';
@@ -501,8 +501,8 @@ interface WizardStep2Props {
   onOpenSetFabricDraftsModal?: () => void;
   setFabricDraftsCount?: number;
   setFabricImportTick?: number;
-  extraCharges?: { label: string; quantity: string; rate: string; type?: 'product' | 'service' }[];
-  setExtraCharges?: React.Dispatch<React.SetStateAction<{ label: string; quantity: string; rate: string; type?: 'product' | 'service' }[]>>;
+  extraCharges?: ExtraCharge[];
+  setExtraCharges?: React.Dispatch<React.SetStateAction<ExtraCharge[]>>;
 }
 
 export default function WizardStep2({
@@ -3949,10 +3949,10 @@ export default function WizardStep2({
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
+    <div className="space-y-4 animate-in fade-in duration-500">
 
       {/* Header */}
-      <div className="border-b border-zinc-100 pb-6 flex justify-between items-center flex-wrap gap-4">
+      <div className="border-b border-zinc-100 pb-3 flex justify-between items-center flex-wrap gap-4">
         <div>
           <h3 className="text-2xl font-black italic text-zinc-900">
             {hasMeasurements ? 'Sizing & Measurement Audits' : 'Quotation Items'}
@@ -3961,15 +3961,38 @@ export default function WizardStep2({
             {hasMeasurements ? 'Live verification of measurements profiles' : 'Add readymades, fabrics and accessories as item lines'}
           </p>
         </div>
-        <div className="flex items-center gap-3">
-          <span className="px-3 py-1.5 rounded-xl text-[10px] font-black uppercase bg-[#FFF1F1] text-[#C82A2B] border border-[#C82A2B]/15">
-            {hasMeasurements
-              ? `${orgAnalysis.total_entities} Entities`
-              : (() => {
-                  const saved = manualItems.filter(it => !(modalLine?.isNew && it.id === modalLine.id)).length;
-                  return `${saved} Item Line${saved === 1 ? '' : 's'}`;
-                })()}
-          </span>
+        <div className="flex items-center gap-3 flex-wrap justify-end">
+          {hasMeasurements ? (
+            <span className="px-3 py-1.5 rounded-xl text-[10px] font-black uppercase bg-[#FFF1F1] text-[#C82A2B] border border-[#C82A2B]/15">
+              {orgAnalysis.total_entities} Entities
+            </span>
+          ) : setIsTaxInclusive ? (
+            <div className="flex items-center gap-3 flex-wrap">
+              <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">
+                {isTaxInclusive ? 'Prices include GST' : 'GST added on top'}
+              </span>
+              <div className="flex bg-zinc-100 border border-zinc-200 p-1 rounded-xl w-fit shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsTaxInclusive(false)}
+                  className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                    !isTaxInclusive ? 'bg-[#C82A2B] text-white shadow-xs' : 'text-zinc-500 hover:text-zinc-800'
+                  }`}
+                >
+                  Tax Exclusive
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsTaxInclusive(true)}
+                  className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                    isTaxInclusive ? 'bg-[#C82A2B] text-white shadow-xs' : 'text-zinc-500 hover:text-zinc-800'
+                  }`}
+                >
+                  Tax Inclusive
+                </button>
+              </div>
+            </div>
+          ) : null}
         </div>
       </div>
 

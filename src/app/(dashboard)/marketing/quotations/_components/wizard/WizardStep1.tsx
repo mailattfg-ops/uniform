@@ -67,14 +67,29 @@ export default function WizardStep1({
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
-      <div className="border-b border-zinc-100 pb-6">
-        <h3 className="text-2xl font-black italic text-zinc-900">Select Customer & Proposal Title</h3>
-        <p className="text-[10px] font-black uppercase tracking-widest text-[#C82A2B] mt-1 font-bold">
-          Define customer association context
-        </p>
+      <div className="border-b border-zinc-100 pb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h3 className="text-2xl font-black italic text-zinc-900">Select Customer & Proposal Title</h3>
+          <p className="text-[10px] font-black uppercase tracking-widest text-[#C82A2B] mt-1 font-bold">
+            Define customer association context
+          </p>
+        </div>
+        {setProjectStartDate && (
+          <div className="w-full sm:w-64 space-y-1.5 shrink-0">
+            <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900 block truncate">
+              Project / Quotation Date
+            </label>
+            <Input
+              type="date"
+              value={projectStartDate}
+              onChange={(e) => setProjectStartDate(e.target.value)}
+            />
+          </div>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Row 1 Left: Customer Name */}
         <div className="space-y-2">
           <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Customer Name</label>
           <Select
@@ -88,31 +103,53 @@ export default function WizardStep1({
           />
         </div>
 
-        <div className="space-y-2">
-          <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Quotation Title</label>
-          <Input
-            placeholder="e.g. Formal Uniform Proposal"
-            value={quoteTitle}
-            onChange={(e) => setQuoteTitle(e.target.value)}
-          />
+        {/* Row 1 Right: Sales Channel & Customer Category */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900 block truncate">
+              Sales Channel
+            </label>
+            <Select
+              options={[
+                { label: 'Retail', value: 'RETAIL' },
+                { label: 'Wholesale', value: 'WHOLESALE' },
+              ]}
+              value={salesType || 'RETAIL'}
+              onChange={(val) => setSalesType(String(val || 'RETAIL'))}
+              placeholder="Select Sales Channel..."
+            />
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900 block truncate">
+              Customer Category
+            </label>
+            <Select
+              options={[
+                { label: 'Direct', value: 'DIRECT' },
+                { label: 'Best', value: 'BEST' },
+                { label: 'Agent', value: 'AGENT' },
+              ]}
+              value={customerType || 'DIRECT'}
+              onChange={(val) => setCustomerType(String(val || 'DIRECT'))}
+              placeholder="Select Customer Category..."
+            />
+          </div>
         </div>
 
-        <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-          {setProjectStartDate && (
-            <div className="lg:col-span-3 space-y-2">
-              <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900 block truncate">
-                Project / Quotation Date
-              </label>
-              <Input
-                type="date"
-                value={projectStartDate}
-                onChange={(e) => setProjectStartDate(e.target.value)}
-              />
-            </div>
-          )}
+        {/* Row 2: Quotation Title (wider) & Expected Delivery Date (compact) */}
+        <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-12 gap-6 items-end">
+          <div className={setDeliveryDate ? 'md:col-span-8 space-y-2' : 'md:col-span-12 space-y-2'}>
+            <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Quotation Title</label>
+            <Input
+              placeholder="e.g. Formal Uniform Proposal"
+              value={quoteTitle}
+              onChange={(e) => setQuoteTitle(e.target.value)}
+            />
+          </div>
 
           {setDeliveryDate && (
-            <div className="lg:col-span-4 space-y-2">
+            <div className="md:col-span-4 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900 truncate">
                   Expected Delivery Date
@@ -134,37 +171,6 @@ export default function WizardStep1({
               />
             </div>
           )}
-
-          <div className="lg:col-span-2 space-y-2">
-            <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900 block truncate">
-              Sales Channel
-            </label>
-            <Select
-              options={[
-                { label: 'Retail', value: 'RETAIL' },
-                { label: 'Wholesale', value: 'WHOLESALE' },
-              ]}
-              value={salesType || 'RETAIL'}
-              onChange={(val) => setSalesType(String(val || 'RETAIL'))}
-              placeholder="Select Sales Channel..."
-            />
-          </div>
-
-          <div className="lg:col-span-3 space-y-2">
-            <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900 block truncate">
-              Customer Category
-            </label>
-            <Select
-              options={[
-                { label: 'Direct', value: 'DIRECT' },
-                { label: 'Best', value: 'BEST' },
-                { label: 'Agent', value: 'AGENT' },
-              ]}
-              value={customerType || 'DIRECT'}
-              onChange={(val) => setCustomerType(String(val || 'DIRECT'))}
-              placeholder="Select Customer Category..."
-            />
-          </div>
         </div>
 
         {projectStartDate && deliveryDate && (() => {
