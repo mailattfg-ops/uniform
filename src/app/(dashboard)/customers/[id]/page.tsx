@@ -82,7 +82,7 @@ import ProFormaInvoiceModal from '@/components/documents/ProFormaInvoiceModal';
 import TaxInvoiceModal from '@/components/documents/TaxInvoiceModal';
 import QuotationDetails from '@/app/(dashboard)/marketing/quotations/_components/QuotationDetails';
 import CustomJournalModal from '@/components/finance/CustomJournalModal';
-import { formatDocumentNumber } from '@/lib/documentNumberGenerator';
+import { formatDocumentNumber, isDocNumber, swapDocPrefix } from '@/lib/documentNumberGenerator';
 import { CustomerClassificationDropdown } from '@/components/ui/CustomerClassificationDropdown';
 
 interface Organization {
@@ -2251,7 +2251,7 @@ function OrganizationDetailsPageContent() {
         || employees.find((e: any) => e.id === (linkedQuote?.sales_person_id || org?.relationship_manager_id))?.full_name
         || 'Unassigned';
 
-      const effectiveDCNo = dc.dc_no && dc.dc_no.startsWith('DC-')
+      const effectiveDCNo = isDocNumber(dc.dc_no, 'DC')
         ? dc.dc_no
         : formatDocumentNumber({ prefix: 'DC', branch: dc.branch_id || org?.branch_id, date: dc.dispatch_date || dc.created_at, seq: dc.id || 1 });
       const effectiveOrderNo = dc.orders?.order_no || linkedOrder?.order_no || (dc.order_id ? formatDocumentNumber({ prefix: 'SO', branch: dc.branch_id || org?.branch_id, date: dc.created_at, seq: dc.order_id }) : '—');
@@ -2296,10 +2296,10 @@ function OrganizationDetailsPageContent() {
         || employees.find((e: any) => e.id === (linkedQuote?.sales_person_id || org?.relationship_manager_id))?.full_name
         || 'Unassigned';
 
-      const effectiveDCNo = dc.dc_no && dc.dc_no.startsWith('DC-')
+      const effectiveDCNo = isDocNumber(dc.dc_no, 'DC')
         ? dc.dc_no
         : formatDocumentNumber({ prefix: 'DC', branch: dc.branch_id || org?.branch_id, date: dc.dispatch_date || dc.created_at, seq: dc.id || 1 });
-      const basePKNo = effectiveDCNo.replace(/^DC-/, 'PK-');
+      const basePKNo = swapDocPrefix(effectiveDCNo, 'DC', 'PK');
       const effectiveOrderNo = dc.orders?.order_no || linkedOrder?.order_no || (dc.order_id ? formatDocumentNumber({ prefix: 'SO', branch: dc.branch_id || org?.branch_id, date: dc.created_at, seq: dc.order_id }) : '—');
 
       if (count <= 6) {
@@ -2534,7 +2534,7 @@ function OrganizationDetailsPageContent() {
 
       const debitVal = parseFloat(String(cj.total_debit || cj.debit || 0));
       const creditVal = parseFloat(String(cj.total_credit || cj.credit || 0));
-      const effectiveJvNo = cj.journal_no && cj.journal_no.startsWith('JV-')
+      const effectiveJvNo = isDocNumber(cj.journal_no, 'JV')
         ? cj.journal_no
         : (cj.journal_no && cj.journal_no.startsWith('JN-')
           ? cj.journal_no.replace(/^JN-/, 'JV-')
@@ -2589,6 +2589,34 @@ function OrganizationDetailsPageContent() {
       .catch(() => {});
   }, [org?.id]);
 
+  // One entry per quotation family: the original quotation (its PI number and date are kept)
+  // paired with its latest revision (whose content is shown). A revision links back through
+  // metrics_summary.revised_from_id; the original links forward through revised_to_id.
+  const proformaQuoteChains = React.useMemo(() => {
+    const list = Array.isArray(quotations) ? quotations : [];
+    const byId = new Map<string, any>(list.map((q: any) => [String(q.id), q]));
+    const nextOf = (q: any) => {
+      const fwd = q?.metrics_summary?.revised_to_id;
+      if (fwd !== undefined && fwd !== null && byId.has(String(fwd))) return byId.get(String(fwd));
+      return list.find((r: any) => String(r?.metrics_summary?.revised_from_id ?? '') === String(q.id)) || null;
+    };
+    const isRevisionInList = (q: any) => {
+      const back = q?.metrics_summary?.revised_from_id;
+      return back !== undefined && back !== null && byId.has(String(back));
+    };
+    return list
+      .filter((q: any) => !isRevisionInList(q))
+      .map((root: any) => {
+        let latest = root;
+        const seen = new Set<string>([String(root.id)]);
+        for (let next = nextOf(latest); next && !seen.has(String(next.id)); next = nextOf(latest)) {
+          seen.add(String(next.id));
+          latest = next;
+        }
+        return { root, latest };
+      });
+  }, [quotations]);
+
   const customerProFormaInvoices = React.useMemo(() => {
     const allOrders = [
       ...(Array.isArray(customerOrders) ? customerOrders : []),
@@ -2596,17 +2624,19 @@ function OrganizationDetailsPageContent() {
       ...(Array.isArray(orgDetails?.orders) ? orgDetails.orders : [])
     ];
 
-    const list = quotations.map((q: any) => {
-      const piNo = q.quotation_no && q.quotation_no.startsWith('QT-')
-        ? q.quotation_no.replace(/^QT-/, 'PR-')
-        : formatDocumentNumber({ prefix: 'PR', branch: q.branch_id || org?.branch_id, date: q.quotation_date || q.created_at, seq: q.id || 1 });
+    // One row per quotation family: PI number and date come from the original quotation,
+    // everything else (content, amount, status, linked order) from its latest revision.
+    const list: any[] = proformaQuoteChains.map(({ root, latest: q }: { root: any; latest: any }) => {
+      const piNo = isDocNumber(root.quotation_no, 'QT')
+        ? swapDocPrefix(root.quotation_no, 'QT', 'PR')
+        : formatDocumentNumber({ prefix: 'PR', branch: root.branch_id || org?.branch_id, date: root.quotation_date || root.created_at, seq: root.id || 1 });
 
       const linkedOrder =
         (Array.isArray(q.orders) && q.orders.length > 0 ? q.orders[0] : null) ||
         (q.order ? q.order : null) ||
         allOrders.find(
           (o: any) =>
-            (o.quotation_id && q.id && String(o.quotation_id) === String(q.id)) ||
+            (o.quotation_id && q.id && (String(o.quotation_id) === String(q.id) || String(o.quotation_id) === String(root.id))) ||
             (o.quotations?.id && q.id && String(o.quotations.id) === String(q.id)) ||
             (o.quotations?.quotation_no && q.quotation_no && String(o.quotations.quotation_no).trim().toLowerCase() === String(q.quotation_no).trim().toLowerCase()) ||
             (o.order_no && (q.order_no === o.order_no || q.title?.includes(o.order_no)))
@@ -2638,11 +2668,12 @@ function OrganizationDetailsPageContent() {
 
       return {
         id: q.id,
+        root_id: root.id,
         pi_no: piNo,
         order_no: resolvedOrderNo,
         customer_name: q.organizations?.name || org?.name || '—',
         sales_person: sp,
-        date: q.quotation_date || q.created_at,
+        date: root.quotation_date || root.created_at,
         validity_days: org?.credit_period_days || 30,
         title: q.title,
         type: q.quotation_type || q.metrics_summary?.quotation_type || 'Commercial Bulk',
@@ -2657,7 +2688,7 @@ function OrganizationDetailsPageContent() {
       if (!ord || !ord.order_no) return;
       const alreadyIncluded = list.some(
         (item: any) =>
-          (ord.quotation_id && String(item.id) === String(ord.quotation_id)) ||
+          (ord.quotation_id && (String(item.id) === String(ord.quotation_id) || String(item.root_id ?? '') === String(ord.quotation_id))) ||
           item.order_no === ord.order_no
       );
       if (!alreadyIncluded) {
@@ -2705,7 +2736,7 @@ function OrganizationDetailsPageContent() {
     });
 
     return list;
-  }, [quotations, customerOrders, ledgerData?.orders, orgDetails?.orders, org, employees, manualProformas]);
+  }, [quotations, proformaQuoteChains, customerOrders, ledgerData?.orders, orgDetails?.orders, org, employees, manualProformas]);
 
   // Converted Proforma Invoice state & computation
   const [convertedPiList, setConvertedPiList] = useState<string[]>([]);
@@ -4574,9 +4605,9 @@ function OrganizationDetailsPageContent() {
                           <CreditCard size={13} />
                         </div>
                         <span className="font-mono font-bold text-xs text-zinc-900">
-                          {p.voucher_no && p.voucher_no.startsWith('CP-')
+                          {isDocNumber(p.voucher_no, 'CP')
                             ? p.voucher_no
-                            : (p.reference_no && p.reference_no.startsWith('CP-')
+                            : (isDocNumber(p.reference_no, 'CP')
                               ? p.reference_no
                               : formatDocumentNumber({
                                 prefix: 'CP',
@@ -8398,36 +8429,37 @@ function OrganizationDetailsPageContent() {
                     Option 1: From Existing Quotation
                   </span>
                   <span className="text-[10px] text-zinc-500 font-bold">
-                    {customerQuotes.length} Available
+                    {proformaQuoteChains.length} Available
                   </span>
                 </div>
                 <p className="text-xs text-zinc-500">
                   Select an approved or pending proposal to generate its official Proforma Invoice with document numbering and payment terms.
                 </p>
 
-                {customerQuotes.length > 0 ? (
+                {proformaQuoteChains.length > 0 ? (
                   <div className="space-y-3 pt-1">
                     <Select
                       placeholder="Select Quotation..."
                       value={selectedQuoteIdForProforma}
                       onChange={(val) => setSelectedQuoteIdForProforma(val)}
-                      options={customerQuotes.map((q: any) => ({
+                      options={proformaQuoteChains.map(({ root, latest: q }: { root: any; latest: any }) => ({
                         value: String(q.id),
-                        label: `${q.quotation_no || 'QT'} — ${q.title || 'Proposal'} (₹${parseFloat(q.final_quote_value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })})`
+                        label: `${root.quotation_no || 'QT'} — ${q.title || 'Proposal'} (₹${parseFloat(q.final_quote_value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })})`
                       }))}
                     />
 
                     <Button
                       disabled={!selectedQuoteIdForProforma}
                       onClick={() => {
-                        const quote = customerQuotes.find((q: any) => String(q.id) === selectedQuoteIdForProforma);
-                        if (!quote) return;
+                        const chain = proformaQuoteChains.find(({ latest }: { latest: any }) => String(latest.id) === selectedQuoteIdForProforma);
+                        if (!chain) return;
+                        const { root, latest: quote } = chain;
                         const matchingPI = customerProFormaInvoices.find((pi: any) => String(pi.id) === String(quote.id)) || {
                           id: quote.id,
-                          pi_no: quote.quotation_no ? quote.quotation_no.replace(/^QT-/, 'PR-') : `PR-${quote.id}`,
+                          pi_no: root.quotation_no ? swapDocPrefix(root.quotation_no, 'QT', 'PR') : `PR-${root.id}`,
                           order_no: '—',
                           customer_name: org.name,
-                          date: quote.quotation_date || quote.created_at || new Date().toISOString(),
+                          date: root.quotation_date || root.created_at || new Date().toISOString(),
                           validity_days: org.credit_period_days || 30,
                           title: quote.title,
                           type: quote.quotation_type || 'Commercial Bulk',

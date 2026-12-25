@@ -2,6 +2,77 @@ import type { ItemKind, ManualItem, SeparateFabricItem } from '../page';
 import { formatFabricDisplayName } from '@/lib/fabricFormatter';
 import { normalizeSize } from '@/lib/sizing';
 
+export type ExtraChargeType = 'freight' | 'handling' | 'discount';
+
+export interface ExtraCharge {
+  charge_type?: ExtraChargeType;
+  label: string;
+  quantity: string;
+  rate: string;
+  type?: 'product' | 'service';
+}
+
+export const EXTRA_CHARGE_OPTIONS: Array<{ value: ExtraChargeType; label: string; defaultName: string }> = [
+  { value: 'freight', label: 'Freight (+)', defaultName: 'Freight' },
+  { value: 'handling', label: 'Handling Charges (+)', defaultName: 'Handling Charges' },
+  { value: 'discount', label: 'Discount (-)', defaultName: 'Discount' },
+];
+
+export const resolveExtraChargeType = (ec: Partial<ExtraCharge>): ExtraChargeType => {
+  if (ec.charge_type === 'freight' || ec.charge_type === 'handling' || ec.charge_type === 'discount') {
+    return ec.charge_type;
+  }
+  const lbl = String(ec.label || '').toLowerCase();
+  if (lbl.includes('discount')) return 'discount';
+  if (lbl.includes('handling')) return 'handling';
+  return 'freight';
+};
+
+export const splitExtraCharges = (extraCharges: ExtraCharge[] = []) => {
+  let positiveTotal = 0;
+  let discountTotal = 0;
+  for (const ec of extraCharges) {
+    const q = Math.abs(parseFloat(ec.quantity || '1') || 0);
+    const r = Math.abs(parseFloat(ec.rate || '0') || 0);
+    const amt = q * r;
+    if (amt <= 0) continue;
+    if (resolveExtraChargeType(ec) === 'discount') {
+      discountTotal += amt;
+    } else {
+      positiveTotal += amt;
+    }
+  }
+  return {
+    positiveTotal: Math.round(positiveTotal * 100) / 100,
+    discountTotal: Math.round(discountTotal * 100) / 100,
+  };
+};
+
+export const allocateProportionalDiscounts = (
+  lineBases: number[],
+  totalDiscount: number
+): number[] => {
+  const totalBase = lineBases.reduce((s, b) => s + Math.max(0, b), 0);
+  if (totalBase <= 0 || totalDiscount <= 0) return lineBases.map(() => 0);
+
+  const cappedDiscount = Math.min(totalDiscount, totalBase);
+  const discounts = lineBases.map((b) => {
+    const safeB = Math.max(0, b);
+    return Math.round(((cappedDiscount * safeB) / totalBase) * 100) / 100;
+  });
+
+  const sumDisc = Math.round(discounts.reduce((s, d) => s + d, 0) * 100) / 100;
+  const diff = Math.round((cappedDiscount - sumDisc) * 100) / 100;
+  if (Math.abs(diff) > 0 && lineBases.length > 0) {
+    let maxIdx = 0;
+    for (let i = 1; i < lineBases.length; i++) {
+      if (lineBases[i] > lineBases[maxIdx]) maxIdx = i;
+    }
+    discounts[maxIdx] = Math.max(0, Math.round((discounts[maxIdx] + diff) * 100) / 100);
+  }
+  return discounts;
+};
+
 // Resolve a line's kind. Older quotations have no item_kind, so infer it
 // from the saved size_breakdown flags or the legacy quotation type.
 type KindSource = {

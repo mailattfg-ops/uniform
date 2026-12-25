@@ -14,7 +14,6 @@ import { formatDate } from '@/lib/formatters';
 interface Industry {
   id: number;
   name: string;
-  type?: string;
   created_at?: string;
 }
 
@@ -27,7 +26,6 @@ export default function IndustryManagementPage() {
 
   // Form State
   const [name, setName] = useState('');
-  const [type, setType] = useState('');
 
   const fetchIndustries = async () => {
     setIsLoading(true);
@@ -36,7 +34,7 @@ export default function IndustryManagementPage() {
       const enriched = res.data.map((ind: any) => ({
         ...ind,
         search_uid: `SEC-${ind.id}`,
-        search_string: `${ind.name} ${ind.type || ''} SEC-${ind.id}`.toLowerCase()
+        search_string: `${ind.name} SEC-${ind.id}`.toLowerCase()
       }));
       setIndustries(enriched);
     } catch (err) {
@@ -52,7 +50,6 @@ export default function IndustryManagementPage() {
 
   const handleSubmit = async () => {
     const trimmedName = name.trim();
-    const trimmedType = type.trim();
 
     if (!trimmedName) {
       toast.error('Sector name is required');
@@ -64,12 +61,7 @@ export default function IndustryManagementPage() {
       return;
     }
 
-    if (trimmedType && trimmedType.length > 50) {
-      toast.error('Industry Type must be at most 50 characters');
-      return;
-    }
-
-    const payload = { name: trimmedName, type: trimmedType };
+    const payload = { name: trimmedName };
     const loadingToast = toast.loading(editingIndustry ? 'Updating sector...' : 'Registering new sector...');
 
     try {
@@ -83,7 +75,6 @@ export default function IndustryManagementPage() {
       setIsAdding(false);
       setEditingIndustry(null);
       setName('');
-      setType('');
       fetchIndustries();
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Action failed', { id: loadingToast });
@@ -93,8 +84,18 @@ export default function IndustryManagementPage() {
   const startEdit = (ind: Industry) => {
     setEditingIndustry(ind);
     setName(ind.name);
-    setType(ind.type || '');
     setIsAdding(true);
+  };
+
+  const handleReorderSectors = async (reordered: Industry[]) => {
+    const prev = industries;
+    setIndustries(reordered);
+    try {
+      await api.put('/industries/reorder', { ordered_ids: reordered.map((s) => s.id) });
+    } catch (err: any) {
+      setIndustries(prev);
+      toast.error(err.response?.data?.error || 'Failed to save sector order');
+    }
   };
 
   const columns: Column<Industry>[] = [
@@ -117,16 +118,6 @@ export default function IndustryManagementPage() {
           <div>
             <p className="font-black text-sm tracking-tight text-zinc-900">{ind.name}</p>
             <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-0.5">UID: SEC-{ind.id}</p>
-          </div>
-        </div>
-      )
-    },
-    {
-      header: 'Category / Type',
-      accessor: (ind) => (
-        <div className="flex items-center gap-2">
-          <div className="px-3 py-1 bg-zinc-50 border border-zinc-100 rounded-full">
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#9E1B1D]">{ind.type || 'General'}</span>
           </div>
         </div>
       )
@@ -188,7 +179,7 @@ export default function IndustryManagementPage() {
          ) : (
             <Button 
                 variant="secondary"
-                onClick={() => { setIsAdding(false); setEditingIndustry(null); setName(''); setType(''); }}
+                onClick={() => { setIsAdding(false); setEditingIndustry(null); setName(''); }}
                 className="h-14 px-8 rounded-[1.25rem] font-black uppercase tracking-[0.15em] text-[11px] cursor-pointer"
             >
                 Cancel Entry
@@ -211,37 +202,20 @@ export default function IndustryManagementPage() {
                  </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                 <div className="space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Sector Name</label>
-                    <Input 
-                        placeholder="e.g. Manufacturing or Healthcare"
-                        value={name}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          if (val.length <= 50) {
-                            setName(val);
-                          }
-                        }}
-                        maxLength={50}
-                        className="h-14 rounded-2xl border-zinc-200 focus:border-[#C82A2B] focus:ring-4 focus:ring-[#C82A2B]/10 transition-all"
-                    />
-                 </div>
-                 <div className="space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Industry Type</label>
-                    <Input 
-                        placeholder="e.g. Industrial / Service / Public"
-                        value={type}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          if (val.length <= 50) {
-                            setType(val);
-                          }
-                        }}
-                        maxLength={50}
-                        className="h-14 rounded-2xl border-zinc-200 focus:border-[#C82A2B] focus:ring-4 focus:ring-[#C82A2B]/10 transition-all"
-                    />
-                 </div>
+              <div className="space-y-2">
+                 <label className="text-[10px] font-black uppercase tracking-widest text-zinc-900">Sector Name</label>
+                 <Input 
+                     placeholder="e.g. Manufacturing or Healthcare"
+                     value={name}
+                     onChange={(e) => {
+                       const val = e.target.value;
+                       if (val.length <= 50) {
+                         setName(val);
+                       }
+                     }}
+                     maxLength={50}
+                     className="h-14 rounded-2xl border-zinc-200 focus:border-[#C82A2B] focus:ring-4 focus:ring-[#C82A2B]/10 transition-all"
+                 />
               </div>
 
               <Button 
@@ -259,6 +233,7 @@ export default function IndustryManagementPage() {
             data={industries}
             isLoading={isLoading}
             searchPlaceholder="Search"
+            onReorder={handleReorderSectors}
         />
       )}
 

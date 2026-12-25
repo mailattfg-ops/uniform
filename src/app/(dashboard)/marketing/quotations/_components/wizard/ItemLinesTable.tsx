@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Plus, Pencil, Trash2, Shirt, Layers, Package, ChevronDown, Scissors } from 'lucide-react';
 import type { ItemKind, ManualItem } from '../../page';
-import { ITEM_KIND_LABELS, getItemKind, lineAmount, getLineTaxPercent, lineTaxAmount } from '../../_lib/itemLines';
+import { ITEM_KIND_LABELS, getItemKind, lineAmount, getLineTaxPercent, lineTaxAmount, EXTRA_CHARGE_OPTIONS, resolveExtraChargeType, splitExtraCharges, allocateProportionalDiscounts, ExtraCharge, ExtraChargeType } from '../../_lib/itemLines';
 
 export interface ItemLineView {
   item: ManualItem;
@@ -30,8 +30,8 @@ interface ItemLinesTableProps {
   setIsTaxInclusive?: (val: boolean) => void;
   gstPercent?: string;
   setGstPercent?: (val: string) => void;
-  extraCharges?: { label: string; quantity: string; rate: string; type?: 'product' | 'service' }[];
-  setExtraCharges?: React.Dispatch<React.SetStateAction<{ label: string; quantity: string; rate: string; type?: 'product' | 'service' }[]>>;
+  extraCharges?: ExtraCharge[];
+  setExtraCharges?: React.Dispatch<React.SetStateAction<ExtraCharge[]>>;
 }
 
 const KIND_OPTIONS: { kind: ItemKind; label: string; hint: string; icon: React.ReactNode }[] = [
@@ -127,16 +127,35 @@ export default function ItemLinesTable({
     return { base: enteredAmt, tax, total: enteredAmt + tax };
   };
 
-  const grandTotals = lines.reduce(
-    (acc, l) => {
-      const kind = getItemKind(l.item);
-      const pct = kind === 'CUSTOM'
-        ? (parseFloat(l.item.tax_percent || '5') || 0)
-        : getLineTaxPercent(l.item, allProducts, fabricsList, hsnList);
-      const { base, tax, total } = computeLine(lineAmount(l.item), pct);
-      acc.base += base;
-      acc.tax += tax;
-      acc.total += total;
+  const { discountTotal: totalDiscount } = splitExtraCharges(extraCharges);
+
+  const lineMeta = lines.map((l) => {
+    const kind = getItemKind(l.item);
+    const pct = kind === 'CUSTOM'
+      ? (parseFloat(l.item.tax_percent || '5') || 0)
+      : getLineTaxPercent(l.item, allProducts, fabricsList, hsnList);
+    const pre = computeLine(lineAmount(l.item), pct);
+    return { kind, pct, preBase: pre.base };
+  });
+
+  const lineDiscounts = allocateProportionalDiscounts(
+    lineMeta.map((m) => m.preBase),
+    totalDiscount
+  );
+
+  const computedLines = lineMeta.map((m, idx) => {
+    const disc = lineDiscounts[idx] || 0;
+    const netBase = Math.max(0, Math.round((m.preBase - disc) * 100) / 100);
+    const netTax = Math.round(netBase * (m.pct / 100) * 100) / 100;
+    const netTotal = Math.round((netBase + netTax) * 100) / 100;
+    return { ...m, discount: disc, base: netBase, tax: netTax, total: netTotal };
+  });
+
+  const grandTotals = computedLines.reduce(
+    (acc, cl) => {
+      acc.base += cl.base;
+      acc.tax += cl.tax;
+      acc.total += cl.total;
       return acc;
     },
     { base: 0, tax: 0, total: 0 }
@@ -144,8 +163,9 @@ export default function ItemLinesTable({
   const extraGstRate = parseFloat(gstPercent) || 0;
   const extraTotals = extraCharges.reduce(
     (acc, ec) => {
-      const q = parseFloat(ec.quantity || '1') || 0;
-      const r = parseFloat(ec.rate || '0') || 0;
+      if (resolveExtraChargeType(ec) === 'discount') return acc;
+      const q = Math.abs(parseFloat(ec.quantity || '1') || 0);
+      const r = Math.abs(parseFloat(ec.rate || '0') || 0);
       const entered = q * r;
       if (entered <= 0) return acc;
       const { base, tax, total } = computeLine(entered, extraGstRate);
@@ -163,41 +183,13 @@ export default function ItemLinesTable({
 
   return (
     <div className="space-y-4">
-      {setIsTaxInclusive && (
-        <div className="flex items-center justify-end gap-3 flex-wrap">
-          <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">
-            {isTaxInclusive ? 'Prices include GST' : 'GST added on top'}
-          </span>
-          <div className="flex bg-zinc-100 border border-zinc-200 p-1 rounded-xl w-fit shrink-0">
-            <button
-              type="button"
-              onClick={() => setIsTaxInclusive(false)}
-              className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
-                !isTaxInclusive ? 'bg-[#C82A2B] text-white shadow-xs' : 'text-zinc-500 hover:text-zinc-800'
-              }`}
-            >
-              Tax Exclusive
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsTaxInclusive(true)}
-              className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
-                isTaxInclusive ? 'bg-[#C82A2B] text-white shadow-xs' : 'text-zinc-500 hover:text-zinc-800'
-              }`}
-            >
-              Tax Inclusive
-            </button>
-          </div>
-        </div>
-      )}
-
       <div className="overflow-x-auto border border-zinc-200 rounded-2xl bg-white shadow-sm">
         <table className="w-full table-fixed text-left border-collapse min-w-[700px]">
           <thead>
             <tr className="bg-zinc-50 border-b border-zinc-200 text-[10px] font-black uppercase text-zinc-500 tracking-wider whitespace-nowrap">
               <th className="p-3 w-14 text-center">SL No.</th>
               <th className="p-3">Item</th>
-              <th className="p-3 w-24 text-right">Quantity</th>
+              <th className="p-3 w-32 text-right">Quantity</th>
               <th className="p-3 w-28 text-right">Rate (₹)</th>
               <th className="p-3 w-32 text-right">Tax</th>
               <th className="p-3 w-32 text-right">Amount (₹)</th>
@@ -214,11 +206,13 @@ export default function ItemLinesTable({
               </tr>
             ) : (
               lines.map((l, i) => {
-                const kind = getItemKind(l.item);
-                const taxPercent = kind === 'CUSTOM'
-                  ? (parseFloat(l.item.tax_percent || '5') || 0)
-                  : getLineTaxPercent(l.item, allProducts, fabricsList, hsnList);
-                const { base: baseAmt, tax: taxAmt, total: totalAmt } = computeLine(lineAmount(l.item), taxPercent);
+                const cl = computedLines[i];
+                const kind = cl.kind;
+                const taxPercent = cl.pct;
+                const baseAmt = cl.base;
+                const taxAmt = cl.tax;
+                const totalAmt = cl.total;
+                const lineDisc = cl.discount;
 
                 return (
                   <tr key={l.item.id} className="hover:bg-zinc-50/60">
@@ -265,9 +259,9 @@ export default function ItemLinesTable({
                           step={kind === 'FABRIC' ? '0.01' : '1'}
                           value={l.item.quantity}
                           onChange={e => onChangeQty(l.index, e.target.value)}
-                          className={cellInput}
+                          className={`${cellInput} px-2 min-w-0`}
                         />
-                        {kind === 'FABRIC' && <span className="text-[9px] font-black text-zinc-400">m</span>}
+                        {kind === 'FABRIC' && <span className="text-[10px] font-black text-zinc-400 shrink-0">m</span>}
                       </div>
                     </td>
                     <td className="p-3">
@@ -324,6 +318,11 @@ export default function ItemLinesTable({
                       <p className="text-[9px] font-mono text-zinc-400 font-medium">
                         Base: ₹{baseAmt.toFixed(2)}
                       </p>
+                      {lineDisc > 0 && (
+                        <p className="text-[9px] font-mono text-emerald-700 font-bold">
+                          Disc: -₹{lineDisc.toFixed(2)}
+                        </p>
+                      )}
                     </td>
                     <td className="p-3">
                       <div className="flex items-center justify-center gap-1.5">
@@ -364,7 +363,7 @@ export default function ItemLinesTable({
                 onClick={() =>
                   setExtraCharges((prev) => [
                     ...prev,
-                    { label: '', quantity: '1', rate: '0', type: 'product' },
+                    { charge_type: 'freight', label: 'Freight', quantity: '1', rate: '0', type: 'product' },
                   ])
                 }
                 className="px-2.5 py-1 bg-[#FFF1F1] hover:bg-red-100 text-[#C82A2B] rounded-lg font-black uppercase tracking-widest text-[9px] transition-all cursor-pointer"
@@ -375,55 +374,103 @@ export default function ItemLinesTable({
 
             {extraCharges.length > 0 && (
               <div className="space-y-1.5">
-                {extraCharges.map((ec, idx) => (
-                  <div
-                    key={idx}
-                    className="grid grid-cols-[minmax(0,1fr)_8.5rem_2.25rem] gap-2 items-center"
-                  >
-                    <input
-                      type="text"
-                      placeholder="Charge Name (e.g. Packing, Delivery)"
-                      value={ec.label}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setExtraCharges((prev) =>
-                          prev.map((row, i) => (i === idx ? { ...row, label: val } : row))
-                        );
-                      }}
-                      className="w-full px-3 py-1.5 text-xs font-semibold border border-zinc-200 rounded-xl text-zinc-900 focus:outline-none focus:border-[#C82A2B] bg-white transition-all"
-                    />
-                    <div className="relative">
-                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-zinc-400">
-                        ₹
-                      </span>
-                      <input
-                        type="number"
-                        placeholder="0"
-                        value={ec.rate}
+                {extraCharges.map((ec, idx) => {
+                  const chargeType = resolveExtraChargeType(ec);
+                  const isDiscount = chargeType === 'discount';
+                  return (
+                    <div
+                      key={idx}
+                      className="grid grid-cols-1 sm:grid-cols-[12.5rem_minmax(0,1fr)_8.5rem_2.25rem] gap-2 items-center"
+                    >
+                      <select
+                        value={chargeType}
                         onChange={(e) => {
-                          const val = e.target.value;
+                          const nextType = e.target.value as ExtraChargeType;
+                          const matched = EXTRA_CHARGE_OPTIONS.find((o) => o.value === nextType);
+                          const isDefaultLabel =
+                            !ec.label.trim() ||
+                            EXTRA_CHARGE_OPTIONS.some(
+                              (o) => o.defaultName.toLowerCase() === ec.label.trim().toLowerCase()
+                            );
                           setExtraCharges((prev) =>
                             prev.map((row, i) =>
-                              i === idx ? { ...row, quantity: '1', rate: val } : row
+                              i === idx
+                                ? {
+                                    ...row,
+                                    charge_type: nextType,
+                                    label: isDefaultLabel ? (matched?.defaultName || row.label) : row.label,
+                                  }
+                                : row
                             )
                           );
                         }}
-                        className="w-full pl-6 pr-2.5 py-1.5 text-xs font-bold font-mono border border-zinc-200 rounded-xl text-zinc-900 text-right focus:outline-none focus:border-[#C82A2B] bg-white transition-all"
+                        className={`w-full px-3 py-1.5 text-xs font-bold border rounded-xl focus:outline-none focus:border-[#C82A2B] transition-all ${
+                          isDiscount
+                            ? 'bg-emerald-50/70 border-emerald-200 text-emerald-800'
+                            : 'bg-white border-zinc-200 text-zinc-900'
+                        }`}
+                      >
+                        {EXTRA_CHARGE_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="text"
+                        placeholder={isDiscount ? 'Discount note (optional)' : 'Description (optional)'}
+                        value={ec.label}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setExtraCharges((prev) =>
+                            prev.map((row, i) => (i === idx ? { ...row, label: val } : row))
+                          );
+                        }}
+                        className="w-full px-3 py-1.5 text-xs font-semibold border border-zinc-200 rounded-xl text-zinc-900 focus:outline-none focus:border-[#C82A2B] bg-white transition-all"
                       />
+                      <div className="relative">
+                        <span
+                          className={`absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold ${
+                            isDiscount ? 'text-emerald-700' : 'text-zinc-400'
+                          }`}
+                        >
+                          {isDiscount ? '-₹' : '+₹'}
+                        </span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          placeholder="0"
+                          value={ec.rate}
+                          onChange={(e) => {
+                            const val = e.target.value.replace(/^-/, '');
+                            setExtraCharges((prev) =>
+                              prev.map((row, i) =>
+                                i === idx ? { ...row, quantity: '1', rate: val } : row
+                              )
+                            );
+                          }}
+                          className={`w-full pl-8 pr-2.5 py-1.5 text-xs font-bold font-mono border rounded-xl text-right focus:outline-none focus:border-[#C82A2B] transition-all ${
+                            isDiscount
+                              ? 'bg-emerald-50/40 border-emerald-200 text-emerald-900'
+                              : 'bg-white border-zinc-200 text-zinc-900'
+                          }`}
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExtraCharges((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        title="Remove this charge"
+                        aria-label="Remove this charge"
+                        className="w-8 h-8 flex items-center justify-center text-red-400 bg-white hover:text-white hover:bg-red-500 rounded-lg border border-red-100 transition-all cursor-pointer"
+                      >
+                        <Trash2 size={13} />
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setExtraCharges((prev) => prev.filter((_, i) => i !== idx))
-                      }
-                      title="Remove this charge"
-                      aria-label="Remove this charge"
-                      className="w-8 h-8 flex items-center justify-center text-red-400 bg-white hover:text-white hover:bg-red-500 rounded-lg border border-red-100 transition-all cursor-pointer"
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

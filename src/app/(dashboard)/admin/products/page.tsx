@@ -2954,7 +2954,7 @@ export default function ProductManagement() {
       className: 'whitespace-nowrap px-5 min-w-[140px] w-[150px] text-center align-middle',
       accessor: (p) => (
         <div className="flex items-center justify-center">
-          <span className="text-sm font-mono font-black text-[#9E1B1D] whitespace-nowrap">
+          <span className="font-normal text-[#9E1B1D] whitespace-nowrap">
             {p.art_number || '—'}
           </span>
         </div>

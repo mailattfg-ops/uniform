@@ -11,7 +11,7 @@ import { PreviousOrdersModal, OrderMember } from './wizard/PreviousOrdersModal';
 import { SetFabricDraftsImportModal, consolidateSetFabricDraftsToLines, SetFabricDraftRow } from './wizard/SetFabricDraftsImportModal';
 import { Organization, ProductType, SeparateFabricItem, ManualItem, TemplateLineItem } from '../page';
 import { formatFabricDisplayName } from '@/lib/fabricFormatter';
-import { getItemKind, getLineError, parseQty, toSeparateFabrics, fabricLineFromSeparate, formatProductDisplayName, getLineTaxPercent, lineTaxAmount, normalizeBrandTier } from '../_lib/itemLines';
+import { getItemKind, getLineError, parseQty, toSeparateFabrics, fabricLineFromSeparate, formatProductDisplayName, getLineTaxPercent, lineTaxAmount, normalizeBrandTier, ExtraCharge, resolveExtraChargeType, splitExtraCharges, allocateProportionalDiscounts } from '../_lib/itemLines';
 
 // Map a saved quotation item back into an editable item line.
 // legacyType is the old metrics_summary.quotation_type, used to infer the kind of older items.
@@ -243,7 +243,7 @@ export default function QuotationWizard({
   // Profit variables
   const [profitMargin, setProfitMargin] = useState('0');
   const [status, setStatus] = useState<string>('Draft');
-  const [extraCharges, setExtraCharges] = useState<{ label: string; quantity: string; rate: string; type?: 'product' | 'service' }[]>([]);
+  const [extraCharges, setExtraCharges] = useState<ExtraCharge[]>([]);
   const [isTaxInclusive, setIsTaxInclusive] = useState<boolean>(false);
   const [parentBaseQuoteNo, setParentBaseQuoteNo] = useState<string>('');
 
@@ -1152,7 +1152,8 @@ export default function QuotationWizard({
     }
 
     // Item lines are priced at their own rate: Amount = Qty x Rate
-    manualItems.forEach(item => {
+    const { discountTotal: totalDiscount } = splitExtraCharges(extraCharges);
+    const preparedLines = manualItems.map(item => {
       const q = parseQty(item);
       const lineEntered = q * (parseFloat(item.price) || 0);
       if (getItemKind(item) !== 'FABRIC') {
@@ -1160,32 +1161,41 @@ export default function QuotationWizard({
       } else {
         fabricMeters += q;
       }
-
-      // Per-item tax based on HSN code or custom tax %
       const lineTaxPct = getLineTaxPercent(item, allProducts, fabricsList, hsnList);
-      if (isTaxInclusive) {
-        const lineBase = lineTaxPct > 0 ? lineEntered / (1 + lineTaxPct / 100) : lineEntered;
-        const lineTaxVal = lineEntered - lineBase;
-        preTaxSubtotal += lineBase;
-        totalLineTax += lineTaxVal;
-        grossLinesTotal += lineEntered;
-      } else {
-        const lineTaxVal = Math.round(lineEntered * (lineTaxPct / 100) * 100) / 100;
-        preTaxSubtotal += lineEntered;
-        totalLineTax += lineTaxVal;
-      }
+      const preBase = isTaxInclusive
+        ? (lineTaxPct > 0 ? lineEntered / (1 + lineTaxPct / 100) : lineEntered)
+        : lineEntered;
+      return { lineEntered, lineTaxPct, preBase };
     });
     if (qty === 0) qty = fabricMeters > 0 ? fabricMeters : 1;
 
-    // Add extra charges to the subtotal
+    const lineDiscounts = allocateProportionalDiscounts(
+      preparedLines.map((l) => l.preBase),
+      totalDiscount
+    );
+
+    preparedLines.forEach((l, idx) => {
+      const disc = lineDiscounts[idx] || 0;
+      const netBase = Math.max(0, Math.round((l.preBase - disc) * 100) / 100);
+      const netTax = Math.round(netBase * (l.lineTaxPct / 100) * 100) / 100;
+      preTaxSubtotal += netBase;
+      totalLineTax += netTax;
+      if (isTaxInclusive) {
+        grossLinesTotal += netBase + netTax;
+      }
+    });
+
+    // Add positive extra charges (Freight, Handling) to the subtotal
     const gstRate = parseFloat(gstPercent) || 0;
     let totalExtraCharges = 0;
     let grossExtraTotal = 0;
     let totalExtraTax = 0;
     extraCharges.forEach(ec => {
-      const q = parseFloat(ec.quantity) || 0;
-      const r = parseFloat(ec.rate) || 0;
+      if (resolveExtraChargeType(ec) === 'discount') return;
+      const q = Math.abs(parseFloat(ec.quantity) || 0);
+      const r = Math.abs(parseFloat(ec.rate) || 0);
       const ecEntered = q * r;
+      if (ecEntered <= 0) return;
       if (isTaxInclusive && manualItems.length > 0) {
         const ecBase = gstRate > 0 ? ecEntered / (1 + gstRate / 100) : ecEntered;
         preTaxSubtotal += ecBase;
@@ -1958,16 +1968,25 @@ Forma Apparels Co.`;
                       </span>
                     </div>
 
-                    {/* 3. Delivery & Extra Charges */}
-                    <div className="bg-white p-4 rounded-xl border border-zinc-200/80 shadow-xs flex flex-col justify-between gap-1.5">
-                      <span className="text-[9px] font-black uppercase tracking-widest text-zinc-400 block">Delivery & Extra Charges</span>
-                      <span className="font-mono font-black text-xl text-zinc-900 block">
-                        {money(extraCharges.reduce((sum, ec) => sum + (parseFloat(ec.quantity) || 0) * (parseFloat(ec.rate) || 0), 0))}
-                      </span>
-                      <span className="text-[10px] text-zinc-400 font-semibold block">
-                        {extraCharges.filter(ec => (ec.label || '').trim() || (parseFloat(ec.rate) || 0) > 0).length} additional charges
-                      </span>
-                    </div>
+                    {/* 3. Delivery & Extra Charges / Discounts */}
+                    {(() => {
+                      const { positiveTotal, discountTotal } = splitExtraCharges(extraCharges);
+                      const netExtra = positiveTotal - discountTotal;
+                      return (
+                        <div className="bg-white p-4 rounded-xl border border-zinc-200/80 shadow-xs flex flex-col justify-between gap-1.5">
+                          <span className="text-[9px] font-black uppercase tracking-widest text-zinc-400 block">
+                            Extra Charges &amp; Discounts
+                          </span>
+                          <span className={`font-mono font-black text-xl block ${netExtra < 0 ? 'text-emerald-700' : 'text-zinc-900'}`}>
+                            {netExtra < 0 ? `-${money(Math.abs(netExtra))}` : money(netExtra)}
+                          </span>
+                          <span className="text-[10px] text-zinc-400 font-semibold block">
+                            {positiveTotal > 0 ? `+${money(positiveTotal)}` : '₹0.00'} charges
+                            {discountTotal > 0 ? ` · -${money(discountTotal)} disc.` : ''}
+                          </span>
+                        </div>
+                      );
+                    })()}
 
                     {/* 4. Grand Total */}
                     <div className="bg-[#FFF1F1] p-4 rounded-xl border border-[#C82A2B]/20 shadow-xs flex flex-col justify-between gap-1.5">

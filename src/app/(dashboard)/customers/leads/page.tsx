@@ -3412,7 +3412,7 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
                      (!r.stage && !['Feeds', 'Open Feeds', 'Contacted Leads', 'Quotations', 'Deals', 'SO Converted Deals'].includes(r.stage));
             }
             if (selectedStageTab === 'Quotations') {
-              return r.stage === 'Quotations' || String(r.remarks || r.notes || r.text || '').includes('QT-') || String(r.remarks || r.notes || r.text || '').includes('Q-');
+              return r.stage === 'Quotations' || /QT(\d{2})?-|Q-/.test(String(r.remarks || r.notes || r.text || ''));
             }
             if (selectedStageTab === 'Deals') {
               return r.stage === 'Deals' || 
@@ -3621,7 +3621,7 @@ export const LeadViewModal: React.FC<LeadViewModalProps> = ({
                      (!r.stage && !['Feeds', 'Open Feeds', 'Contacted Leads', 'Quotations', 'Deals', 'SO Converted Deals'].includes(r.stage));
             }
             if (selectedStageTab === 'Quotations') {
-              return r.stage === 'Quotations' || String(r.remarks || r.notes || r.text || '').includes('QT-') || String(r.remarks || r.notes || r.text || '').includes('Q-');
+              return r.stage === 'Quotations' || /QT(\d{2})?-|Q-/.test(String(r.remarks || r.notes || r.text || ''));
             }
             if (selectedStageTab === 'Deals') {
               return r.stage === 'Deals' || 
