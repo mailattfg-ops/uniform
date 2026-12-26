@@ -17,6 +17,7 @@ import {
   Loader2,
   CheckCircle2,
   AlertTriangle,
+  Lock,
 } from 'lucide-react';
 import { StockDetailsModal, StockDetailItemType } from '@/components/inventory/StockDetailsModal';
 
@@ -31,10 +32,95 @@ function ScanLookupContent() {
   const [detailsItem, setDetailsItem] = useState<any | null>(null);
   const [detailsItemType, setDetailsItemType] = useState<StockDetailItemType>('fabric');
   const [loadingDetails, setLoadingDetails] = useState(false);
+  const [showStockSplit, setShowStockSplit] = useState(false);
+  const [loadingStockSplit, setLoadingStockSplit] = useState(false);
+  const [stockSplitData, setStockSplitData] = useState<{
+    itemName: string;
+    uom: string;
+    scanningBranchId: number | null;
+    scanningBranchName: string;
+    branches: Array<{
+      branch_id: number;
+      branch_name: string;
+      branch_code: string;
+      open_qty: number;
+      reserved_qty: number;
+    }>;
+  } | null>(null);
   const userBranchId = React.useMemo(() => {
     const meta = getCurrentUserMeta();
     return meta?.branchId ? Number(meta.branchId) : null;
   }, []);
+
+  const handleToggleOpenAndReservedStock = async (batch: any) => {
+    if (showStockSplit) {
+      setShowStockSplit(false);
+      return;
+    }
+    setLoadingStockSplit(true);
+    try {
+      const rawType = String(batch.item_type || 'fabric').toLowerCase();
+      const modalType: StockDetailItemType =
+        rawType === 'fabric'
+          ? 'fabric'
+          : rawType === 'trim'
+            ? 'trim'
+            : rawType === 'accessory'
+              ? 'accessory'
+              : 'readymade';
+
+      const res = await api.get('/inventory/stock');
+      const data = res.data || {};
+      const list =
+        modalType === 'fabric'
+          ? data.fabrics || []
+          : modalType === 'trim'
+            ? data.trims || []
+            : data.products || [];
+
+      const matched =
+        list.find((it: any) => batch.item_id != null && String(it.id) === String(batch.item_id)) ||
+        list.find(
+          (it: any) =>
+            (batch.item_code &&
+              (String(it.code || '').toLowerCase() === String(batch.item_code).toLowerCase() ||
+                String(it.art_number || '').toLowerCase() === String(batch.item_code).toLowerCase())) ||
+            (batch.item_name && String(it.name || '').trim().toLowerCase() === String(batch.item_name).trim().toLowerCase())
+        );
+
+      const breakdown: any[] = Array.isArray(matched?.branch_breakdown) ? matched.branch_breakdown : [];
+      const allBranches: any[] = Array.isArray(data.branches) ? data.branches : [];
+      const scanningBranchId = userBranchId ?? (batch.branch_id ? Number(batch.branch_id) : null);
+      const branchMeta =
+        allBranches.find((b) => Number(b.id) === Number(scanningBranchId)) ||
+        (batch.branches ? { name: batch.branches.name, code: batch.branches.code } : null);
+
+      const normalizedBranches = breakdown.map((b) => ({
+        branch_id: Number(b.branch_id),
+        branch_name: b.branch_name || `Branch #${b.branch_id}`,
+        branch_code: b.branch_code || '',
+        open_qty: b.open_qty !== undefined ? Number(b.open_qty) : Number(b.quantity || 0),
+        reserved_qty: Number(b.reserved_qty || 0),
+      }));
+
+      setStockSplitData({
+        itemName: matched?.name || batch.item_name || 'Inventory Item',
+        uom: batch.uom || matched?.uom || (modalType === 'fabric' ? 'Meters' : 'Pcs'),
+        scanningBranchId,
+        scanningBranchName: branchMeta?.name
+          ? `${branchMeta.name}${branchMeta.code ? ` (${branchMeta.code})` : ''}`
+          : scanningBranchId
+            ? `Branch #${scanningBranchId}`
+            : 'Current Branch',
+        branches: normalizedBranches,
+      });
+      setShowStockSplit(true);
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Failed to load open & reserved stock');
+    } finally {
+      setLoadingStockSplit(false);
+    }
+  };
 
   const handleOpenCompleteStockDetails = async (source: {
     item_type?: string;
@@ -95,6 +181,8 @@ function ScanLookupContent() {
 
   const runLookup = useCallback(async (params: { code?: string; type?: string; id?: string; batch_id?: string }) => {
     setLoading(true);
+    setShowStockSplit(false);
+    setStockSplitData(null);
     try {
       const res = await api.get('/inventory/lookup', {
         params: {
@@ -281,6 +369,15 @@ function ScanLookupContent() {
             <div className="flex flex-wrap items-center justify-end gap-2.5">
               <button
                 type="button"
+                disabled={loadingStockSplit}
+                onClick={() => handleToggleOpenAndReservedStock(result.batch)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                {loadingStockSplit ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Building2 className="w-3.5 h-3.5 text-emerald-700" />}
+                {showStockSplit ? 'Hide Open & Reserved Stock' : 'View Open & Reserved Stock'}
+              </button>
+              <button
+                type="button"
                 disabled={loadingDetails}
                 onClick={() =>
                   handleOpenCompleteStockDetails({
@@ -305,6 +402,69 @@ function ScanLookupContent() {
                 Move Rack Slot
               </button>
             </div>
+
+            {/* Separate Sections: Complete Open Stock (Branch-Wise) & Scanning Branch Reserved Stock */}
+            {showStockSplit && stockSplitData && (() => {
+              const totalOpen = stockSplitData.branches.reduce((s, b) => s + Number(b.open_qty || 0), 0);
+              const ownBranchRow = stockSplitData.branches.find(
+                (b) => stockSplitData.scanningBranchId && Number(b.branch_id) === Number(stockSplitData.scanningBranchId)
+              );
+              const ownReservedQty = ownBranchRow ? Number(ownBranchRow.reserved_qty || 0) : 0;
+
+              return (
+                <div className="pt-4 border-t border-slate-200 grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* 1. Complete Open Stock (Branch-Wise) */}
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/50 overflow-hidden">
+                    <div className="px-4 py-2.5 bg-slate-100 border-b border-slate-200 flex items-center justify-between">
+                      <span className="text-xs font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                        <Building2 className="w-3.5 h-3.5 text-[#C82A2B]" />
+                        Complete Open Stock (Branch-Wise)
+                      </span>
+                      <span className="font-mono text-xs font-black text-emerald-700">
+                        Total: {totalOpen.toLocaleString('en-IN', { maximumFractionDigits: 2 })} {stockSplitData.uom}
+                      </span>
+                    </div>
+                    <div className="divide-y divide-slate-200/70 bg-white">
+                      {stockSplitData.branches.length === 0 ? (
+                        <p className="px-4 py-4 text-xs text-slate-400 italic">No branch-wise open stock recorded.</p>
+                      ) : (
+                        stockSplitData.branches.map((b) => (
+                          <div key={b.branch_id} className="px-4 py-2.5 flex items-center justify-between text-xs">
+                            <span className="font-bold text-slate-800">
+                              {b.branch_name} {b.branch_code ? `(${b.branch_code})` : ''}
+                            </span>
+                            <span className="font-mono font-black text-slate-900">
+                              {Number(b.open_qty || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })} {stockSplitData.uom}
+                            </span>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  {/* 2. Reserved Stock of Scanning Branch Only */}
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/40 overflow-hidden h-fit">
+                    <div className="px-4 py-2.5 bg-amber-100/70 border-b border-amber-200 flex items-center justify-between">
+                      <span className="text-xs font-black uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
+                        <Lock className="w-3.5 h-3.5 text-amber-700" />
+                        Reserved Stock (Scanning Branch)
+                      </span>
+                    </div>
+                    <div className="p-4 bg-white flex items-center justify-between">
+                      <div>
+                        <p className="text-xs font-bold text-slate-800">{stockSplitData.scanningBranchName}</p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          Deal-reserved stock in this branch
+                        </p>
+                      </div>
+                      <span className="font-mono text-lg font-black text-amber-700">
+                        {ownReservedQty.toLocaleString('en-IN', { maximumFractionDigits: 2 })} {stockSplitData.uom}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}
