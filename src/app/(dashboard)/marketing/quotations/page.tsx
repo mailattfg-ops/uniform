@@ -16,7 +16,7 @@ import QuotationDetails from './_components/QuotationDetails';
 import QuotationWizard from './_components/QuotationWizard';
 import { RevisionModal } from './_components/RevisionModal';
 import { LeadViewModal } from '../../customers/leads/page';
-import { MessageModal } from '../operation-team/_components/MessageModal';
+import { MessageModal } from './_components/MessageModal';
 
 export interface Organization {
   id: number;
@@ -279,8 +279,7 @@ export default function QuotationsPage() {
   const [selectedQuotation, setSelectedQuotation] = useState<Quotation | null>(null);
   const [preselectedOrgId, setPreselectedOrgId] = useState<number | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<Quotation | null>(null);
-  const [submitCandidate, setSubmitCandidate] = useState<Quotation | null>(null);
-  // Proposal popup: final (Ops approved -> customer) or draft (watermarked NOT APPROVED)
+  // Proposal popup: final (BM approved -> customer) or draft (watermarked NOT APPROVED)
   const [sendTarget, setSendTarget] = useState<{ quote: Quotation; mode: 'final' | 'draft' } | null>(null);
   const [submitToBmCandidate, setSubmitToBmCandidate] = useState<Quotation | null>(null);
   const [bmApproveCandidate, setBmApproveCandidate] = useState<Quotation | null>(null);
@@ -737,27 +736,6 @@ export default function QuotationsPage() {
     }
   };
 
-  const handleSubmitToOps = async () => {
-    if (!submitCandidate) return;
-    const toastId = toast.loading(`Sending ${submitCandidate.quotation_no} to Ops...`);
-    try {
-      await api.put(`/quotations/${submitCandidate.id}/submit-to-ops`);
-      toast.success(`${submitCandidate.quotation_no} sent to Ops for approval`, { id: toastId });
-      fetchQuotations();
-      if (selectedQuotation && selectedQuotation.id === submitCandidate.id) {
-        setSelectedQuotation(prev => prev ? { 
-          ...prev, 
-          status: 'Pending', 
-          metrics_summary: { ...(prev.metrics_summary || {}), submitted_to_ops: true, bm_approved: true } 
-        } : null);
-      }
-    } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Failed to submit quotation to Operations Team', { id: toastId });
-    } finally {
-      setSubmitCandidate(null);
-    }
-  };
-
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
       {/* HEADER CONTROLS */}
@@ -831,7 +809,6 @@ export default function QuotationsPage() {
           onStartEdit={handleStartEdit}
           onStartRevision={handleStartRevision}
           onDeleteCandidate={setDeleteCandidate}
-          onSubmitToOps={setSubmitCandidate}
           onSendToCustomer={(q, mode) => setSendTarget({ quote: q, mode })}
           onSubmitToBm={setSubmitToBmCandidate}
           onBmApprove={setBmApproveCandidate}
@@ -904,7 +881,6 @@ export default function QuotationsPage() {
           onStartEdit={handleStartEdit}
           onStartRevision={handleStartRevision}
           onSelectQuotation={setSelectedQuotation}
-          onSubmitToOps={setSubmitCandidate}
           onSendToCustomer={(q, mode) => setSendTarget({ quote: q, mode })}
           onSubmitToBm={setSubmitToBmCandidate}
           onBmApprove={setBmApproveCandidate}
@@ -959,17 +935,6 @@ export default function QuotationsPage() {
           isSubmitting={isRejecting}
         />
       )}
-
-      {/* CONFIRMATION: SEND TO OPS (after BM approval) */}
-      <ConfirmModal
-        isOpen={!!submitCandidate}
-        title="Send to Ops for approval"
-        message={`Send quotation "${submitCandidate?.quotation_no} - ${submitCandidate?.title}" to the Ops team for approval? After Ops approves, you can send it to the customer.`}
-        onConfirm={handleSubmitToOps}
-        onCancel={() => setSubmitCandidate(null)}
-        confirmLabel="Yes, Send to Ops"
-        variant="primary"
-      />
 
       {/* SEND TO CUSTOMER (final) / SEND DRAFT (not approved) */}
       {sendTarget && (

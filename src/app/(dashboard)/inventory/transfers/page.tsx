@@ -5,6 +5,7 @@ import api from '@/lib/api';
 import toast from '@/components/ui/toast';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import { getCurrentUserMeta, computeBranchPrice, isFactoryBranch, isHqWarehouse, formatWarehouseLabel } from '@/lib/branchPricing';
+import TaxInvoiceModal, { TaxInvoiceData } from '@/components/documents/TaxInvoiceModal';
 import {
   Package,
   Lock,
@@ -42,6 +43,93 @@ export default function ThreeTierStockAndTransfersPage() {
   const [transferRate, setTransferRate] = useState('0');
   const [transferTaxRate, setTransferTaxRate] = useState('5');
   const [submittingTransfer, setSubmittingTransfer] = useState(false);
+
+  // Invoice preview modal
+  const [selectedInvoice, setSelectedInvoice] = useState<TaxInvoiceData | null>(null);
+  const [showInvoiceModal, setShowInvoiceModal] = useState(false);
+
+  const handleViewTransferInvoice = async (tr: any) => {
+    const fallbackItems = (tr.stock_transfer_items || []).map((it: any, idx: number) => ({
+      id: it.id || idx + 1,
+      item_description: `${it.item_name || 'Item'}${it.size ? ` (${it.size})` : ''}`,
+      sub_details: `Stock Transfer ${tr.transfer_no || ''}`,
+      quantity: Number(it.quantity || 1),
+      unit_price: Number(it.unit_rate || 0),
+      tax_rate: Number(it.tax_rate || 5),
+      total_price: Number(it.quantity || 1) * Number(it.unit_rate || 0),
+    }));
+
+    const toBranchCustomer = tr.to_branch
+      ? {
+          name: tr.to_branch.code ? `${tr.to_branch.name} (${tr.to_branch.code})` : tr.to_branch.name,
+          address: tr.to_branch.address || '',
+          phone: tr.to_branch.contact_number || '',
+          contact_number: tr.to_branch.contact_number || '',
+          email: tr.to_branch.email || '',
+        }
+      : {
+          name: `Branch #${tr.to_branch_id}`,
+        };
+
+    const buildFallbackInvoice = (): TaxInvoiceData => ({
+      id: tr.invoice_id || tr.id,
+      invoice_no: tr.transfer_no || `STI-${tr.id}`,
+      invoice_date: tr.created_at,
+      due_date: tr.created_at,
+      is_stock_transfer: true,
+      from_branch: tr.from_branch || undefined,
+      to_branch: tr.to_branch || undefined,
+      customer_name: toBranchCustomer.name,
+      customer: toBranchCustomer,
+      items: fallbackItems,
+      subtotal: Number(tr.subtotal || 0),
+      tax_amount: Number(tr.tax_amount || 0),
+      total_amount: Number(tr.total_amount || 0),
+      payment_status: 'Unpaid',
+      is_tax_inclusive: false,
+      notes: `Inter-branch Stock Transfer ${tr.transfer_no || ''} from ${tr.from_branch?.name || tr.from_branch_id} to ${tr.to_branch?.name || tr.to_branch_id}`,
+    });
+
+    if (!tr.invoice_id) {
+      setSelectedInvoice(buildFallbackInvoice());
+      setShowInvoiceModal(true);
+      return;
+    }
+
+    try {
+      const res = await api.get(`/invoices/${tr.invoice_id}`);
+      const inv = res.data;
+      if (inv) {
+        const rawItems = Array.isArray(inv.invoice_items) && inv.invoice_items.length > 0
+          ? inv.invoice_items.map((it: any, idx: number) => ({
+              id: it.id || idx + 1,
+              item_description: it.description || it.item_description || 'Item',
+              quantity: Number(it.quantity || 1),
+              unit_price: Number(it.unit_price || 0),
+              tax_rate: Number(it.tax_rate || 5),
+              total_price: Number(it.total_price ?? Number(it.quantity || 1) * Number(it.unit_price || 0)),
+            }))
+          : fallbackItems;
+
+        setSelectedInvoice({
+          ...inv,
+          invoice_no: inv.invoice_no || inv.invoice_number || tr.transfer_no,
+          is_stock_transfer: true,
+          from_branch: inv.from_branch || tr.from_branch || undefined,
+          to_branch: inv.to_branch || tr.to_branch || undefined,
+          items: rawItems,
+          customer: inv.organizations || inv.customer || toBranchCustomer,
+        });
+        setShowInvoiceModal(true);
+        return;
+      }
+    } catch {
+      // Fallback to transfer record details
+    }
+
+    setSelectedInvoice(buildFallbackInvoice());
+    setShowInvoiceModal(true);
+  };
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -410,7 +498,16 @@ export default function ThreeTierStockAndTransfersPage() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {transfers.map((tr) => (
-                  <tr key={tr.id} className="hover:bg-slate-50">
+                  <tr
+                    key={tr.id}
+                    onClick={(e) => {
+                      const target = e.target as HTMLElement;
+                      if (target.closest('button, a')) return;
+                      handleViewTransferInvoice(tr);
+                    }}
+                    className="hover:bg-red-50/45 cursor-pointer transition-colors"
+                    title="Click to view inter-branch stock transfer invoice"
+                  >
                     <td className="px-4 py-3 font-bold">{formatDate(tr.created_at)}</td>
                     <td className="px-4 py-3 font-mono font-bold text-[#C82A2B]">{tr.transfer_no}</td>
                     <td className="px-4 py-3 font-semibold">{tr.from_branch?.name || tr.from_branch_id}</td>
@@ -427,7 +524,10 @@ export default function ThreeTierStockAndTransfersPage() {
                       {tr.status === 'Dispatched' && (
                         <button
                           type="button"
-                          onClick={() => handleReceiveTransfer(tr.id)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleReceiveTransfer(tr.id);
+                          }}
                           className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black uppercase cursor-pointer"
                         >
                           Receive Stock
@@ -581,6 +681,15 @@ export default function ThreeTierStockAndTransfersPage() {
           </div>
         </div>
       )}
+      {/* Stock Transfer Tax Invoice Modal */}
+      <TaxInvoiceModal
+        isOpen={showInvoiceModal}
+        onClose={() => {
+          setShowInvoiceModal(false);
+          setSelectedInvoice(null);
+        }}
+        data={selectedInvoice}
+      />
     </div>
   );
 }

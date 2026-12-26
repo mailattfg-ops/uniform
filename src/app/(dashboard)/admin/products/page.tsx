@@ -3265,6 +3265,12 @@ export default function ProductManagement() {
                         name: selectedProductForDetails.name,
                         code: selectedProductForDetails.art_number,
                         subtitle: selectedProductForDetails.gender || undefined,
+                        category: (selectedProductForDetails as any).product_types?.name || selectedProductForDetails.category || undefined,
+                        size: selectedProductForDetails.base_size || undefined,
+                        hsn_code: (selectedProductForDetails as any).hsn_code || undefined,
+                        rate: (selectedProductForDetails as any).selling_price || (selectedProductForDetails as any).cost_price || (selectedProductForDetails as any).base_price || undefined,
+                        uom: 'Pcs',
+                        description: selectedProductForDetails.description || undefined,
                       })
                     }
                     className="h-10 px-3.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-black uppercase tracking-wider text-xs flex items-center gap-1.5 transition-all cursor-pointer"

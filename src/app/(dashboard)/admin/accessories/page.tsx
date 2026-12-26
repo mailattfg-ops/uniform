@@ -1807,6 +1807,12 @@ export default function AccessoriesAndTradeCatalogPage() {
                         name: selectedAccessoryForDetails.name,
                         code: selectedAccessoryForDetails.art_number,
                         subtitle: selectedAccessoryForDetails.category || selectedAccessoryForDetails.gender || undefined,
+                        category: selectedAccessoryForDetails.category || undefined,
+                        size: selectedAccessoryForDetails.base_size || undefined,
+                        hsn_code: (selectedAccessoryForDetails as any).hsn_code || undefined,
+                        rate: (selectedAccessoryForDetails as any).selling_price || (selectedAccessoryForDetails as any).cost_price || (selectedAccessoryForDetails as any).base_price || undefined,
+                        uom: 'Pcs',
+                        description: selectedAccessoryForDetails.description || undefined,
                       })
                     }
                     className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm transition cursor-pointer"

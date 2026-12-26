@@ -26,7 +26,7 @@ function ScanLookupContent() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any | null>(null);
 
-  const runLookup = useCallback(async (params: { code?: string; type?: string; id?: string }) => {
+  const runLookup = useCallback(async (params: { code?: string; type?: string; id?: string; batch_id?: string }) => {
     setLoading(true);
     try {
       const res = await api.get('/inventory/lookup', { params });
@@ -43,10 +43,13 @@ function ScanLookupContent() {
   }, []);
 
   useEffect(() => {
+    const batchId = searchParams?.get('batch_id');
     const type = searchParams?.get('type');
     const id = searchParams?.get('id');
     const code = searchParams?.get('code');
-    if (type && id) {
+    if (batchId) {
+      runLookup({ batch_id: batchId });
+    } else if (type && id) {
       runLookup({ type, id });
     } else if (code) {
       setCodeInput(code);
@@ -56,8 +59,45 @@ function ScanLookupContent() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!codeInput.trim()) return;
-    runLookup({ code: codeInput.trim() });
+    const raw = codeInput.trim();
+    if (!raw) return;
+
+    // Parse URL format: /inventory/scan?batch_id=...
+    const batchUrlMatch = raw.match(/[?&]batch_id=([^&\s]+)/i);
+    if (batchUrlMatch) {
+      runLookup({ batch_id: decodeURIComponent(batchUrlMatch[1]) });
+      return;
+    }
+
+    // Parse URL format: /inventory/scan?type=...&id=...
+    const urlMatch = raw.match(/[?&]type=([^&\s]+)&id=([^&\s]+)/i);
+    if (urlMatch) {
+      runLookup({ type: decodeURIComponent(urlMatch[1]), id: decodeURIComponent(urlMatch[2]) });
+      return;
+    }
+
+    // Parse URL format: /inventory/scan?code=...
+    const codeUrlMatch = raw.match(/[?&]code=([^&\s]+)/i);
+    if (codeUrlMatch) {
+      runLookup({ code: decodeURIComponent(codeUrlMatch[1]) });
+      return;
+    }
+
+    // Parse structured Display QR payload: REF: ITEM:<type>:<id>
+    const itemRefMatch = raw.match(/REF:\s*ITEM:([a-zA-Z]+):([^\s\n]+)/i);
+    if (itemRefMatch) {
+      runLookup({ type: itemRefMatch[1].toLowerCase(), id: itemRefMatch[2] });
+      return;
+    }
+
+    // Parse structured Inventory Batch QR payload: UNIT_CODE: <code>
+    const unitCodeMatch = raw.match(/UNIT_CODE:\s*([^\s\n]+)/i);
+    if (unitCodeMatch) {
+      runLookup({ code: unitCodeMatch[1] });
+      return;
+    }
+
+    runLookup({ code: raw });
   };
 
   return (
@@ -154,12 +194,16 @@ function ScanLookupContent() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-600 bg-slate-50/70 p-4 rounded-xl border border-slate-200">
-              <div><strong>Category:</strong> <span className="capitalize">{result.batch.item_type}</span> ({result.batch.pack_mode})</div>
-              <div><strong>Branch:</strong> {result.batch.branches?.name || `Branch #${result.batch.branch_id}`}</div>
+              <div><strong>Category / Pack:</strong> <span className="capitalize">{result.batch.item_type}</span> ({result.batch.pack_mode || 'Unit'})</div>
+              <div><strong>Branch:</strong> {result.batch.branches?.name || `Branch #${result.batch.branch_id}`}{result.batch.branches?.code ? ` (${result.batch.branches.code})` : ''}</div>
               <div><strong>Catalog Code:</strong> {result.batch.item_code || '—'}</div>
+              <div><strong>Size:</strong> {result.batch.size || '—'}</div>
               <div><strong>Invoice Alias:</strong> {result.batch.invoice_alias || '—'}</div>
+              <div><strong>Unit Rate:</strong> {Number(result.batch.unit_price || 0) > 0 ? formatCurrency(result.batch.unit_price) : '—'}</div>
               <div><strong>GRN #:</strong> {result.batch.grns?.grn_number || '—'}</div>
               <div><strong>Vendor:</strong> {result.batch.grns?.vendor_name || '—'}</div>
+              <div><strong>Vendor Invoice #:</strong> {result.batch.grns?.vendor_invoice_no || '—'}</div>
+              <div><strong>Unit Batch Code:</strong> <span className="font-mono">{result.batch.unit_batch_code || '—'}</span></div>
             </div>
 
             <div className="flex justify-end">
@@ -198,6 +242,14 @@ function ScanLookupContent() {
 
           <div className="p-6 space-y-5">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              {(result.item.category?.name || result.item.product_types?.name || result.item.category || result.item.fabric_type) && (
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <p className="text-[10px] font-bold uppercase text-slate-400">Category</p>
+                  <p className="font-bold text-slate-900 mt-0.5">
+                    {result.item.category?.name || result.item.product_types?.name || result.item.category || result.item.fabric_type}
+                  </p>
+                </div>
+              )}
               {result.item.brand_name && (
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
                   <p className="text-[10px] font-bold uppercase text-slate-400">Brand</p>
@@ -216,17 +268,29 @@ function ScanLookupContent() {
                   <p className="font-bold text-slate-900 mt-0.5">{result.item.width}</p>
                 </div>
               )}
+              {(result.item.base_size || result.item.size) && (
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <p className="text-[10px] font-bold uppercase text-slate-400">Sizes</p>
+                  <p className="font-bold text-slate-900 mt-0.5">{result.item.base_size || result.item.size}</p>
+                </div>
+              )}
+              {result.item.hsn_code && (
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <p className="text-[10px] font-bold uppercase text-slate-400">HSN Code</p>
+                  <p className="font-mono font-bold text-slate-900 mt-0.5">{result.item.hsn_code}</p>
+                </div>
+              )}
               {result.item.gender && (
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
                   <p className="text-[10px] font-bold uppercase text-slate-400">Gender</p>
                   <p className="font-bold text-slate-900 mt-0.5">{result.item.gender}</p>
                 </div>
               )}
-              {(result.item.unit_price || result.item.base_price) && (
+              {(result.item.unit_price || result.item.cost_per_meter || result.item.selling_price || result.item.base_price) && (
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
                   <p className="text-[10px] font-bold uppercase text-slate-400">Rate</p>
                   <p className="font-mono font-black text-slate-900 mt-0.5">
-                    {formatCurrency(result.item.unit_price || result.item.base_price || 0)}
+                    {formatCurrency(result.item.unit_price || result.item.cost_per_meter || result.item.selling_price || result.item.base_price || 0)}
                   </p>
                 </div>
               )}
@@ -236,6 +300,24 @@ function ScanLookupContent() {
               <p className="text-xs text-slate-600 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
                 {result.item.description}
               </p>
+            )}
+
+            {/* Size-Wise Stock (Readymades & Accessories) */}
+            {Array.isArray(result.stocks) && result.stocks.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                  <Layers className="w-3.5 h-3.5 text-[#C82A2B]" />
+                  Size-Wise Stock
+                </h3>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {result.stocks.map((st: any, idx: number) => (
+                    <div key={st.id || idx} className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between text-xs">
+                      <span className="font-black text-slate-800">{st.size}</span>
+                      <span className="font-mono font-bold text-slate-900">{st.quantity ?? 0}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
 
             {/* Branch Stock */}
@@ -249,12 +331,24 @@ function ScanLookupContent() {
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   {(result.branch_stock || []).map((bs: any, idx: number) => (
-                    <div key={idx} className="p-3 rounded-xl border border-slate-200 flex justify-between items-center text-xs">
-                      <span className="font-bold text-slate-800">
-                        {bs.branches?.name || `Branch #${bs.branch_id}`}
-                        {bs.size ? ` (${bs.size})` : ''}
-                      </span>
-                      <span className="font-mono font-black text-[#C82A2B]">{bs.quantity}</span>
+                    <div key={idx} className="p-3 rounded-xl border border-slate-200 space-y-1 text-xs">
+                      <div className="flex justify-between items-center">
+                        <span className="font-bold text-slate-800">
+                          {bs.branches?.name || `Branch #${bs.branch_id}`}
+                          {bs.size ? ` (${bs.size})` : ''}
+                        </span>
+                        <span className="font-mono font-black text-[#C82A2B]">{bs.open_qty ?? bs.quantity ?? 0}</span>
+                      </div>
+                      {(Number(bs.reserved_qty || 0) > 0 || Number(bs.committed_qty || 0) > 0) && (
+                        <div className="flex items-center gap-2 text-[10px] font-semibold">
+                          {Number(bs.reserved_qty || 0) > 0 && (
+                            <span className="text-amber-700">Reserved: {bs.reserved_qty}</span>
+                          )}
+                          {Number(bs.committed_qty || 0) > 0 && (
+                            <span className="text-indigo-700">Committed: {bs.committed_qty}</span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

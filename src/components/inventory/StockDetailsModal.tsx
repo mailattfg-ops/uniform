@@ -15,7 +15,9 @@ import {
   Loader2,
   CheckCircle2,
   AlertTriangle,
+  QrCode,
 } from 'lucide-react';
+import { InventoryBatchQrModal, InventoryBatchQrUnit } from './InventoryBatchQrModal';
 
 export type StockDetailItemType = 'fabric' | 'trim' | 'accessory' | 'readymade';
 
@@ -63,6 +65,7 @@ export const StockDetailsModal: React.FC<StockDetailsModalProps> = ({
 }) => {
   const [batches, setBatches] = useState<BatchUnit[]>([]);
   const [loadingBatches, setLoadingBatches] = useState(false);
+  const [qrUnit, setQrUnit] = useState<InventoryBatchQrUnit | null>(null);
 
   const apiItemType = itemType === 'readymade' ? 'product' : itemType;
   const itemId = item?.id ? String(item.id) : '';
@@ -169,7 +172,10 @@ export const StockDetailsModal: React.FC<StockDetailsModalProps> = ({
     branch_name: string;
     branch_code: string;
     quantity: number;
-    sizes?: Array<{ size: string; quantity: number; reserved_quantity: number }>;
+    open_qty?: number;
+    reserved_qty?: number;
+    committed_qty?: number;
+    sizes?: Array<{ size: string; quantity: number; reserved_quantity: number; committed_quantity?: number }>;
   }> = item.branch_breakdown || [];
 
   const uom =
@@ -325,16 +331,29 @@ export const StockDetailsModal: React.FC<StockDetailsModalProps> = ({
                 </p>
               ) : (
                 <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl bg-white">
-                  {branchBreakdown.map((b) => (
-                    <div key={b.branch_id} className="px-3.5 py-2.5 flex items-center justify-between text-xs">
-                      <span className="font-bold text-slate-800">
-                        {b.branch_name} {b.branch_code ? `(${b.branch_code})` : ''}
-                      </span>
-                      <span className="font-mono font-black text-slate-900">
-                        {b.quantity.toLocaleString('en-IN', { maximumFractionDigits: 2 })} {uom}
-                      </span>
-                    </div>
-                  ))}
+                  {branchBreakdown.map((b) => {
+                    const openVal = b.open_qty !== undefined ? Number(b.open_qty) : Number(b.quantity || 0);
+                    const resVal = Number(b.reserved_qty || 0);
+                    const comVal = Number(b.committed_qty || 0);
+                    return (
+                      <div key={b.branch_id} className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                        <div>
+                          <span className="font-bold text-slate-800">
+                            {b.branch_name} {b.branch_code ? `(${b.branch_code})` : ''}
+                          </span>
+                          {(resVal > 0 || comVal > 0) && (
+                            <div className="flex items-center gap-2 mt-0.5 text-[10px] font-semibold">
+                              {resVal > 0 && <span className="text-amber-700">Reserved: {resVal}</span>}
+                              {comVal > 0 && <span className="text-indigo-700">Committed: {comVal}</span>}
+                            </div>
+                          )}
+                        </div>
+                        <span className="font-mono font-black text-slate-900">
+                          {openVal.toLocaleString('en-IN', { maximumFractionDigits: 2 })} {uom}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -476,6 +495,7 @@ export const StockDetailsModal: React.FC<StockDetailsModalProps> = ({
                             <th className="px-4 py-2">Rack Slot</th>
                             <th className="px-4 py-2 text-right">Available / Initial</th>
                             <th className="px-4 py-2 text-right">Status</th>
+                            <th className="px-4 py-2 text-right">QR</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -505,6 +525,25 @@ export const StockDetailsModal: React.FC<StockDetailsModalProps> = ({
                                   {u.status}
                                 </span>
                               </td>
+                              <td className="px-4 py-2 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setQrUnit({
+                                      ...u,
+                                      branch_name: grp.branch_name,
+                                      branch_code: grp.branch_code,
+                                      grn_number: grp.grn_number || undefined,
+                                      vendor_name: grp.vendor_name || undefined,
+                                      received_date: grp.received_date || undefined,
+                                    })
+                                  }
+                                  className="inline-flex items-center justify-center p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-[#C82A2B] hover:border-[#C82A2B]/40 hover:bg-[#FFF1F1] cursor-pointer"
+                                  title="View / Print Inventory Stock QR"
+                                >
+                                  <QrCode className="w-3.5 h-3.5" />
+                                </button>
+                              </td>
                             </tr>
                           ))}
                         </tbody>
@@ -527,6 +566,12 @@ export const StockDetailsModal: React.FC<StockDetailsModalProps> = ({
           </div>
         </div>
       </div>
+
+      <InventoryBatchQrModal
+        isOpen={Boolean(qrUnit)}
+        onClose={() => setQrUnit(null)}
+        unit={qrUnit}
+      />
     </div>
   );
 };

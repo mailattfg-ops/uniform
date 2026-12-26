@@ -1268,6 +1268,13 @@ export default function CatalogManager({ type, title, subtitle }: CatalogManager
                         name: displayName,
                         code: selectedItemForDetails.code,
                         subtitle: selectedItemForDetails.brand_name || selectedItemForDetails.shade || undefined,
+                        brand: selectedItemForDetails.brand_name || undefined,
+                        category: (selectedItemForDetails as any).fabric_type || (selectedItemForDetails as any).quality_name || undefined,
+                        shade: selectedItemForDetails.shade || undefined,
+                        width: selectedItemForDetails.width || undefined,
+                        hsn_code: (selectedItemForDetails as any).hsn_code || undefined,
+                        rate: (selectedItemForDetails as any).cost_per_meter || (selectedItemForDetails as any).unit_price || undefined,
+                        uom: isFabric ? 'Meters' : ((selectedItemForDetails as any).uom || undefined),
                       })
                     }
                     className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm transition cursor-pointer"

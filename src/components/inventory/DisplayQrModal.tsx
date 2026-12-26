@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import QRCode from 'qrcode';
 import { X, Printer, QrCode } from 'lucide-react';
 
@@ -10,6 +10,15 @@ export interface DisplayQrItem {
   name: string;
   code?: string | null;
   subtitle?: string | null;
+  brand?: string | null;
+  category?: string | null;
+  shade?: string | null;
+  width?: string | null;
+  size?: string | null;
+  hsn_code?: string | null;
+  rate?: number | string | null;
+  uom?: string | null;
+  description?: string | null;
 }
 
 interface DisplayQrModalProps {
@@ -21,19 +30,45 @@ interface DisplayQrModalProps {
 export const DisplayQrModal: React.FC<DisplayQrModalProps> = ({ isOpen, onClose, item }) => {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
 
-  const scanPath = item ? `/inventory/scan?type=${item.itemType}&id=${item.id}` : '';
-  const fullUrl =
-    typeof window !== 'undefined' && scanPath ? `${window.location.origin}${scanPath}` : scanPath;
+  const detailRows = useMemo(() => {
+    if (!item) return [];
+    const rows: Array<{ label: string; value: string }> = [
+      { label: 'Type', value: item.itemType.toUpperCase() },
+    ];
+    if (item.code) rows.push({ label: 'Code', value: String(item.code) });
+    if (item.category) rows.push({ label: 'Category', value: String(item.category) });
+    if (item.brand) rows.push({ label: 'Brand', value: String(item.brand) });
+    if (item.shade) rows.push({ label: 'Shade', value: String(item.shade) });
+    if (item.width) rows.push({ label: 'Width', value: String(item.width) });
+    if (item.size) rows.push({ label: 'Sizes', value: String(item.size) });
+    if (item.uom) rows.push({ label: 'UOM', value: String(item.uom) });
+    if (item.hsn_code) rows.push({ label: 'HSN', value: String(item.hsn_code) });
+    if (item.rate !== undefined && item.rate !== null && Number(item.rate) > 0) {
+      rows.push({
+        label: 'Rate',
+        value: `Rs.${Number(item.rate).toLocaleString('en-IN', { maximumFractionDigits: 2 })}${item.uom ? `/${item.uom}` : ''}`,
+      });
+    }
+    return rows;
+  }, [item]);
+
+  const qrPayload = useMemo(() => {
+    if (!item) return '';
+    const scanPath = `/inventory/scan?type=${encodeURIComponent(item.itemType)}&id=${encodeURIComponent(String(item.id))}`;
+    const envBase = (process.env.NEXT_PUBLIC_APP_URL || '').replace(/\/+$/, '');
+    const base = envBase || (typeof window !== 'undefined' ? window.location.origin : '');
+    return base ? `${base}${scanPath}` : scanPath;
+  }, [item]);
 
   useEffect(() => {
-    if (!isOpen || !fullUrl) {
+    if (!isOpen || !qrPayload) {
       setQrDataUrl('');
       return;
     }
-    QRCode.toDataURL(fullUrl, { width: 260, margin: 2 })
+    QRCode.toDataURL(qrPayload, { width: 260, margin: 2 })
       .then((url) => setQrDataUrl(url))
       .catch(() => setQrDataUrl(''));
-  }, [isOpen, fullUrl]);
+  }, [isOpen, qrPayload]);
 
   if (!isOpen || !item) return null;
 
@@ -76,6 +111,17 @@ export const DisplayQrModal: React.FC<DisplayQrModalProps> = ({ isOpen, onClose,
               <p className="text-base font-black text-slate-900">{item.name}</p>
               {item.subtitle && <p className="text-xs text-slate-500">{item.subtitle}</p>}
             </div>
+
+            {detailRows.length > 0 && (
+              <div className="w-full grid grid-cols-2 gap-1.5 pt-2 border-t border-slate-100 text-left text-[11px]">
+                {detailRows.map((r) => (
+                  <div key={r.label} className="bg-slate-50 rounded-lg px-2.5 py-1.5">
+                    <span className="text-[9px] font-bold uppercase text-slate-400 block">{r.label}</span>
+                    <span className="font-bold text-slate-800 break-words">{r.value}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="flex items-center gap-2.5 w-full print:hidden">

@@ -3,7 +3,8 @@ import { Select } from '@/components/ui/Select';
 
 import React, { useState, useEffect } from 'react';
 import api from '@/lib/api';
-import { Building2, Package, Layers, Scissors, Disc, RefreshCw, Plus, AlertTriangle, Filter } from 'lucide-react';
+import { Building2, Package, Layers, Scissors, Disc, RefreshCw, Plus, AlertTriangle, Filter, QrCode } from 'lucide-react';
+import { InventoryBatchQrModal, InventoryBatchQrUnit } from '@/components/inventory/InventoryBatchQrModal';
 import toast from '@/components/ui/toast';
 import { isFactoryBranch } from '@/lib/branchPricing';
 import { formatDate } from '@/lib/formatters';
@@ -16,12 +17,18 @@ interface Branch {
 }
 
 interface BranchInventoryItem {
-  id: number;
+  id: string | number;
   branch_id: number;
-  item_type: 'fabric' | 'button' | 'thread' | 'product';
+  branch_name?: string;
+  branch_code?: string;
+  item_type: 'fabric' | 'button' | 'thread' | 'trim' | 'accessory' | 'product';
   item_name: string;
   item_code: string;
+  size?: string;
   quantity: number;
+  open_qty?: number;
+  reserved_qty?: number;
+  committed_qty?: number;
   unit: string;
   low_stock_threshold?: number;
   updated_at: string;
@@ -31,9 +38,11 @@ export default function BranchInventoryPage() {
   const [branches, setBranches] = useState<Branch[]>([]);
   const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
   const [activeCategory, setActiveCategory] = useState<'all' | 'product' | 'fabric' | 'trim' | 'accessory' | 'button' | 'thread'>('all');
-  const [viewMode, setViewMode] = useState<'summary' | 'batches'>('summary');
+  const [viewMode, setViewMode] = useState<'summary' | 'committed' | 'batches'>('summary');
   const [inventory, setInventory] = useState<BranchInventoryItem[]>([]);
+  const [committedAllocations, setCommittedAllocations] = useState<any[]>([]);
   const [batches, setBatches] = useState<any[]>([]);
+  const [qrBatchUnit, setQrBatchUnit] = useState<InventoryBatchQrUnit | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentUser, setCurrentUser] = useState<any>(null);
 
@@ -88,7 +97,10 @@ export default function BranchInventoryPage() {
 
       const [invRes, batchRes] = await Promise.allSettled([
         api.get(url, {
-          params: activeCategory !== 'all' ? { item_type: activeCategory } : {}
+          params: {
+            include_allocations: 'true',
+            ...(activeCategory !== 'all' ? { item_type: activeCategory } : {}),
+          }
         }),
         api.get('/grns/branch-batches', {
           params: {
@@ -98,7 +110,16 @@ export default function BranchInventoryPage() {
         })
       ]);
 
-      if (invRes.status === 'fulfilled') setInventory(invRes.value.data || []);
+      if (invRes.status === 'fulfilled') {
+        const data = invRes.value.data;
+        if (Array.isArray(data)) {
+          setInventory(data);
+          setCommittedAllocations([]);
+        } else {
+          setInventory(data?.items || []);
+          setCommittedAllocations(data?.committed_allocations || []);
+        }
+      }
       if (batchRes.status === 'fulfilled') setBatches(batchRes.value.data || []);
     } catch (err: any) {
       toast.error('Failed to load branch inventory');
@@ -154,13 +175,21 @@ export default function BranchInventoryPage() {
     return true;
   });
 
-  const totalByUom = filteredInventory.reduce<Record<string, number>>((acc, i) => {
+  const committedItems = filteredInventory.filter(item => Number(item.committed_qty || 0) > 0);
+  const filteredCommittedAllocations = committedAllocations.filter(a => {
+    if (activeCategory !== 'all' && String(a.item_type || '').toLowerCase() !== activeCategory) return false;
+    return true;
+  });
+
+  const totalByUom = filteredInventory.reduce<Record<string, { open: number; reserved: number }>>((acc, i) => {
     const u = (i.unit || 'units').trim();
-    acc[u] = (acc[u] || 0) + (Number(i.quantity) || 0);
+    if (!acc[u]) acc[u] = { open: 0, reserved: 0 };
+    acc[u].open += Number(i.open_qty ?? i.quantity ?? 0);
+    acc[u].reserved += Number(i.reserved_qty ?? 0);
     return acc;
   }, {});
   const totalSummaryLabel = Object.entries(totalByUom)
-    .map(([u, q]) => `${Number(q.toFixed(2))} ${u}`)
+    .map(([u, q]) => `${Number(q.open.toFixed(2))} ${u}${q.reserved > 0 ? ` (${Number(q.reserved.toFixed(2))} res)` : ''}`)
     .join(' · ') || '0 units';
 
   return (
@@ -243,15 +272,23 @@ export default function BranchInventoryPage() {
           <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
             <button
               onClick={() => setViewMode('summary')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 viewMode === 'summary' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Summary Stock
+              Open &amp; Reserved
+            </button>
+            <button
+              onClick={() => setViewMode('committed')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                viewMode === 'committed' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Committed Stock ({committedItems.length})
             </button>
             <button
               onClick={() => setViewMode('batches')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 viewMode === 'batches' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -265,7 +302,122 @@ export default function BranchInventoryPage() {
       </div>
 
       {/* Inventory Table or Lump-Wise Batches Table */}
-      {viewMode === 'batches' ? (
+      {viewMode === 'committed' ? (
+        <div className="space-y-6">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+              <h2 className="font-bold text-slate-800 text-base flex items-center gap-2">
+                <Package className="w-4 h-4 text-indigo-600" />
+                {isAdmin ? 'Committed Stock Summary' : `${currentUser?.branchName || 'Branch'} Committed Stock`}
+              </h2>
+              <button onClick={fetchInventory} className="text-slate-500 hover:text-indigo-600 p-1 cursor-pointer">
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
+            <div className="max-h-[calc(100vh-18rem)] min-h-[220px] overflow-auto custom-scrollbar">
+              <table className="w-full text-left text-sm">
+                <thead className="sticky top-0 z-10 bg-slate-100 text-slate-600 font-semibold uppercase text-xs">
+                  <tr>
+                    {isAdmin && selectedBranchId === 'all' && <th className="px-6 py-3">Branch</th>}
+                    <th className="px-6 py-3">Category</th>
+                    <th className="px-6 py-3">Item Name</th>
+                    <th className="px-6 py-3 text-right">Committed Qty</th>
+                    <th className="px-6 py-3 text-right">Open Qty</th>
+                    <th className="px-6 py-3 text-right">Reserved Qty</th>
+                    <th className="px-6 py-3">Last Updated</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-700">
+                  {committedItems.map((item) => (
+                    <tr key={item.id} className="hover:bg-slate-50/80 transition">
+                      {isAdmin && selectedBranchId === 'all' && (
+                        <td className="px-6 py-4 text-xs font-semibold text-slate-700">
+                          {item.branch_name || `Branch #${item.branch_id}`}
+                        </td>
+                      )}
+                      <td className="px-6 py-4">
+                        <span className="px-2.5 py-1 rounded-full text-xs font-bold capitalize bg-indigo-100 text-indigo-700">
+                          {item.item_type}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 font-bold text-slate-900">
+                        {item.item_name}
+                        {item.size ? <span className="ml-2 text-xs font-mono font-semibold text-slate-500">({item.size})</span> : null}
+                      </td>
+                      <td className="px-6 py-4 text-right font-mono font-bold text-indigo-700">
+                        {Number(item.committed_qty || 0)} <span className="text-xs font-normal text-slate-500">{item.unit || 'units'}</span>
+                      </td>
+                      <td className="px-6 py-4 text-right font-mono font-semibold text-slate-700">
+                        {Number(item.open_qty ?? item.quantity ?? 0)} <span className="text-xs font-normal text-slate-500">{item.unit || 'units'}</span>
+                      </td>
+                      <td className="px-6 py-4 text-right font-mono font-semibold text-amber-700">
+                        {Number(item.reserved_qty || 0)} <span className="text-xs font-normal text-slate-500">{item.unit || 'units'}</span>
+                      </td>
+                      <td className="px-6 py-4 text-xs text-slate-400">
+                        {item.updated_at ? formatDate(item.updated_at) : 'Recent'}
+                      </td>
+                    </tr>
+                  ))}
+                  {committedItems.length === 0 && !loading && (
+                    <tr>
+                      <td colSpan={isAdmin && selectedBranchId === 'all' ? 7 : 6} className="px-6 py-8 text-center text-slate-400">
+                        No committed stock found for this branch.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {filteredCommittedAllocations.length > 0 && (
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="p-4 border-b border-slate-100 bg-slate-50/50">
+                <h3 className="font-bold text-slate-800 text-sm">
+                  Active Committed Order / Proforma Allocations ({filteredCommittedAllocations.length})
+                </h3>
+              </div>
+              <div className="max-h-[360px] overflow-auto custom-scrollbar">
+                <table className="w-full text-left text-sm">
+                  <thead className="sticky top-0 z-10 bg-slate-100 text-slate-600 font-semibold uppercase text-xs">
+                    <tr>
+                      {isAdmin && selectedBranchId === 'all' && <th className="px-6 py-3">Branch</th>}
+                      <th className="px-6 py-3">Item</th>
+                      <th className="px-6 py-3">Reference</th>
+                      <th className="px-6 py-3 text-right">Committed Qty</th>
+                      <th className="px-6 py-3">Allocated On</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-slate-700">
+                    {filteredCommittedAllocations.map((alloc) => (
+                      <tr key={alloc.id} className="hover:bg-slate-50/80">
+                        {isAdmin && selectedBranchId === 'all' && (
+                          <td className="px-6 py-3 text-xs font-semibold text-slate-700">
+                            {alloc.branch_name || `Branch #${alloc.branch_id}`}
+                          </td>
+                        )}
+                        <td className="px-6 py-3 font-semibold text-slate-900">
+                          {alloc.item_name}
+                          {alloc.size ? <span className="ml-2 text-xs font-mono text-slate-500">({alloc.size})</span> : null}
+                        </td>
+                        <td className="px-6 py-3 font-mono text-xs text-indigo-700 font-semibold">
+                          {alloc.proforma_no || alloc.reference_no || (alloc.order_id ? `SO #${alloc.order_id}` : '—')}
+                        </td>
+                        <td className="px-6 py-3 text-right font-mono font-bold text-indigo-700">
+                          {Number(alloc.quantity || 0)}
+                        </td>
+                        <td className="px-6 py-3 text-xs text-slate-400">
+                          {alloc.created_at ? formatDate(alloc.created_at) : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : viewMode === 'batches' ? (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
             <h2 className="font-bold text-slate-800 text-base flex items-center gap-2">
@@ -289,6 +441,7 @@ export default function BranchInventoryPage() {
                   <th className="px-4 py-3 text-right">Remaining / Initial</th>
                   <th className="px-4 py-3 text-right">Rate</th>
                   <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">QR</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -335,11 +488,21 @@ export default function BranchInventoryPage() {
                         {b.status}
                       </span>
                     </td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setQrBatchUnit(b)}
+                        className="inline-flex items-center justify-center p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-[#C82A2B] hover:border-[#C82A2B]/40 hover:bg-[#FFF1F1] cursor-pointer"
+                        title="View / Print Inventory Stock QR"
+                      >
+                        <QrCode className="w-4 h-4" />
+                      </button>
+                    </td>
                   </tr>
                 ))}
                 {batches.length === 0 && !loading && (
                   <tr>
-                    <td colSpan={9} className="px-6 py-8 text-center text-slate-400">
+                    <td colSpan={10} className="px-6 py-8 text-center text-slate-400">
                       No lump/packet/roll batches found. Batches appear automatically once Accounts approves a GRN.
                     </td>
                   </tr>
@@ -364,19 +527,28 @@ export default function BranchInventoryPage() {
           <table className="w-full text-left text-sm">
             <thead className="sticky top-0 z-10 bg-slate-100 text-slate-600 font-semibold uppercase text-xs">
               <tr>
-                <th className="px-6 py-3 text-center">Category</th>
-                <th className="px-6 py-3 text-center">Item Name</th>
-                <th className="px-6 py-3 text-center">Item Code / Batch No (PRD M6.2)</th>
-                <th className="px-6 py-3 text-center">Quantity Available</th>
-                <th className="px-6 py-3 text-center">Stock Status</th>
-                <th className="px-6 py-3 text-center">Last Updated</th>
+                {isAdmin && selectedBranchId === 'all' && <th className="px-6 py-3">Branch</th>}
+                <th className="px-6 py-3">Category</th>
+                <th className="px-6 py-3">Item Name</th>
+                <th className="px-6 py-3">Item Code / Batch No</th>
+                <th className="px-6 py-3 text-right">Open Stock</th>
+                <th className="px-6 py-3 text-right">Reserved Stock</th>
+                <th className="px-6 py-3">Stock Status</th>
+                <th className="px-6 py-3">Last Updated</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {filteredInventory.map(item => {
-                const isLow = item.quantity <= (item.low_stock_threshold || 10);
+                const openQty = Number(item.open_qty ?? item.quantity ?? 0);
+                const reservedQty = Number(item.reserved_qty ?? 0);
+                const isLow = openQty <= (item.low_stock_threshold || 10);
                 return (
                   <tr key={item.id} className="hover:bg-slate-50/80 transition">
+                    {isAdmin && selectedBranchId === 'all' && (
+                      <td className="px-6 py-4 text-xs font-semibold text-slate-700">
+                        {item.branch_name || `Branch #${item.branch_id}`}
+                      </td>
+                    )}
                     <td className="px-6 py-4">
                       <span className={`px-2.5 py-1 rounded-full text-xs font-bold capitalize ${
                         item.item_type === 'product' ? 'bg-indigo-100 text-indigo-700' :
@@ -387,10 +559,16 @@ export default function BranchInventoryPage() {
                         {item.item_type}
                       </span>
                     </td>
-                    <td className="px-6 py-4 font-bold text-slate-900">{item.item_name}</td>
+                    <td className="px-6 py-4 font-bold text-slate-900">
+                      {item.item_name}
+                      {item.size ? <span className="ml-2 text-xs font-mono font-semibold text-slate-500">({item.size})</span> : null}
+                    </td>
                     <td className="px-6 py-4 font-mono text-xs text-indigo-600 font-bold">{item.item_code || '-'}</td>
-                    <td className="px-6 py-4 font-mono font-bold text-base text-slate-900">
-                      {item.quantity} <span className="text-xs font-normal text-slate-500">{item.unit || 'units'}</span>
+                    <td className="px-6 py-4 text-right font-mono font-bold text-base text-slate-900">
+                      {openQty} <span className="text-xs font-normal text-slate-500">{item.unit || 'units'}</span>
+                    </td>
+                    <td className="px-6 py-4 text-right font-mono font-bold text-sm text-amber-700">
+                      {reservedQty} <span className="text-xs font-normal text-slate-500">{item.unit || 'units'}</span>
                     </td>
                     <td className="px-6 py-4">
                       {isLow ? (
@@ -413,8 +591,8 @@ export default function BranchInventoryPage() {
 
               {filteredInventory.length === 0 && !loading && (
                 <tr>
-                  <td colSpan={6} className="px-6 py-8 text-center text-slate-400">
-                    No stock records found for this branch selection. Use "Inward / Outward Stock Entry" to add initial stock.
+                  <td colSpan={isAdmin && selectedBranchId === 'all' ? 8 : 7} className="px-6 py-8 text-center text-slate-400">
+                    No stock records found for this branch selection.
                   </td>
                 </tr>
               )}
@@ -605,6 +783,11 @@ export default function BranchInventoryPage() {
           </div>
         </div>
       )}
+      <InventoryBatchQrModal
+        isOpen={Boolean(qrBatchUnit)}
+        onClose={() => setQrBatchUnit(null)}
+        unit={qrBatchUnit}
+      />
     </div>
   );
 }

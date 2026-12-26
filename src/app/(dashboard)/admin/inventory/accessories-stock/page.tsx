@@ -6,14 +6,14 @@ import toast from '@/components/ui/toast';
 import { ChevronRight, RotateCcw, X } from 'lucide-react';
 import { DataTable, Column } from '@/components/ui/DataTable';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
-import { BranchSelectorBar, BranchOption } from '@/components/inventory/BranchSelectorBar';
+import type { BranchOption } from '@/components/inventory/BranchSelectorBar';
 import { StockDetailsModal } from '@/components/inventory/StockDetailsModal';
 
 type StockStatus = 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
 const STATUS_META: Record<StockStatus, { label: string; pill: string; text: string; row: string }> = {
   IN_STOCK: { label: 'In Stock', pill: 'bg-emerald-50 text-emerald-700 border-emerald-200', text: 'text-emerald-600', row: '' },
   LOW_STOCK: { label: 'Low Stock', pill: 'bg-amber-50 text-amber-700 border-amber-200', text: 'text-amber-600', row: 'bg-amber-50/30' },
-  OUT_OF_STOCK: { label: 'Out of Stock', pill: 'bg-rose-50 text-rose-700 border-rose-200', text: 'text-rose-600', row: 'bg-rose-50/30' },
+  OUT_OF_STOCK: { label: 'Out of Stock', pill: 'bg-rose-50 text-rose-700 border-rose-200', text: 'text-rose-600', row: '' },
 };
 
 interface StockRecord {
@@ -404,7 +404,7 @@ export default function AccessoriesStockPage() {
   const columns: Column<StockRow>[] = [
     {
       header: 'ID',
-      accessor: (r) => <span className="text-xs font-black text-[#9E1B1D] whitespace-nowrap">{r.product.art_number || '—'}</span>,
+      accessor: (r) => <span className="text-xs font-bold text-[#9E1B1D] whitespace-nowrap">{r.product.art_number || '—'}</span>,
       sortable: true,
       sortValue: (r) => r.product.art_number || '',
     },
@@ -439,7 +439,7 @@ export default function AccessoriesStockPage() {
   ];
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-700">
+    <div className="space-y-6 animate-in fade-in duration-700">
 
       {/* Page Header */}
       <div>
@@ -449,23 +449,30 @@ export default function AccessoriesStockPage() {
         </p>
       </div>
 
-      <BranchSelectorBar
-        branches={branches}
-        selectedBranchId={selectedBranchId}
-        onChange={setSelectedBranchId}
-        summaryLabel={`Items: ${accessories.length}`}
-      />
-
       <DataTable
         columns={columns}
         data={filteredRows}
         isLoading={isLoading}
         searchPlaceholder="Search"
         emptyMessage="No accessory stock records. Register ties, belts, socks, and badges in the Accessories Catalog to track their physical stock here."
+        hidePageSizeDropdown={true}
         rowClassName={(r) => STATUS_META[r.status].row}
         onRowClick={(r) => setDetailsRow(r)}
         headerAction={
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 flex-wrap xl:flex-nowrap">
+            <FilterDropdown
+              label="Branch"
+              allLabel="All Branches"
+              allValue="all"
+              value={selectedBranchId}
+              onChange={setSelectedBranchId}
+              options={branches.map((b) => ({
+                label: `${b.name}${b.code ? ` (${b.code})` : ''}`,
+                value: String(b.id),
+              }))}
+              maxWidth="max-w-[220px]"
+              searchable={true}
+            />
             <FilterDropdown
               label="Category"
               allLabel={`All Categories (${accessories.length})`}
@@ -555,13 +562,6 @@ export default function AccessoriesStockPage() {
                 <span>Reset</span>
               </button>
             )}
-
-            <a
-              href="/admin/accessories"
-              className="h-10 px-4 bg-white hover:bg-[#FFF1F1] border border-[#C82A2B]/30 rounded-xl font-black text-[10px] uppercase tracking-wider text-[#C82A2B] flex items-center gap-1.5 transition-all whitespace-nowrap"
-            >
-              Manage Catalog <ChevronRight size={14} />
-            </a>
           </div>
         }
       />
