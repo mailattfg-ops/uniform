@@ -17,6 +17,7 @@ import {
   CheckCircle2,
   AlertTriangle,
 } from 'lucide-react';
+import { StockDetailsModal, StockDetailItemType } from '@/components/inventory/StockDetailsModal';
 
 function ScanLookupContent() {
   const searchParams = useSearchParams();
@@ -25,6 +26,67 @@ function ScanLookupContent() {
   const [codeInput, setCodeInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any | null>(null);
+  const [detailsModalOpen, setDetailsModalOpen] = useState(false);
+  const [detailsItem, setDetailsItem] = useState<any | null>(null);
+  const [detailsItemType, setDetailsItemType] = useState<StockDetailItemType>('fabric');
+  const [loadingDetails, setLoadingDetails] = useState(false);
+
+  const handleOpenCompleteStockDetails = async (source: {
+    item_type?: string;
+    item_id?: string | number;
+    item_name?: string;
+    item_code?: string;
+    uom?: string;
+  }) => {
+    setLoadingDetails(true);
+    try {
+      const rawType = String(source.item_type || 'fabric').toLowerCase();
+      const modalType: StockDetailItemType =
+        rawType === 'fabric'
+          ? 'fabric'
+          : rawType === 'trim'
+            ? 'trim'
+            : rawType === 'accessory'
+              ? 'accessory'
+              : 'readymade';
+
+      const res = await api.get('/inventory/stock');
+      const data = res.data || {};
+      const list =
+        modalType === 'fabric'
+          ? data.fabrics || []
+          : modalType === 'trim'
+            ? data.trims || []
+            : data.products || [];
+
+      const matched =
+        list.find((it: any) => source.item_id != null && String(it.id) === String(source.item_id)) ||
+        list.find(
+          (it: any) =>
+            (source.item_code &&
+              (String(it.code || '').toLowerCase() === String(source.item_code).toLowerCase() ||
+                String(it.art_number || '').toLowerCase() === String(source.item_code).toLowerCase())) ||
+            (source.item_name && String(it.name || '').trim().toLowerCase() === String(source.item_name).trim().toLowerCase())
+        );
+
+      setDetailsItemType(modalType);
+      setDetailsItem(
+        matched || {
+          id: source.item_id || 0,
+          name: source.item_name || 'Inventory Item',
+          code: source.item_code || '',
+          uom: source.uom || 'Pcs',
+          quantity: 0,
+          branch_breakdown: [],
+        }
+      );
+      setDetailsModalOpen(true);
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Failed to load complete stock details');
+    } finally {
+      setLoadingDetails(false);
+    }
+  };
 
   const runLookup = useCallback(async (params: { code?: string; type?: string; id?: string; batch_id?: string }) => {
     setLoading(true);
@@ -206,7 +268,24 @@ function ScanLookupContent() {
               <div><strong>Unit Batch Code:</strong> <span className="font-mono">{result.batch.unit_batch_code || '—'}</span></div>
             </div>
 
-            <div className="flex justify-end">
+            <div className="flex flex-wrap items-center justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={loadingDetails}
+                onClick={() =>
+                  handleOpenCompleteStockDetails({
+                    item_type: result.batch.item_type,
+                    item_id: result.batch.item_id,
+                    item_name: result.batch.item_name,
+                    item_code: result.batch.item_code,
+                    uom: result.batch.uom,
+                  })
+                }
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                {loadingDetails ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Layers className="w-3.5 h-3.5 text-[#C82A2B]" />}
+                View Complete Stock Details
+              </button>
               <button
                 type="button"
                 onClick={() => router.push('/inventory/move-rack')}
@@ -354,6 +433,26 @@ function ScanLookupContent() {
                 </div>
               )}
             </div>
+
+            <div className="flex justify-end pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={loadingDetails}
+                onClick={() =>
+                  handleOpenCompleteStockDetails({
+                    item_type: result.item_type,
+                    item_id: result.item.id,
+                    item_name: result.item.name,
+                    item_code: result.item.code || result.item.art_number,
+                    uom: result.item.uom,
+                  })
+                }
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                {loadingDetails ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Layers className="w-3.5 h-3.5" />}
+                View Complete Stock Details
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -371,6 +470,14 @@ function ScanLookupContent() {
           </p>
         </div>
       )}
+
+      <StockDetailsModal
+        isOpen={detailsModalOpen}
+        onClose={() => setDetailsModalOpen(false)}
+        itemType={detailsItemType}
+        item={detailsItem}
+        selectedBranchId="all"
+      />
     </div>
   );
 }
