@@ -51,6 +51,8 @@ interface StockDetailsModalProps {
   selectedSize?: string;
   onOpenAdjust?: () => void;
   onOpenSizeMatrix?: () => void;
+  hideCommitted?: boolean;
+  reservedBranchId?: number | null;
 }
 
 export const StockDetailsModal: React.FC<StockDetailsModalProps> = ({
@@ -62,6 +64,8 @@ export const StockDetailsModal: React.FC<StockDetailsModalProps> = ({
   selectedSize,
   onOpenAdjust,
   onOpenSizeMatrix,
+  hideCommitted = false,
+  reservedBranchId,
 }) => {
   const [batches, setBatches] = useState<BatchUnit[]>([]);
   const [loadingBatches, setLoadingBatches] = useState(false);
@@ -190,7 +194,14 @@ export const StockDetailsModal: React.FC<StockDetailsModalProps> = ({
     itemType === 'fabric' || itemType === 'trim'
       ? Number(item.quantity || 0)
       : stocksList.reduce((s, st) => s + Number(st.quantity || 0), 0);
-  const totalReserved = stocksList.reduce((s, st) => s + Number(st.reserved_quantity || 0), 0);
+  const totalReserved =
+    reservedBranchId !== undefined
+      ? (reservedBranchId
+          ? branchBreakdown
+              .filter((b) => Number(b.branch_id) === Number(reservedBranchId))
+              .reduce((s, b) => s + Number(b.reserved_qty || 0), 0)
+          : 0)
+      : stocksList.reduce((s, st) => s + Number(st.reserved_quantity || 0), 0);
   const totalBatchesRemaining = batches.reduce((s, b) => s + Number(b.remaining_qty || 0), 0);
 
   const titleIcon =
@@ -333,8 +344,12 @@ export const StockDetailsModal: React.FC<StockDetailsModalProps> = ({
                 <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl bg-white">
                   {branchBreakdown.map((b) => {
                     const openVal = b.open_qty !== undefined ? Number(b.open_qty) : Number(b.quantity || 0);
-                    const resVal = Number(b.reserved_qty || 0);
-                    const comVal = Number(b.committed_qty || 0);
+                    const allowReserved =
+                      reservedBranchId === undefined
+                        ? true
+                        : Boolean(reservedBranchId && Number(b.branch_id) === Number(reservedBranchId));
+                    const resVal = allowReserved ? Number(b.reserved_qty || 0) : 0;
+                    const comVal = hideCommitted ? 0 : Number(b.committed_qty || 0);
                     return (
                       <div key={b.branch_id} className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
                         <div>
