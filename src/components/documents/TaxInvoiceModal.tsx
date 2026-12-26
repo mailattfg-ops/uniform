@@ -52,6 +52,26 @@ export interface TaxInvoiceData {
   remaining_amount?: number;
   payment_status?: string;
   is_tax_inclusive?: boolean;
+  is_stock_transfer?: boolean;
+  sale_type?: string;
+  from_branch?: {
+    id?: number;
+    name?: string;
+    code?: string;
+    address?: string;
+    contact_number?: string;
+    email?: string;
+    manager_name?: string;
+  };
+  to_branch?: {
+    id?: number;
+    name?: string;
+    code?: string;
+    address?: string;
+    contact_number?: string;
+    email?: string;
+    manager_name?: string;
+  };
   notes?: string;
   organizations?: any;
   orders?: any;
@@ -147,8 +167,24 @@ export default function TaxInvoiceModal({ isOpen, onClose, data, defaultCustomer
 
   if (!isOpen || !data) return null;
 
+  const isStockTransfer = Boolean(
+    data.is_stock_transfer || data.sale_type === 'stock_transfer' || data.from_branch || data.to_branch
+  );
+  const fromBranch = data.from_branch || data.raw?.from_branch || null;
+  const toBranch = data.to_branch || data.raw?.to_branch || null;
+
   // Resolve customer details
-  const customer = fetchedCustomer || data.customer || defaultCustomer || data.organizations || data.orders?.quotations?.organizations || data.raw?.organizations || {};
+  const toBranchAsCustomer = toBranch
+    ? {
+        name: toBranch.code ? `${toBranch.name} (${toBranch.code})` : toBranch.name,
+        address: toBranch.address || '',
+        contact_number: toBranch.contact_number || '',
+        phone: toBranch.contact_number || '',
+        email: toBranch.email || '',
+        contact_person: toBranch.manager_name || '',
+      }
+    : null;
+  const customer = fetchedCustomer || data.customer || defaultCustomer || data.organizations || data.orders?.quotations?.organizations || data.raw?.organizations || toBranchAsCustomer || {};
   const customerName = customer.name || data.customer_name || data.raw?.customer_name || 'Valued Customer';
   
   // Billing Address & Location
@@ -351,13 +387,25 @@ export default function TaxInvoiceModal({ isOpen, onClose, data, defaultCustomer
                   />
                 </div>
                 <div className="text-right text-xs leading-relaxed text-zinc-600 sm:max-w-xs">
-                  <h2 className="text-base font-black text-zinc-900 tracking-tight">{company.company_name || 'Forma Apparels'}</h2>
-                  <p className="whitespace-pre-line text-[11px] sm:text-xs">{company.address || '63/3608, CD Tower, Arayidathupalam, Kozhikode, Kerala - 673 004, India'}</p>
-                  <p className="font-medium text-zinc-700 mt-0.5 text-[11px] sm:text-xs">
-                    {company.phone || '(+91) 7902 499 990 | 0495 2 922 992'}
+                  <h2 className="text-base font-black text-zinc-900 tracking-tight">
+                    {isStockTransfer && fromBranch?.name
+                      ? `${company.company_name || 'Forma Apparels'} — ${fromBranch.name}${fromBranch.code ? ` (${fromBranch.code})` : ''}`
+                      : (company.company_name || 'Forma Apparels')}
+                  </h2>
+                  <p className="whitespace-pre-line text-[11px] sm:text-xs">
+                    {(isStockTransfer && fromBranch?.address) ? fromBranch.address : (company.address || '63/3608, CD Tower, Arayidathupalam, Kozhikode, Kerala - 673 004, India')}
                   </p>
-                  {company.email && <p className="text-zinc-600 text-[11px] sm:text-xs">{company.email}</p>}
-                  {company.website && <p className="text-zinc-600 text-[11px] sm:text-xs">{company.website}</p>}
+                  <p className="font-medium text-zinc-700 mt-0.5 text-[11px] sm:text-xs">
+                    {(isStockTransfer && fromBranch?.contact_number)
+                      ? formatPhoneNumber(fromBranch.contact_number, 'India')
+                      : (company.phone || '(+91) 7902 499 990 | 0495 2 922 992')}
+                  </p>
+                  {((isStockTransfer && fromBranch?.email) || company.email) && (
+                    <p className="text-zinc-600 text-[11px] sm:text-xs">
+                      {(isStockTransfer && fromBranch?.email) ? fromBranch.email : company.email}
+                    </p>
+                  )}
+                  {!isStockTransfer && company.website && <p className="text-zinc-600 text-[11px] sm:text-xs">{company.website}</p>}
                 </div>
               </div>
 
@@ -402,7 +450,7 @@ export default function TaxInvoiceModal({ isOpen, onClose, data, defaultCustomer
                 {/* Bill To */}
                 <div className="space-y-1.5">
                   <h4 className="font-bold text-[#991b1b] uppercase text-[11px] tracking-wider border-b border-rose-100 pb-1">
-                    Bill To (Customer)
+                    {isStockTransfer ? 'Bill To (Destination Branch)' : 'Bill To (Customer)'}
                   </h4>
                   {data?.organization_id || data?.organizations?.id || defaultCustomer?.id ? (
                     <button
@@ -451,7 +499,7 @@ export default function TaxInvoiceModal({ isOpen, onClose, data, defaultCustomer
                 {/* Ship To */}
                 <div className="space-y-1.5">
                   <h4 className="font-bold text-[#991b1b] uppercase text-[11px] tracking-wider border-b border-rose-100 pb-1">
-                    Ship To (Delivery Address)
+                    {isStockTransfer ? 'Ship To (Destination Branch)' : 'Ship To (Delivery Address)'}
                   </h4>
                   {data?.organization_id || data?.organizations?.id || defaultCustomer?.id ? (
                     <button

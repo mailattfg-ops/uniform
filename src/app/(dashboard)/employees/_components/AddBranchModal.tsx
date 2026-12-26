@@ -1,8 +1,8 @@
 'use client';
 import { Select } from '@/components/ui/Select';
 
-import React, { useState } from 'react';
-import { Building2, X, Plus, ShieldCheck, Mail, Phone, MapPin, Key } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Building2, X, Plus, ShieldCheck, Mail, Phone, MapPin, Key, Check } from 'lucide-react';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
 
@@ -10,9 +10,10 @@ interface AddBranchModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: (newBranch?: any) => void;
+  initialBranch?: any | null;
 }
 
-export const AddBranchModal: React.FC<AddBranchModalProps> = ({ isOpen, onClose, onSuccess }) => {
+export const AddBranchModal: React.FC<AddBranchModalProps> = ({ isOpen, onClose, onSuccess, initialBranch }) => {
   const [loading, setLoading] = useState(false);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -24,6 +25,25 @@ export const AddBranchModal: React.FC<AddBranchModalProps> = ({ isOpen, onClose,
   const [managerEmail, setManagerEmail] = useState('');
   const [managerPassword, setManagerPassword] = useState('');
 
+  const isEditing = Boolean(initialBranch?.id);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (initialBranch?.id) {
+      setCode(initialBranch.code || '');
+      setName(initialBranch.name || '');
+      setTier(initialBranch.tier || 'Branch');
+      setAddress(initialBranch.address || '');
+      setContactNumber(initialBranch.contact_number || '');
+      setEmail(initialBranch.email || '');
+      setManagerName('');
+      setManagerEmail('');
+      setManagerPassword('');
+    } else {
+      resetForm();
+    }
+  }, [isOpen, initialBranch]);
+
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -31,23 +51,37 @@ export const AddBranchModal: React.FC<AddBranchModalProps> = ({ isOpen, onClose,
     setLoading(true);
 
     try {
-      const response = await api.post('/branches', {
-        code,
-        name,
-        tier,
-        address,
-        contact_number: contactNumber,
-        email,
-        manager_name: managerName,
-        manager_email: managerEmail,
-        manager_password: managerPassword
-      });
+      if (isEditing) {
+        const response = await api.put(`/branches/${initialBranch.id}`, {
+          code: code.trim() || undefined,
+          name: name.trim(),
+          tier,
+          address,
+          contact_number: contactNumber,
+          email,
+        });
+        toast.success('Branch updated successfully!');
+        resetForm();
+        onSuccess(response.data);
+      } else {
+        const response = await api.post('/branches', {
+          code,
+          name,
+          tier,
+          address,
+          contact_number: contactNumber,
+          email,
+          manager_name: managerName,
+          manager_email: managerEmail,
+          manager_password: managerPassword
+        });
 
-      toast.success(`${tier === 'Corporate' ? 'Corporate HQ' : tier === 'Factory' ? 'Factory Unit' : 'Branch Outlet'} created successfully!`);
-      resetForm();
-      onSuccess(response.data);
+        toast.success(`${tier === 'Corporate' ? 'Corporate HQ' : tier === 'Factory' ? 'Factory Unit' : 'Branch Outlet'} created successfully!`);
+        resetForm();
+        onSuccess(response.data);
+      }
     } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Failed to create branch');
+      toast.error(err.response?.data?.error || (isEditing ? 'Failed to update branch' : 'Failed to create branch'));
     } finally {
       setLoading(false);
     }
@@ -77,7 +111,9 @@ export const AddBranchModal: React.FC<AddBranchModalProps> = ({ isOpen, onClose,
               <Building2 size={22} />
             </div>
             <div>
-              <h3 className="text-xl font-black text-zinc-900 tracking-tight">Add New Branch / Unit</h3>
+              <h3 className="text-xl font-black text-zinc-900 tracking-tight">
+                {isEditing ? 'Edit Branch / Unit' : 'Add New Branch / Unit'}
+              </h3>
               <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-0.5">Corporate HQ, Factory Unit, or Retail Outlet</p>
             </div>
           </div>
@@ -165,6 +201,7 @@ export const AddBranchModal: React.FC<AddBranchModalProps> = ({ isOpen, onClose,
             </div>
           </div>
 
+          {!isEditing && (
           <div className="pt-3 border-t border-zinc-100">
             <h4 className="text-xs font-black uppercase tracking-widest text-[#9E1B1D] flex items-center gap-1.5 mb-3">
               <Key size={14} /> Optional Manager Login Credentials
@@ -202,6 +239,7 @@ export const AddBranchModal: React.FC<AddBranchModalProps> = ({ isOpen, onClose,
               </div>
             </div>
           </div>
+          )}
 
           <div className="flex justify-end gap-3 pt-4 border-t border-zinc-100">
             <button
@@ -216,8 +254,8 @@ export const AddBranchModal: React.FC<AddBranchModalProps> = ({ isOpen, onClose,
               disabled={loading}
               className="px-6 py-2.5 rounded-xl bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-xs font-black uppercase tracking-wider shadow-lg shadow-[#C82A2B]/25 transition flex items-center gap-2 disabled:opacity-50 cursor-pointer"
             >
-              <Plus size={14} />
-              {loading ? 'Saving...' : 'Save'}
+              {isEditing ? <Check size={14} /> : <Plus size={14} />}
+              {loading ? 'Saving...' : isEditing ? 'Update Branch' : 'Save'}
             </button>
           </div>
         </form>

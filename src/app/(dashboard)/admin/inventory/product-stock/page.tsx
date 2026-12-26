@@ -6,7 +6,7 @@ import toast from '@/components/ui/toast';
 import { Loader2, SlidersHorizontal } from 'lucide-react';
 import { DataTable, Column } from '@/components/ui/DataTable';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
-import { BranchSelectorBar, BranchOption } from '@/components/inventory/BranchSelectorBar';
+import type { BranchOption } from '@/components/inventory/BranchSelectorBar';
 import { StockDetailsModal } from '@/components/inventory/StockDetailsModal';
 // Shared with the Readymades Items table (/admin/products) so names and type resolution match exactly
 import { getProductDisplayName, parseMaterialsField as parseProductMaterials } from '@/app/(dashboard)/admin/products/page';
@@ -17,7 +17,7 @@ type StockStatus = 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
 const STATUS_META: Record<StockStatus, { label: string; pill: string; text: string; row: string }> = {
   IN_STOCK: { label: 'In Stock', pill: 'bg-emerald-50 text-emerald-700 border-emerald-200', text: 'text-emerald-600', row: '' },
   LOW_STOCK: { label: 'Low Stock', pill: 'bg-amber-50 text-amber-700 border-amber-200', text: 'text-amber-600', row: 'bg-amber-50/30' },
-  OUT_OF_STOCK: { label: 'Out of Stock', pill: 'bg-rose-50 text-rose-700 border-rose-200', text: 'text-rose-600', row: 'bg-rose-50/30' },
+  OUT_OF_STOCK: { label: 'Out of Stock', pill: 'bg-rose-50 text-rose-700 border-rose-200', text: 'text-rose-600', row: '' },
 };
 
 interface StockRecord {
@@ -360,18 +360,15 @@ export default function ProductStockPage() {
     {
       header: 'ID',
       className: 'whitespace-nowrap',
-      accessor: (p) => <span className="text-xs font-mono font-bold text-zinc-700 whitespace-nowrap">{p.art_number || '—'}</span>,
+      accessor: (p) => <span className="text-xs font-bold text-[#9E1B1D] whitespace-nowrap">{p.art_number || '—'}</span>,
       sortable: true,
       sortValue: (p) => p.art_number || '',
     },
     {
       header: 'Item Name',
       accessor: (p) => (
-        <div>
-          <p className="font-black text-sm tracking-tight text-zinc-900">{getProductDisplayName(p, dresses, genders)}</p>
-          <span className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider">
-            {p.product_types?.name || p.category?.replace('_', ' ') || ''}
-          </span>
+        <div className="min-w-0 max-w-[360px]">
+          <p className="font-bold text-sm tracking-tight text-zinc-900 truncate">{getProductDisplayName(p, dresses, genders)}</p>
         </div>
       ),
       sortable: true,
@@ -440,7 +437,7 @@ export default function ProductStockPage() {
   ];
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-700">
+    <div className="space-y-6 animate-in fade-in duration-700">
 
       {/* Page Header */}
       <div>
@@ -450,23 +447,30 @@ export default function ProductStockPage() {
         </p>
       </div>
 
-      <BranchSelectorBar
-        branches={branches}
-        selectedBranchId={selectedBranchId}
-        onChange={setSelectedBranchId}
-        summaryLabel={`Articles: ${products.length}`}
-      />
-
       <DataTable
         columns={columns}
         data={filteredProducts}
         isLoading={isLoading}
         searchPlaceholder="Search"
         emptyMessage='No readymade stock. Register articles as "Readymade (Trade)" in Products to manage them here.'
+        hidePageSizeDropdown={true}
         rowClassName={(p) => STATUS_META[getStockInfo(p).status].row}
         onRowClick={(p) => setDetailsProduct(p)}
         headerAction={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 flex-wrap xl:flex-nowrap">
+            <FilterDropdown
+              label="Branch"
+              allLabel="All Branches"
+              allValue="all"
+              value={selectedBranchId}
+              onChange={setSelectedBranchId}
+              options={branches.map((b) => ({
+                label: `${b.name}${b.code ? ` (${b.code})` : ''}`,
+                value: String(b.id),
+              }))}
+              maxWidth="max-w-[220px]"
+              searchable={true}
+            />
             <FilterDropdown
               label="Gender"
               allLabel="All Genders"

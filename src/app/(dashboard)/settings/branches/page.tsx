@@ -3,7 +3,7 @@ import { Select } from '@/components/ui/Select';
 
 import React, { useState, useEffect } from 'react';
 import api from '@/lib/api';
-import { Building2, Plus, RefreshCw, Package, Truck, Layers, CheckCircle } from 'lucide-react';
+import { Building2, Plus, RefreshCw, Package, Truck, Layers, CheckCircle, Edit2 } from 'lucide-react';
 import toast from '@/components/ui/toast';
 import { AddBranchModal } from '@/app/(dashboard)/employees/_components/AddBranchModal';
 
@@ -22,6 +22,7 @@ export default function BranchesPage() {
   const [branches, setBranches] = useState<Branch[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
+  const [editingBranch, setEditingBranch] = useState<Branch | null>(null);
   const [showBatchModal, setShowBatchModal] = useState<boolean>(false);
 
   // Purchase batch states
@@ -148,6 +149,7 @@ export default function BranchesPage() {
                 <th className="px-6 py-3 text-center">Address</th>
                 <th className="px-6 py-3 text-center">Contact</th>
                 <th className="px-6 py-3 text-center">Status</th>
+                <th className="px-6 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -172,11 +174,24 @@ export default function BranchesPage() {
                       Active
                     </span>
                   </td>
+                  <td className="px-6 py-4 text-right">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingBranch(b);
+                        setShowAddModal(true);
+                      }}
+                      className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+                      title="Edit Branch"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                    </button>
+                  </td>
                 </tr>
               ))}
               {branches.length === 0 && !loading && (
                 <tr>
-                  <td colSpan={6} className="px-6 py-8 text-center text-slate-400">
+                  <td colSpan={7} className="px-6 py-8 text-center text-slate-400">
                     No branches configured yet. Click "Add Branch" to set up your corporate/factory/branch tiers.
                   </td>
                 </tr>
@@ -186,12 +201,17 @@ export default function BranchesPage() {
         </div>
       </div>
 
-      {/* Shared Add Branch Modal */}
+      {/* Shared Add / Edit Branch Modal */}
       <AddBranchModal 
         isOpen={showAddModal}
-        onClose={() => setShowAddModal(false)}
+        initialBranch={editingBranch}
+        onClose={() => {
+          setShowAddModal(false);
+          setEditingBranch(null);
+        }}
         onSuccess={() => {
           setShowAddModal(false);
+          setEditingBranch(null);
           fetchBranches();
         }}
       />

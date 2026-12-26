@@ -39,7 +39,7 @@ import { QuotationFollowUpModal } from './QuotationList';
 import { CustomerRiskFavBadge } from '@/components/ui/CustomerRiskFavBadge';
 import { RecordAdvancePaymentModal } from './RecordAdvancePaymentModal';
 import { ItemLineAuditModal } from './ItemLineAuditModal';
-import { MessageModal } from '../../operation-team/_components/MessageModal';
+import { MessageModal } from './MessageModal';
 
 interface QuotationDetailsProps {
   selectedQuotation: Quotation;
@@ -49,7 +49,6 @@ interface QuotationDetailsProps {
   onStartEdit?: (q: Quotation) => void;
   onStartRevision?: (q: Quotation) => void;
   onSelectQuotation?: (q: Quotation) => void;
-  onSubmitToOps?: (q: Quotation) => void;
   onSubmitToBm?: (q: Quotation) => void;
   onBmApprove?: (q: Quotation) => void;
   onBmReject?: (q: Quotation) => void;
@@ -82,7 +81,6 @@ export default function QuotationDetails({
   onStartEdit,
   onStartRevision,
   onSelectQuotation,
-  onSubmitToOps,
   onSubmitToBm,
   onBmApprove,
   onBmReject,
@@ -734,8 +732,7 @@ export default function QuotationDetails({
   const isRejected = selectedQuotation.status === 'Rejected';
   const isWithCustomer = selectedQuotation.status === 'Pending Customer Approval';
   const isAwaitingBm = selectedQuotation.status === 'Pending Branch Approval';
-  const isAwaitingOps = selectedQuotation.status === 'Pending Ops Approval';
-  const isApprovalPending = isAwaitingBm || isAwaitingOps;
+  const isApprovalPending = isAwaitingBm;
   const isRevisedSuperseded = selectedQuotation.status === 'Revised';
   const isDraft = selectedQuotation.status === 'Draft' && !isBmRevision;
   const isCustomerApproved = selectedQuotation.status === 'Approved';
@@ -827,7 +824,7 @@ export default function QuotationDetails({
 
             {/* Send Draft / Send Official Proposal to Customer (hidden on superseded/Revised quotes) */}
             {(!readOnly || allowDraftAndLog) && !isRevisedSuperseded && (() => {
-              const sendMode: 'final' | 'draft' = ['BM Approved', 'Ops Approved', 'Pending Customer Approval', 'Approved'].includes(selectedQuotation.status || '') ? 'final' : 'draft';
+              const sendMode: 'final' | 'draft' = ['BM Approved', 'Pending Customer Approval', 'Approved'].includes(selectedQuotation.status || '') ? 'final' : 'draft';
               return (
                 <Button
                   onClick={() => {
@@ -847,7 +844,7 @@ export default function QuotationDetails({
             })()}
 
             {/* Download PDF button (once BM approved, and after) */}
-            {(['BM Approved', 'Ops Approved', 'Pending Customer Approval'].includes(selectedQuotation.status || '') || isCustomerApproved) && (
+            {(['BM Approved', 'Pending Customer Approval'].includes(selectedQuotation.status || '') || isCustomerApproved) && (
               <Button
                 onClick={() => handleDownloadPDF(selectedQuotation)}
                 className="flex items-center gap-1.5 bg-white hover:bg-[#FFF1F1] text-[#C82A2B] border border-[#C82A2B]/30 rounded-xl py-2 px-3.5 text-xs font-black uppercase tracking-widest shadow-xs h-9 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
@@ -914,12 +911,8 @@ export default function QuotationDetails({
                 ? 'bg-rose-50 text-rose-700 border-rose-200'
                 : isAwaitingBm
                 ? 'bg-amber-50 text-amber-800 border-amber-300'
-                : isAwaitingOps
-                ? 'bg-orange-50 text-orange-800 border-orange-300'
                 : isBmRevision
                 ? 'bg-rose-50 text-rose-700 border-rose-200'
-                : selectedQuotation.status === 'Ops Approved'
-                ? 'bg-sky-50 text-sky-700 border-sky-200'
                 : selectedQuotation.status === 'Pending Customer Approval'
                 ? 'bg-violet-50 text-violet-700 border-violet-200'
                 : 'bg-zinc-100 text-zinc-700 border-zinc-200'
@@ -944,13 +937,8 @@ export default function QuotationDetails({
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0" />
                   <span>Waiting for BM</span>
                 </>
-              ) : isAwaitingOps ? (
-                <>
-                  <span className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse shrink-0" />
-                  <span>Waiting for Ops</span>
-                </>
               ) : isBmRevision ? (
-                selectedQuotation.metrics_summary?.returned_by === 'ops' ? 'Returned by Ops' : 'Returned by BM'
+                'Returned by BM'
               ) : selectedQuotation.status === 'Pending Customer Approval' ? (
                 'With Customer'
               ) : (

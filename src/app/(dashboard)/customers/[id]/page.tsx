@@ -4510,12 +4510,6 @@ function OrganizationDetailsPageContent() {
                       } else if (q.status === 'BM Approved') {
                         label = 'BM Approved';
                         cls = 'bg-indigo-50 text-indigo-700 border-indigo-200';
-                      } else if (q.status === 'Pending Ops Approval') {
-                        label = 'Waiting for Ops';
-                        cls = 'bg-orange-50 text-orange-800 border-orange-300';
-                      } else if (q.status === 'Ops Approved') {
-                        label = 'Ops Approved';
-                        cls = 'bg-sky-50 text-sky-700 border-sky-200';
                       } else if (q.status === 'Pending Customer Approval' || q.status === 'Sent') {
                         label = 'With Customer';
                         cls = 'bg-violet-50 text-violet-700 border-violet-200';
@@ -8067,11 +8061,9 @@ function OrganizationDetailsPageContent() {
                     <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20 text-white">
                       {selectedQuoteForModal.status === 'Pending Branch Approval'
                         ? 'Waiting for BM'
-                        : selectedQuoteForModal.status === 'Pending Ops Approval'
-                          ? 'Waiting for Ops'
-                          : selectedQuoteForModal.status === 'Pending Customer Approval'
-                            ? 'With Customer'
-                            : (selectedQuoteForModal.status || 'Draft')}
+                        : selectedQuoteForModal.status === 'Pending Customer Approval'
+                          ? 'With Customer'
+                          : (selectedQuoteForModal.status || 'Draft')}
                     </span>
                   </div>
                   <p className="text-xs text-white/80 font-medium mt-0.5">

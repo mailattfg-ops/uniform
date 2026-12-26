@@ -78,6 +78,7 @@ export default function BranchOutletsPage() {
 
   // Modals
   const [showAddBranchModal, setShowAddBranchModal] = useState(false);
+  const [editingBranch, setEditingBranch] = useState<Branch | null>(null);
   const [showUserModal, setShowUserModal] = useState(false);
   const [selectedBranch, setSelectedBranch] = useState<Branch | null>(null);
   const [selectedEmpForHistory, setSelectedEmpForHistory] = useState<any | null>(null);
@@ -552,9 +553,24 @@ export default function BranchOutletsPage() {
                       </span>
                       <h3 className="text-lg font-black text-zinc-900 mt-2 leading-tight">{branch.name}</h3>
                     </div>
-                    <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border shrink-0 ${getTierBadge(branch.tier)}`}>
-                      {getTierIcon(branch.tier)} {branch.tier}
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border ${getTierBadge(branch.tier)}`}>
+                        {getTierIcon(branch.tier)} {branch.tier}
+                      </span>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingBranch(branch);
+                            setShowAddBranchModal(true);
+                          }}
+                          className="p-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-500 hover:text-zinc-900 transition-colors cursor-pointer"
+                          title="Edit Branch"
+                        >
+                          <Edit2 size={13} />
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {/* Branch Contact Information */}
@@ -910,12 +926,17 @@ export default function BranchOutletsPage() {
         </div>
       </div>
 
-      {/* Shared Add Branch Modal (Identical to Staff Management) */}
+      {/* Shared Add / Edit Branch Modal */}
       <AddBranchModal 
         isOpen={showAddBranchModal}
-        onClose={() => setShowAddBranchModal(false)}
+        initialBranch={editingBranch}
+        onClose={() => {
+          setShowAddBranchModal(false);
+          setEditingBranch(null);
+        }}
         onSuccess={() => {
           setShowAddBranchModal(false);
+          setEditingBranch(null);
           fetchData();
         }}
       />

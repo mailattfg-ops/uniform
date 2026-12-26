@@ -33,7 +33,6 @@ const ROUTE_PERMISSIONS: { prefix: string; permissions: string[] }[] = [
   { prefix: '/factory', permissions: ['manage_system', 'factory_po_handler', 'factory_floor'] },
 
   // Marketing, Quotes & Order Placement
-  { prefix: '/marketing/operation-team', permissions: ['approve_quotations_ops', 'approve_hq_deals', 'manage_system'] },
   { prefix: '/marketing/order-placement', permissions: ['view_orders', 'manage_orders', 'corporate_approver', 'submit_quotations_ops', 'approve_hq_deals', 'manage_system'] },
   { prefix: '/marketing/quotations', permissions: ['manage_quotations', 'branch_sales', 'view_quotations'] },
   { prefix: '/marketing/initial-payment', permissions: ['manage_payments', 'manage_invoices', 'manage_system'] },

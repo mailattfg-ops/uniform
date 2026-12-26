@@ -1197,6 +1197,13 @@ export default function TrimsCatalogPage() {
                         name: selectedTrimForDetails.name,
                         code: selectedTrimForDetails.code,
                         subtitle: selectedTrimForDetails.uom || undefined,
+                        category: selectedTrimForDetails.category?.name || undefined,
+                        brand: selectedTrimForDetails.brand_name || undefined,
+                        shade: selectedTrimForDetails.color || undefined,
+                        size: selectedTrimForDetails.size || undefined,
+                        hsn_code: (selectedTrimForDetails as any).hsn_code || undefined,
+                        rate: selectedTrimForDetails.unit_price || undefined,
+                        uom: selectedTrimForDetails.uom || undefined,
                       })
                     }
                     className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm transition cursor-pointer"

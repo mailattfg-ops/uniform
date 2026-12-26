@@ -8,14 +8,14 @@ import { Loader2, SlidersHorizontal, X, Calendar } from 'lucide-react';
 import { DataTable, Column } from '@/components/ui/DataTable';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
 import { formatFabricDisplayName } from '@/lib/fabricFormatter';
-import { BranchSelectorBar, BranchOption } from '@/components/inventory/BranchSelectorBar';
+import type { BranchOption } from '@/components/inventory/BranchSelectorBar';
 import { StockDetailsModal } from '@/components/inventory/StockDetailsModal';
 
 type StockStatus = 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
 const STATUS_META: Record<StockStatus, { label: string; pill: string; text: string; row: string; bar: string }> = {
   IN_STOCK: { label: 'In Stock', pill: 'bg-emerald-50 text-emerald-700 border-emerald-200', text: 'text-emerald-600', row: '', bar: 'bg-emerald-500' },
   LOW_STOCK: { label: 'Low Stock', pill: 'bg-amber-50 text-amber-700 border-amber-200', text: 'text-amber-600', row: 'bg-amber-50/30', bar: 'bg-amber-500' },
-  OUT_OF_STOCK: { label: 'Out of Stock', pill: 'bg-rose-50 text-rose-700 border-rose-200', text: 'text-rose-600', row: 'bg-rose-50/30', bar: 'bg-rose-500' },
+  OUT_OF_STOCK: { label: 'Out of Stock', pill: 'bg-rose-50 text-rose-700 border-rose-200', text: 'text-rose-600', row: '', bar: 'bg-rose-500' },
 };
 
 interface Fabric {
@@ -47,12 +47,11 @@ export default function FabricStockPage() {
 
   // Fabric catalog filters (same as the Fabrics Items table)
   const [garmentCategoryFilter, setGarmentCategoryFilter] = useState<string>('ALL');
-  const [brandTypeFilter, setBrandTypeFilter] = useState<string>('ALL');
   const [brandFilter, setBrandFilter] = useState<string>('ALL');
   const [qualityFilter, setQualityFilter] = useState<string>('ALL');
   const [shadeFilter, setShadeFilter] = useState<string>('ALL');
   const [widthFilter, setWidthFilter] = useState<string>('ALL');
-  
+
   // Modal states
   const [selectedFabric, setSelectedFabric] = useState<Fabric | null>(null);
   const [detailsFabric, setDetailsFabric] = useState<Fabric | null>(null);
@@ -139,7 +138,7 @@ export default function FabricStockPage() {
     setIsSubmitting(true);
     const targetName = selectedFabric.name;
     const loadingToast = toast.loading(`Updating stock for ${targetName}...`);
-    
+
     try {
       let finalDelta = physicalDelta;
       let updatedDesc = selectedFabric.description;
@@ -198,7 +197,7 @@ export default function FabricStockPage() {
       // 2. Put to update fabric to persist the batch metadata in the description column
       const currentGlobalQty = Number(selectedFabric.global_quantity ?? selectedFabric.quantity) || 0;
       const newTotalQty = Math.max(0, currentGlobalQty + finalDelta);
-      
+
       await api.put(`/inventory/fabrics/${selectedFabric.id}`, {
         code: selectedFabric.code,
         name: selectedFabric.name,
@@ -251,13 +250,6 @@ export default function FabricStockPage() {
     return [...ordered, ...extra.sort()];
   }, [fabrics, productTypes]);
 
-  const uniqueBrandTypes = React.useMemo(() => {
-    const set = new Set<string>();
-    ['Branded', 'Semi-Branded', 'Non-Branded'].forEach(b => set.add(b));
-    fabrics.forEach(f => { if (f.brand_type) set.add(f.brand_type); });
-    return Array.from(set).sort();
-  }, [fabrics]);
-
   const uniqueBrands = React.useMemo(() => (Array.from(new Set(fabrics.map(f => f.brand_name).filter(Boolean))) as string[]).sort(), [fabrics]);
   const uniqueQualities = React.useMemo(() => (Array.from(new Set(fabrics.map(f => f.quality).filter(Boolean))) as string[]).sort(), [fabrics]);
   const uniqueShades = React.useMemo(() => (Array.from(new Set(fabrics.map(f => f.shade).filter(Boolean))) as string[]).sort(), [fabrics]);
@@ -265,15 +257,14 @@ export default function FabricStockPage() {
 
   const catalogFilteredFabrics = React.useMemo(() => fabrics.filter(f => {
     if (garmentCategoryFilter !== 'ALL' && (f.garment_category || '').toLowerCase() !== garmentCategoryFilter.toLowerCase()) return false;
-    if (brandTypeFilter !== 'ALL' && (f.brand_type || '').toLowerCase() !== brandTypeFilter.toLowerCase()) return false;
     if (brandFilter !== 'ALL' && (f.brand_name || '').toLowerCase() !== brandFilter.toLowerCase()) return false;
     if (qualityFilter !== 'ALL' && (f.quality || '').toLowerCase() !== qualityFilter.toLowerCase()) return false;
     if (shadeFilter !== 'ALL' && (f.shade || '').toLowerCase() !== shadeFilter.toLowerCase()) return false;
     if (widthFilter !== 'ALL' && String(f.width || '') !== String(widthFilter)) return false;
     return true;
-  }), [fabrics, garmentCategoryFilter, brandTypeFilter, brandFilter, qualityFilter, shadeFilter, widthFilter]);
+  }), [fabrics, garmentCategoryFilter, brandFilter, qualityFilter, shadeFilter, widthFilter]);
 
-  const isCatalogFiltered = garmentCategoryFilter !== 'ALL' || brandTypeFilter !== 'ALL' || brandFilter !== 'ALL' || qualityFilter !== 'ALL' || shadeFilter !== 'ALL' || widthFilter !== 'ALL';
+  const isCatalogFiltered = selectedBranchId !== 'all' || garmentCategoryFilter !== 'ALL' || brandFilter !== 'ALL' || qualityFilter !== 'ALL' || shadeFilter !== 'ALL' || widthFilter !== 'ALL';
 
   const statusCounts = React.useMemo(() => {
     const c = { IN_STOCK: 0, LOW_STOCK: 0, OUT_OF_STOCK: 0 };
@@ -289,7 +280,7 @@ export default function FabricStockPage() {
   const columns: Column<Fabric>[] = [
     {
       header: 'ID',
-      accessor: (f) => <span className="font-mono text-xs font-bold text-zinc-500 whitespace-nowrap">{f.code || '—'}</span>,
+      accessor: (f) => <span className="text-xs font-bold text-[#9E1B1D] whitespace-nowrap">{f.code || '—'}</span>,
       sortable: true,
       sortValue: (f) => f.code || '',
     },
@@ -300,18 +291,6 @@ export default function FabricStockPage() {
         return (
           <div className="min-w-0 max-w-[360px]" title={displayName}>
             <p className="font-bold text-sm text-zinc-900 truncate">{displayName}</p>
-            <div className="flex items-center gap-2 mt-0.5 min-w-0">
-              {f.brand_name && (
-                <span className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider truncate">
-                  {f.brand_name} {f.quality ? `• ${f.quality}` : ''}
-                </span>
-              )}
-              {f.shade && (
-                <span className="text-[10px] font-bold text-[#9E1B1D] bg-[#FFF1F1] px-1.5 py-0.5 rounded whitespace-nowrap">
-                  Shade: {f.shade}
-                </span>
-              )}
-            </div>
           </div>
         );
       },
@@ -358,22 +337,15 @@ export default function FabricStockPage() {
   ];
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-700">
+    <div className="space-y-6 animate-in fade-in duration-700">
 
       {/* Page Header */}
       <div>
-        <h1 className="text-4xl font-black italic tracking-tighter text-zinc-900">Fabric Stock Ledger</h1>
+        <h1 className="text-4xl font-black italic tracking-tighter text-zinc-900">Fabric Stock</h1>
         <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#9E1B1D] mt-1">
           Linear meter roll quantities, color shades & automated PO threshold levels
         </p>
       </div>
-
-      <BranchSelectorBar
-        branches={branches}
-        selectedBranchId={selectedBranchId}
-        onChange={setSelectedBranchId}
-        summaryLabel={`Total: ${fabrics.reduce((s, f) => s + (Number(f.quantity) || 0), 0).toFixed(2)} m`}
-      />
 
       <DataTable
         columns={columns}
@@ -381,10 +353,24 @@ export default function FabricStockPage() {
         isLoading={isLoading}
         searchPlaceholder="Search"
         emptyMessage="No matching fabric records found"
+        hidePageSizeDropdown={true}
         rowClassName={(f) => STATUS_META[getStockInfo(f).status].row}
         onRowClick={(f) => setDetailsFabric(f)}
         headerAction={
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 flex-wrap xl:flex-nowrap">
+            <FilterDropdown
+              label="Branch"
+              allLabel="All Branches"
+              allValue="all"
+              value={selectedBranchId}
+              onChange={setSelectedBranchId}
+              options={branches.map((b) => ({
+                label: `${b.name}${b.code ? ` (${b.code})` : ''}`,
+                value: String(b.id),
+              }))}
+              maxWidth="max-w-[220px]"
+              searchable={true}
+            />
             <FilterDropdown
               label="Fabric Type"
               allLabel="All Fabric Types"
@@ -393,14 +379,6 @@ export default function FabricStockPage() {
               options={uniqueGarmentCategories}
               maxWidth="max-w-[210px]"
               searchable={true}
-            />
-            <FilterDropdown
-              label="Brand Type"
-              allLabel="All Brand Types"
-              value={brandTypeFilter}
-              onChange={setBrandTypeFilter}
-              options={uniqueBrandTypes}
-              maxWidth="max-w-[190px]"
             />
             <FilterDropdown
               label="Brand"
@@ -454,8 +432,8 @@ export default function FabricStockPage() {
               <button
                 type="button"
                 onClick={() => {
+                  setSelectedBranchId('all');
                   setGarmentCategoryFilter('ALL');
-                  setBrandTypeFilter('ALL');
                   setBrandFilter('ALL');
                   setQualityFilter('ALL');
                   setShadeFilter('ALL');
@@ -483,13 +461,13 @@ export default function FabricStockPage() {
       {/* Adjust Stock & Threshold Modal */}
       {isAdjustModalOpen && selectedFabric && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
-          <div 
+          <div
             className="w-full max-w-2xl bg-white rounded-[3rem] p-8 border border-zinc-200/80 shadow-2xl relative overflow-hidden animate-in slide-in-from-bottom-8 duration-500 flex flex-col max-h-[90vh]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header decor */}
             <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-[#801416] via-[#C82A2B] to-[#9E1B1D]" />
-            
+
             <div className="flex items-center gap-3 border-b border-zinc-100 pb-5 mt-2 shrink-0">
               <div className="w-12 h-12 bg-zinc-900 rounded-2xl flex items-center justify-center text-white border border-zinc-800">
                 <SlidersHorizontal size={20} />
@@ -515,42 +493,39 @@ export default function FabricStockPage() {
               <button
                 type="button"
                 onClick={() => setModalTab('BATCH_LEDGER')}
-                className={`py-2 px-1 rounded-xl text-center text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap ${
-                  modalTab === 'BATCH_LEDGER' 
-                    ? 'bg-[#C82A2B] text-white shadow' 
-                    : 'text-zinc-550 hover:bg-zinc-100'
-                }`}
+                className={`py-2 px-1 rounded-xl text-center text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap ${modalTab === 'BATCH_LEDGER'
+                  ? 'bg-[#C82A2B] text-white shadow'
+                  : 'text-zinc-550 hover:bg-zinc-100'
+                  }`}
               >
                 Batch Ledger
               </button>
               <button
                 type="button"
                 onClick={() => setModalTab('ADD_BATCH')}
-                className={`py-2 px-1 rounded-xl text-center text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap ${
-                  modalTab === 'ADD_BATCH' 
-                    ? 'bg-[#C82A2B] text-white shadow' 
-                    : 'text-zinc-550 hover:bg-zinc-100'
-                }`}
+                className={`py-2 px-1 rounded-xl text-center text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap ${modalTab === 'ADD_BATCH'
+                  ? 'bg-[#C82A2B] text-white shadow'
+                  : 'text-zinc-550 hover:bg-zinc-100'
+                  }`}
               >
                 Add Batch Entry
               </button>
               <button
                 type="button"
                 onClick={() => setModalTab('THRESHOLD')}
-                className={`py-2 px-1 rounded-xl text-center text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap ${
-                  modalTab === 'THRESHOLD' 
-                    ? 'bg-[#C82A2B] text-white shadow' 
-                    : 'text-zinc-550 hover:bg-zinc-100'
-                }`}
+                className={`py-2 px-1 rounded-xl text-center text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap ${modalTab === 'THRESHOLD'
+                  ? 'bg-[#C82A2B] text-white shadow'
+                  : 'text-zinc-550 hover:bg-zinc-100'
+                  }`}
               >
                 Threshold Limit
               </button>
             </div>
 
             <form onSubmit={handleAdjustSubmit} className="mt-5 flex-1 overflow-y-auto pr-1 flex flex-col justify-between space-y-6">
-              
+
               <div className="flex-1 space-y-5">
-                
+
                 {/* 1. BATCH LEDGER TAB */}
                 {modalTab === 'BATCH_LEDGER' && (() => {
                   const savedBatches = parseFabricBatches(selectedFabric.description);
@@ -583,11 +558,10 @@ export default function FabricStockPage() {
                                   </p>
                                 </div>
                                 <div className="text-right">
-                                  <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded ${
-                                    batch.transaction_type === 'REPLENISH' 
-                                      ? 'bg-emerald-50 text-emerald-600 border border-emerald-150' 
-                                      : 'bg-red-50 text-red-600 border border-red-150'
-                                  }`}>
+                                  <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded ${batch.transaction_type === 'REPLENISH'
+                                    ? 'bg-emerald-50 text-emerald-600 border border-emerald-150'
+                                    : 'bg-red-50 text-red-600 border border-red-150'
+                                    }`}>
                                     {batch.transaction_type === 'REPLENISH' ? `+${batch.total_quantity} m` : `-${batch.total_quantity} m`}
                                   </span>
                                   <p className="text-[8px] text-zinc-400 font-black uppercase tracking-widest mt-1">
@@ -633,7 +607,7 @@ export default function FabricStockPage() {
                           className="w-full h-11 px-3 bg-white border border-zinc-200/80 rounded-xl font-bold text-xs outline-none focus:ring-2 focus:border-[#C82A2B] focus:ring-4 focus:ring-[#C82A2B]/10"
                         />
                       </div>
-                      
+
                       {/* Batch total summary */}
                       <div className="space-y-1.5">
                         <label className="text-[8px] font-black uppercase tracking-widest text-zinc-400">Calculated Batch Quantity</label>
@@ -651,22 +625,20 @@ export default function FabricStockPage() {
                       <button
                         type="button"
                         onClick={() => setLumpTransactionType('REPLENISH')}
-                        className={`flex-1 py-2 text-xs font-black uppercase rounded-xl border tracking-wide transition-all ${
-                          lumpTransactionType === 'REPLENISH'
-                            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 font-black'
-                            : 'bg-zinc-50 border-zinc-200 text-zinc-400'
-                        }`}
+                        className={`flex-1 py-2 text-xs font-black uppercase rounded-xl border tracking-wide transition-all ${lumpTransactionType === 'REPLENISH'
+                          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 font-black'
+                          : 'bg-zinc-50 border-zinc-200 text-zinc-400'
+                          }`}
                       >
                         Replenish (+)
                       </button>
                       <button
                         type="button"
                         onClick={() => setLumpTransactionType('CONSUME')}
-                        className={`flex-1 py-2 text-xs font-black uppercase rounded-xl border tracking-wide transition-all ${
-                          lumpTransactionType === 'CONSUME'
-                            ? 'bg-red-500/10 border-red-500/30 text-red-600 font-black'
-                            : 'bg-zinc-50 border-zinc-200 text-zinc-400'
-                        }`}
+                        className={`flex-1 py-2 text-xs font-black uppercase rounded-xl border tracking-wide transition-all ${lumpTransactionType === 'CONSUME'
+                          ? 'bg-red-500/10 border-red-500/30 text-red-600 font-black'
+                          : 'bg-zinc-50 border-zinc-200 text-zinc-400'
+                          }`}
                       >
                         Consume (-)
                       </button>

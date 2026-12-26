@@ -13,7 +13,7 @@ import { formatQuantity } from '@/lib/formatters';
 import { parseImageGallery } from '@/components/ui/ZoomableImageLightbox';
 import { DataTable, Column } from '@/components/ui/DataTable';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
-import { BranchSelectorBar, BranchOption } from '@/components/inventory/BranchSelectorBar';
+import type { BranchOption } from '@/components/inventory/BranchSelectorBar';
 import { StockDetailsModal } from '@/components/inventory/StockDetailsModal';
 
 interface TrimCategory {
@@ -95,7 +95,7 @@ type StockStatus = 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
 const STATUS_META: Record<StockStatus, { label: string; pill: string; text: string; row: string }> = {
   IN_STOCK: { label: 'In Stock', pill: 'bg-emerald-50 text-emerald-700 border-emerald-200', text: 'text-emerald-600', row: '' },
   LOW_STOCK: { label: 'Low Stock', pill: 'bg-amber-50 text-amber-700 border-amber-200', text: 'text-amber-600', row: 'bg-amber-50/30' },
-  OUT_OF_STOCK: { label: 'Out of Stock', pill: 'bg-rose-50 text-rose-700 border-rose-200', text: 'text-rose-600', row: 'bg-rose-50/30' },
+  OUT_OF_STOCK: { label: 'Out of Stock', pill: 'bg-rose-50 text-rose-700 border-rose-200', text: 'text-rose-600', row: '' },
 };
 
 // Trims, buttons and threads come from separate tables, so their ids can collide;
@@ -406,7 +406,7 @@ export default function TrimsStockPage() {
   const columns: Column<TrimRow>[] = [
     {
       header: 'ID',
-      accessor: (r) => <span className="font-mono text-xs font-black text-[#9E1B1D] whitespace-nowrap">{r.code || '—'}</span>,
+      accessor: (r) => <span className="text-xs font-bold text-[#9E1B1D] whitespace-nowrap">{r.code || '—'}</span>,
       sortable: true,
       sortValue: (r) => r.code,
     },
@@ -458,22 +458,15 @@ export default function TrimsStockPage() {
   ];
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-700">
+    <div className="space-y-6 animate-in fade-in duration-700">
 
       {/* Page Header */}
       <div>
-        <h1 className="text-4xl font-black italic tracking-tighter text-zinc-900">Trims Stock Ledger</h1>
+        <h1 className="text-4xl font-black italic tracking-tighter text-zinc-900">Trims Stock</h1>
         <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#9E1B1D] mt-1">
           Thread cones, buttons, zippers, labels & finishing trim stock balances
         </p>
       </div>
-
-      <BranchSelectorBar
-        branches={branches}
-        selectedBranchId={selectedBranchId}
-        onChange={setSelectedBranchId}
-        summaryLabel={`Items: ${trims.length}`}
-      />
 
       <DataTable
         columns={columns}
@@ -481,10 +474,24 @@ export default function TrimsStockPage() {
         isLoading={isLoading}
         searchPlaceholder="Search"
         emptyMessage="No trim stock records found. Try adjusting the search term or filters."
+        hidePageSizeDropdown={true}
         rowClassName={(r) => STATUS_META[getStatus(r.item)].row}
         onRowClick={(r) => setDetailsTrim(r.item)}
         headerAction={
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 flex-wrap xl:flex-nowrap">
+            <FilterDropdown
+              label="Branch"
+              allLabel="All Branches"
+              allValue="all"
+              value={selectedBranchId}
+              onChange={setSelectedBranchId}
+              options={branches.map((b) => ({
+                label: `${b.name}${b.code ? ` (${b.code})` : ''}`,
+                value: String(b.id),
+              }))}
+              maxWidth="max-w-[220px]"
+              searchable={true}
+            />
             {/* Category Filter */}
             <FilterDropdown
               label="Category"
@@ -623,11 +630,10 @@ export default function TrimsStockPage() {
                   <button
                     type="button"
                     onClick={() => setAdjustmentAction('REPLENISH')}
-                    className={`py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                      adjustmentAction === 'REPLENISH'
-                        ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/20'
-                        : 'text-zinc-500 hover:text-zinc-800'
-                    }`}
+                    className={`py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer ${adjustmentAction === 'REPLENISH'
+                      ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/20'
+                      : 'text-zinc-500 hover:text-zinc-800'
+                      }`}
                   >
                     <Plus size={14} strokeWidth={3} />
                     Replenish (Add)
@@ -636,11 +642,10 @@ export default function TrimsStockPage() {
                   <button
                     type="button"
                     onClick={() => setAdjustmentAction('CONSUME')}
-                    className={`py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                      adjustmentAction === 'CONSUME'
-                        ? 'bg-rose-500 text-white shadow-md shadow-rose-500/20'
-                        : 'text-zinc-500 hover:text-zinc-800'
-                    }`}
+                    className={`py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer ${adjustmentAction === 'CONSUME'
+                      ? 'bg-rose-500 text-white shadow-md shadow-rose-500/20'
+                      : 'text-zinc-500 hover:text-zinc-800'
+                      }`}
                   >
                     <Minus size={14} strokeWidth={3} />
                     Consume (Deduct)

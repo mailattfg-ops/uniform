@@ -948,16 +948,25 @@ export default function InvoicesPage() {
             {
               header: 'Type',
               sortValue: (inv) =>
-                inv.sale_type === 'bulk' || inv.order_no || inv.orders?.order_no ? 'Bulk Order' : 'Counter Sale',
+                inv.sale_type === 'stock_transfer'
+                  ? 'Stock Transfer'
+                  : inv.sale_type === 'bulk' || inv.order_no || inv.orders?.order_no
+                    ? 'Bulk Order'
+                    : 'Counter Sale',
               accessor: (inv) => {
+                const isTransfer = inv.sale_type === 'stock_transfer';
                 const isBulk = inv.sale_type === 'bulk' || inv.order_no || inv.orders?.order_no;
                 return (
                   <span
                     className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                      isBulk ? 'bg-purple-100 text-purple-900' : 'bg-emerald-100 text-emerald-900'
+                      isTransfer
+                        ? 'bg-indigo-100 text-indigo-900'
+                        : isBulk
+                          ? 'bg-purple-100 text-purple-900'
+                          : 'bg-emerald-100 text-emerald-900'
                     }`}
                   >
-                    {isBulk ? 'Bulk Order' : 'Counter Sale'}
+                    {isTransfer ? 'Stock Transfer' : isBulk ? 'Bulk Order' : 'Counter Sale'}
                   </span>
                 );
               },
