@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import api from '@/lib/api';
 import toast from '@/components/ui/toast';
 import { formatCurrency } from '@/lib/formatters';
+import { getCurrentUserMeta } from '@/lib/branchPricing';
 import {
   ScanBarcode,
   QrCode,
@@ -30,6 +31,10 @@ function ScanLookupContent() {
   const [detailsItem, setDetailsItem] = useState<any | null>(null);
   const [detailsItemType, setDetailsItemType] = useState<StockDetailItemType>('fabric');
   const [loadingDetails, setLoadingDetails] = useState(false);
+  const userBranchId = React.useMemo(() => {
+    const meta = getCurrentUserMeta();
+    return meta?.branchId ? Number(meta.branchId) : null;
+  }, []);
 
   const handleOpenCompleteStockDetails = async (source: {
     item_type?: string;
@@ -91,7 +96,12 @@ function ScanLookupContent() {
   const runLookup = useCallback(async (params: { code?: string; type?: string; id?: string; batch_id?: string }) => {
     setLoading(true);
     try {
-      const res = await api.get('/inventory/lookup', { params });
+      const res = await api.get('/inventory/lookup', {
+        params: {
+          ...params,
+          ...(userBranchId ? { viewer_branch_id: userBranchId } : {}),
+        },
+      });
       setResult(res.data);
       if (!res.data?.found) {
         toast.error('No matching stock barcode or display item found.');
@@ -409,27 +419,27 @@ function ScanLookupContent() {
                 <p className="text-xs text-slate-400 italic">No branch-level stock recorded yet.</p>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  {(result.branch_stock || []).map((bs: any, idx: number) => (
-                    <div key={idx} className="p-3 rounded-xl border border-slate-200 space-y-1 text-xs">
-                      <div className="flex justify-between items-center">
-                        <span className="font-bold text-slate-800">
-                          {bs.branches?.name || `Branch #${bs.branch_id}`}
-                          {bs.size ? ` (${bs.size})` : ''}
-                        </span>
-                        <span className="font-mono font-black text-[#C82A2B]">{bs.open_qty ?? bs.quantity ?? 0}</span>
-                      </div>
-                      {(Number(bs.reserved_qty || 0) > 0 || Number(bs.committed_qty || 0) > 0) && (
-                        <div className="flex items-center gap-2 text-[10px] font-semibold">
-                          {Number(bs.reserved_qty || 0) > 0 && (
-                            <span className="text-amber-700">Reserved: {bs.reserved_qty}</span>
-                          )}
-                          {Number(bs.committed_qty || 0) > 0 && (
-                            <span className="text-indigo-700">Committed: {bs.committed_qty}</span>
-                          )}
+                  {(result.branch_stock || []).map((bs: any, idx: number) => {
+                    const showOwnReserved = Boolean(
+                      userBranchId && Number(bs.branch_id) === Number(userBranchId) && Number(bs.reserved_qty || 0) > 0
+                    );
+                    return (
+                      <div key={idx} className="p-3 rounded-xl border border-slate-200 space-y-1 text-xs">
+                        <div className="flex justify-between items-center">
+                          <span className="font-bold text-slate-800">
+                            {bs.branches?.name || `Branch #${bs.branch_id}`}
+                            {bs.size ? ` (${bs.size})` : ''}
+                          </span>
+                          <span className="font-mono font-black text-[#C82A2B]">{bs.open_qty ?? bs.quantity ?? 0}</span>
                         </div>
-                      )}
-                    </div>
-                  ))}
+                        {showOwnReserved && (
+                          <div className="flex items-center gap-2 text-[10px] font-semibold">
+                            <span className="text-amber-700">Reserved: {bs.reserved_qty}</span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -477,6 +487,8 @@ function ScanLookupContent() {
         itemType={detailsItemType}
         item={detailsItem}
         selectedBranchId="all"
+        hideCommitted={true}
+        reservedBranchId={userBranchId}
       />
     </div>
   );
