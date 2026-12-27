@@ -61,8 +61,10 @@ import {
   MoreVertical,
   MoreHorizontal,
   ShieldAlert,
-  Loader2
+  Loader2,
+  Scissors
 } from 'lucide-react';
+import { SetFabricCalculatorModal, SetFabricDraftEditable } from '@/app/(dashboard)/marketing/quotations/_components/wizard/SetFabricCalculatorModal';
 import { useArtGenders, matchesGenderValue, matchesHubGender } from '@/lib/artGenders';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
 import { DynamicForm, FormField } from '@/components/ui/DynamicForm';
@@ -810,6 +812,113 @@ function OrganizationDetailsPageContent() {
   const [deptExpectedCount, setDeptExpectedCount] = useState<string>('');
   const [deptExpectedGenderCounts, setDeptExpectedGenderCounts] = useState<Record<string, string>>({});
   const [deptSelectedGenders, setDeptSelectedGenders] = useState<string[]>([]);
+  const [savingDeptInlineId, setSavingDeptInlineId] = useState<string | null>(null);
+  const [deptSetFabricDrafts, setDeptSetFabricDrafts] = useState<SetFabricDraftEditable[]>([]);
+  const [isSetFabricModalOpen, setIsSetFabricModalOpen] = useState(false);
+  const [editingSetFabricDraft, setEditingSetFabricDraft] = useState<SetFabricDraftEditable | null>(null);
+
+  const fetchDeptSetFabricDrafts = useCallback(async () => {
+    if (!orgId) return;
+    try {
+      const res = await api.get('/set-fabric-drafts', {
+        params: { organization_id: orgId, status: 'Draft' },
+      });
+      setDeptSetFabricDrafts(Array.isArray(res.data) ? res.data : []);
+    } catch {
+      // non-fatal
+    }
+  }, [orgId]);
+
+  useEffect(() => {
+    fetchDeptSetFabricDrafts();
+  }, [fetchDeptSetFabricDrafts]);
+
+  const handleDeleteSetFabricDraft = async (draftId: number) => {
+    try {
+      await api.delete(`/set-fabric-drafts/${draftId}`);
+      toast.success('Set Fabric Draft deleted');
+      fetchDeptSetFabricDrafts();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || 'Failed to delete draft');
+    }
+  };
+
+  const deptGenderColumns = useMemo(() => {
+    const preferredOrder = ['Boys', 'Girls', 'Men', 'Women', 'Unisex'];
+    const found = new Set<string>();
+    (departments || []).forEach((d: any) => {
+      if (d?.expected_gender_counts && typeof d.expected_gender_counts === 'object') {
+        Object.keys(d.expected_gender_counts).forEach((k) => {
+          const clean = String(k || '').trim();
+          if (clean) found.add(clean);
+        });
+      }
+    });
+    if (found.size === 0) return ['Boys', 'Girls'];
+    return Array.from(found).sort((a, b) => {
+      const ia = preferredOrder.findIndex((p) => p.toLowerCase() === a.toLowerCase());
+      const ib = preferredOrder.findIndex((p) => p.toLowerCase() === b.toLowerCase());
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.localeCompare(b);
+    });
+  }, [departments]);
+
+  const handleInlineDeptGenderChange = (deptId: any, genderKey: string, rawVal: string) => {
+    const num = Math.max(0, parseInt(rawVal || '0', 10) || 0);
+    setDepartments((prev) =>
+      prev.map((d: any) => {
+        if (String(d.id) !== String(deptId)) return d;
+        const currentCounts =
+          d.expected_gender_counts && typeof d.expected_gender_counts === 'object'
+            ? { ...d.expected_gender_counts }
+            : {};
+        currentCounts[genderKey] = num;
+        const newTotal = Object.values(currentCounts).reduce(
+          (sum: number, v: any) => sum + Math.max(0, Number(v || 0)),
+          0
+        );
+        return {
+          ...d,
+          expected_gender_counts: currentCounts,
+          expected_count: newTotal,
+        };
+      })
+    );
+  };
+
+  const handleSaveInlineDeptCounts = async (dept: any) => {
+    if (!dept?.id || String(dept.id) === 'main') return;
+    const rawCounts =
+      dept.expected_gender_counts && typeof dept.expected_gender_counts === 'object'
+        ? dept.expected_gender_counts
+        : {};
+    const sanitizedCounts: Record<string, number> = {};
+    let genderSum = 0;
+    Object.entries(rawCounts).forEach(([k, v]) => {
+      const key = String(k || '').trim();
+      if (!key) return;
+      const n = Math.max(0, parseInt(String(v || '0'), 10) || 0);
+      sanitizedCounts[key] = n;
+      genderSum += n;
+    });
+    try {
+      setSavingDeptInlineId(String(dept.id));
+      await api.put(`/departments/${dept.id}`, {
+        orgId: String(orgId),
+        name: dept.name,
+        division: dept.division || dept.section || '',
+        grade: dept.grade || null,
+        expected_count: genderSum,
+        expected_gender_counts: sanitizedCounts,
+      });
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || 'Failed to update department counts');
+    } finally {
+      setSavingDeptInlineId(null);
+    }
+  };
 
   useEffect(() => {
     if (editingDept) {
@@ -822,11 +931,11 @@ function OrganizationDetailsPageContent() {
       const nextSelected: string[] = [];
       if (rawG && typeof rawG === 'object') {
         Object.entries(rawG).forEach(([k, v]) => {
-          const n = Number(v || 0);
-          if (n > 0) {
-            nextG[k] = String(n);
-            nextSelected.push(k);
-          }
+          const key = String(k || '').trim();
+          if (!key) return;
+          const n = Math.max(0, Number(v || 0));
+          nextG[key] = n > 0 ? String(n) : '';
+          nextSelected.push(key);
         });
       }
       setDeptExpectedGenderCounts(nextG);
@@ -1756,14 +1865,19 @@ function OrganizationDetailsPageContent() {
     const loadingToast = toast.loading(editingDept ? 'Updating department...' : 'Setting up department...');
     const sanitizedGenderCounts: Record<string, number> = {};
     let genderSum = 0;
-    Object.entries(deptExpectedGenderCounts).forEach(([k, v]) => {
-      const n = Math.max(0, parseInt(v || '0', 10) || 0);
-      if (n > 0) {
-        sanitizedGenderCounts[k] = n;
-        genderSum += n;
-      }
+    const keysToSave = deptSelectedGenders.length > 0
+      ? deptSelectedGenders
+      : Object.keys(deptExpectedGenderCounts);
+    keysToSave.forEach((k) => {
+      const key = String(k || '').trim();
+      if (!key) return;
+      const n = Math.max(0, parseInt(deptExpectedGenderCounts[k] || '0', 10) || 0);
+      sanitizedGenderCounts[key] = n;
+      genderSum += n;
     });
-    const finalExpectedCount = genderSum > 0 ? genderSum : Math.max(0, parseInt(deptExpectedCount || '0', 10) || 0);
+    const finalExpectedCount = Object.keys(sanitizedGenderCounts).length > 0
+      ? genderSum
+      : Math.max(0, parseInt(deptExpectedCount || '0', 10) || 0);
     const payload = {
       ...formData,
       expected_count: finalExpectedCount,
@@ -4172,36 +4286,94 @@ function OrganizationDetailsPageContent() {
                       </div>
                     ),
                   },
+                  ...deptGenderColumns.map((genderKey) => ({
+                    header: genderKey,
+                    className: 'w-[96px] text-center whitespace-nowrap',
+                    accessor: (d: any) => {
+                      const rawCounts =
+                        d.expected_gender_counts && typeof d.expected_gender_counts === 'object'
+                          ? d.expected_gender_counts
+                          : {};
+                      const matchedKey =
+                        Object.keys(rawCounts).find((k) => k.toLowerCase() === genderKey.toLowerCase());
+                      if (!matchedKey) {
+                        return (
+                          <span className="font-mono text-xs font-bold text-zinc-400 block text-center">
+                            -
+                          </span>
+                        );
+                      }
+                      const currentVal = Number(rawCounts[matchedKey] || 0);
+
+                      if (isClientUser || String(d.id) === 'main') {
+                        return (
+                          <span className="font-mono text-xs font-bold text-zinc-800 block text-center">
+                            {currentVal}
+                          </span>
+                        );
+                      }
+
+                      return (
+                        <div
+                          className="flex items-center justify-center"
+                          data-prevent-row-click="true"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <input
+                            type="number"
+                            min={0}
+                            value={currentVal}
+                            onChange={(e) => handleInlineDeptGenderChange(d.id, matchedKey, e.target.value)}
+                            onBlur={() => handleSaveInlineDeptCounts(d)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                (e.currentTarget as HTMLInputElement).blur();
+                              }
+                            }}
+                            disabled={savingDeptInlineId === String(d.id)}
+                            className="w-16 px-2 py-1 text-xs font-mono font-bold text-center bg-white border border-zinc-200 rounded-lg focus:outline-hidden focus:border-[#C82A2B] disabled:opacity-60"
+                          />
+                        </div>
+                      );
+                    },
+                  })),
                   {
-                    header: 'Members / Students',
-                    className: 'text-center',
+                    header: 'Total',
+                    className: 'w-[90px] text-center whitespace-nowrap',
+                    accessor: (d) => {
+                      const rawCounts =
+                        d.expected_gender_counts && typeof d.expected_gender_counts === 'object'
+                          ? d.expected_gender_counts
+                          : {};
+                      const genderSum = Object.values(rawCounts).reduce(
+                        (s: number, v: any) => s + Math.max(0, Number(v || 0)),
+                        0
+                      );
+                      const total = genderSum > 0 ? genderSum : Number(d.expected_count || 0);
+                      return (
+                        <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-zinc-100 border border-zinc-200 font-mono text-xs font-black text-zinc-900">
+                          {total}
+                        </span>
+                      );
+                    },
+                  },
+                  {
+                    header: 'Added',
+                    className: 'text-center whitespace-nowrap',
                     accessor: (d) => {
                       const count = entities.filter(e => {
                         if (String(e.department_id) === String(d.id)) return true;
                         if ((d.name || '').trim().toLowerCase() === 'main' && (!e.department_id || !e.departments)) return true;
                         return false;
                       }).length;
-                      const expected = Number(d.expected_count || 0);
-                      const genderBreakdown = d.expected_gender_counts && typeof d.expected_gender_counts === 'object'
-                        ? Object.entries(d.expected_gender_counts).filter(([, v]) => Number(v) > 0)
-                        : [];
 
                       return (
-                        <div className="flex flex-col items-center space-y-1">
+                        <div className="flex justify-center">
                           <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-100 group-hover:bg-[#C82A2B] text-zinc-700 group-hover:text-white font-bold text-xs transition-all shadow-2xs border border-zinc-200 group-hover:border-[#C82A2B]">
                             <Users size={13} />
-                            <span>{expected > 0 ? `${count} / ${expected} Nos` : `${count} Nos`}</span>
+                            <span>{count} Nos</span>
                             <ChevronRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
                           </div>
-                          {genderBreakdown.length > 0 && (
-                            <div className="flex flex-wrap justify-center gap-1">
-                              {genderBreakdown.map(([gName, gVal]) => (
-                                <span key={gName} className="text-[9px] font-bold text-zinc-500 bg-zinc-50 border border-zinc-200 px-1.5 py-0.5 rounded">
-                                  {gName}: {String(gVal)}
-                                </span>
-                              ))}
-                            </div>
-                          )}
                         </div>
                       );
                     }
@@ -4256,6 +4428,17 @@ function OrganizationDetailsPageContent() {
                       Bulk Upload
                     </Button>
                     <Button
+                      onClick={() => {
+                        setEditingSetFabricDraft(null);
+                        setIsSetFabricModalOpen(true);
+                      }}
+                      variant="secondary"
+                      className="h-10 px-3.5 bg-rose-50 border border-rose-200 text-[#C82A2B] hover:bg-rose-100 rounded-xl font-black uppercase tracking-wider text-[10px] shadow-2xs gap-1.5 shrink-0 transition-all cursor-pointer"
+                    >
+                      <Scissors size={14} />
+                      Set Fabric
+                    </Button>
+                    <Button
                       onClick={() => setIsAddingDept(true)}
                       className="h-10 px-4 bg-[#C82A2B] hover:bg-[#A81D1E] text-white rounded-xl font-black uppercase tracking-wider text-[10px] shadow-sm shadow-[#C82A2B]/20 gap-1.5 shrink-0 cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98]"
                     >
@@ -4265,6 +4448,57 @@ function OrganizationDetailsPageContent() {
                   </div>
                 ) : undefined}
               />
+
+              {deptSetFabricDrafts.length > 0 && (
+                <div className="mt-4 bg-white rounded-2xl border border-zinc-200 p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Scissors size={15} className="text-[#C82A2B]" />
+                      <h4 className="text-xs font-black uppercase tracking-wider text-zinc-800">
+                        Configured Set Fabric Drafts ({deptSetFabricDrafts.length})
+                      </h4>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {deptSetFabricDrafts.map((dr) => (
+                      <div
+                        key={dr.id}
+                        className="p-3 rounded-xl border border-zinc-200 bg-zinc-50/70 flex items-start justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-black text-zinc-900 truncate">{dr.draft_name}</p>
+                          <p className="text-[10px] font-semibold text-zinc-500 mt-0.5 truncate">
+                            {dr.department_name || 'Main'} · {dr.gender} · {(dr.components || []).length} item(s)
+                          </p>
+                        </div>
+                        {!isClientUser && (
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingSetFabricDraft(dr);
+                                setIsSetFabricModalOpen(true);
+                              }}
+                              className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-200/70 cursor-pointer"
+                              title="Edit Set Fabric Draft"
+                            >
+                              <Edit2 size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSetFabricDraft(dr.id)}
+                              className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              title="Delete Set Fabric Draft"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {typeof document !== 'undefined' && openMenuDept && deptMenuPos && createPortal(
                 <>
@@ -8695,6 +8929,21 @@ function OrganizationDetailsPageContent() {
           </div>
         </div>
       )}
+      <SetFabricCalculatorModal
+        isOpen={isSetFabricModalOpen}
+        onClose={() => {
+          setIsSetFabricModalOpen(false);
+          setEditingSetFabricDraft(null);
+        }}
+        organizationId={orgId}
+        departments={departments}
+        entities={entities}
+        editingDraft={editingSetFabricDraft}
+        simplifiedMode={true}
+        onSaved={() => {
+          fetchDeptSetFabricDrafts();
+        }}
+      />
     </div>
   );
 }

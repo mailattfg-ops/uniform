@@ -276,22 +276,11 @@ export const SetFabricDraftsImportModal: React.FC<SetFabricDraftsImportModalProp
                 Set Fabric Drafts
               </h3>
               <p className="text-[11px] text-zinc-500">
-                {orgName || 'Customer'} · Create or import calculated fabric requirements as Fabric Item Lines
+                {orgName || 'Customer'} · Import Set Fabric Drafts configured in Departments as Fabric Item Lines
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setEditingDraft(null);
-                setIsCalculatorOpen(true);
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-[11px] font-black uppercase tracking-wider cursor-pointer"
-            >
-              <Plus size={13} />
-              Create Set Fabric Draft
-            </button>
             <button
               type="button"
               onClick={onClose}
@@ -310,21 +299,13 @@ export const SetFabricDraftsImportModal: React.FC<SetFabricDraftsImportModalProp
               Loading calculated set fabric drafts...
             </div>
           ) : drafts.length === 0 ? (
-            <div className="py-12 text-center bg-zinc-50 rounded-2xl border border-dashed border-zinc-200 space-y-3">
-              <p className="text-xs text-zinc-500">
+            <div className="py-12 text-center bg-zinc-50 rounded-2xl border border-dashed border-zinc-200 space-y-2">
+              <p className="text-xs font-semibold text-zinc-600">
                 No unconverted Set Fabric Drafts found for this customer.
               </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingDraft(null);
-                  setIsCalculatorOpen(true);
-                }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
-              >
-                <Plus size={14} />
-                Create Set Fabric Draft
-              </button>
+              <p className="text-[11px] text-zinc-400">
+                Create Set Fabric Drafts in <strong>Customer &rarr; Departments &amp; Sections</strong> first.
+              </p>
             </div>
           ) : (
             <>

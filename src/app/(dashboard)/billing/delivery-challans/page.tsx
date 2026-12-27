@@ -7,6 +7,7 @@ import { Truck, Printer, Package, RefreshCw, AlertTriangle, X } from 'lucide-rea
 import toast from '@/components/ui/toast';
 import { CustomerRiskFavBadge } from '@/components/ui/CustomerRiskFavBadge';
 import CartonPackingModal from '@/components/orders/CartonPackingModal';
+import { DocumentQrBadge } from '@/components/documents/DocumentQrBadge';
 
 interface DeliveryChallan {
   id: number;
@@ -342,13 +343,16 @@ export default function DeliveryChallansPage() {
                     </div>
                     <p className="text-[11px] text-slate-500 mt-1 font-medium">Official Dispatch Note &amp; Transport Manifest</p>
                   </div>
-                  <div className="text-right">
-                    <div className="font-mono text-sm font-black text-indigo-600">{selectedDC.dc_no}</div>
-                    <span className={`inline-block mt-1 text-[10px] font-black uppercase px-2 py-0.5 rounded-md ${
-                      printMode === 'customer' ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-indigo-50 text-indigo-800 border border-indigo-200'
-                    }`}>
-                      {printMode === 'customer' ? 'CUSTOMER DISPATCH SLIP (QUANTITY ONLY)' : 'OFFICE VALUATION COPY (WITH RATES)'}
-                    </span>
+                  <div className="flex items-center gap-3">
+                    <div className="text-right">
+                      <div className="font-mono text-sm font-black text-indigo-600">{selectedDC.dc_no}</div>
+                      <span className={`inline-block mt-1 text-[10px] font-black uppercase px-2 py-0.5 rounded-md ${
+                        printMode === 'customer' ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-indigo-50 text-indigo-800 border border-indigo-200'
+                      }`}>
+                        {printMode === 'customer' ? 'CUSTOMER DISPATCH SLIP (QUANTITY ONLY)' : 'OFFICE VALUATION COPY (WITH RATES)'}
+                      </span>
+                    </div>
+                    <DocumentQrBadge docType="challan" docId={selectedDC.id} docNo={selectedDC.dc_no} size={52} />
                   </div>
                 </div>
 

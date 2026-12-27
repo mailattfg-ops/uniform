@@ -86,6 +86,7 @@ interface SetFabricCalculatorModalProps {
   salesType?: string;
   customerType?: string;
   editingDraft?: SetFabricDraftEditable | null;
+  simplifiedMode?: boolean;
   onSaved: (savedDraft?: any) => void;
 }
 
@@ -203,6 +204,7 @@ export const SetFabricCalculatorModal: React.FC<SetFabricCalculatorModalProps> =
   salesType = 'RETAIL',
   customerType = 'DIRECT',
   editingDraft,
+  simplifiedMode = false,
   onSaved,
 }) => {
   const { genders: artGenders } = useArtGenders();
@@ -770,10 +772,12 @@ export const SetFabricCalculatorModal: React.FC<SetFabricCalculatorModalProps> =
             </div>
             <div>
               <h3 className="text-sm font-black text-zinc-900">
-                {editingDraft ? 'Edit Set Fabric Draft' : 'Create Set Fabric Draft'}
+                {editingDraft ? 'Edit Set Fabric Draft' : 'Add New Draft'}
               </h3>
               <p className="text-[11px] text-zinc-500">
-                Assign fabrics &amp; trims per garment · Quote shows Total Fabric Meters only
+                {simplifiedMode
+                  ? 'Assign departments, gender, art numbers, qty per person & fabrics'
+                  : 'Assign fabrics & trims per garment · Quote shows Total Fabric Meters only'}
               </p>
             </div>
           </div>
@@ -790,7 +794,7 @@ export const SetFabricCalculatorModal: React.FC<SetFabricCalculatorModalProps> =
           {/* Step 1: Department, Entities Count & Gender */}
           <div className="space-y-4 p-4 rounded-2xl bg-zinc-50/80 border border-zinc-200/80">
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
-              <div className="sm:col-span-7 relative">
+              <div className={`${simplifiedMode ? 'sm:col-span-12' : 'sm:col-span-7'} relative`}>
                 <label className="text-[10px] font-black uppercase tracking-wider text-zinc-400 block mb-1.5">
                   1. Departments * ({selectedDeptIds.length} selected)
                 </label>
@@ -841,50 +845,52 @@ export const SetFabricCalculatorModal: React.FC<SetFabricCalculatorModalProps> =
                 )}
               </div>
 
-              <div className="sm:col-span-5">
-                <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400 block mb-1.5">
-                  No. of Entities (Students / Employees)
-                </span>
-                <div className="flex items-center gap-2 bg-white border border-zinc-200 rounded-xl px-3 py-1.5">
-                  <Users size={14} className="text-[#C82A2B] shrink-0" />
-                  <input
-                    type="number"
-                    min={1}
-                    value={membersCount}
-                    onChange={(e) => setMembersCount(Math.max(1, parseInt(e.target.value || '1', 10) || 1))}
-                    className="w-full bg-transparent font-mono font-black text-zinc-900 text-sm focus:outline-none"
-                  />
-                </div>
-                {(() => {
-                  const spec = countSpecifiedForDeptsAndGender(selectedDeptIds, gender);
-                  const added = countMembersForDeptsAndGender(selectedDeptIds, gender);
-                  if (spec > 0) {
+              {!simplifiedMode && (
+                <div className="sm:col-span-5">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400 block mb-1.5">
+                    No. of Entities (Students / Employees)
+                  </span>
+                  <div className="flex items-center gap-2 bg-white border border-zinc-200 rounded-xl px-3 py-1.5">
+                    <Users size={14} className="text-[#C82A2B] shrink-0" />
+                    <input
+                      type="number"
+                      min={1}
+                      value={membersCount}
+                      onChange={(e) => setMembersCount(Math.max(1, parseInt(e.target.value || '1', 10) || 1))}
+                      className="w-full bg-transparent font-mono font-black text-zinc-900 text-sm focus:outline-none"
+                    />
+                  </div>
+                  {(() => {
+                    const spec = countSpecifiedForDeptsAndGender(selectedDeptIds, gender);
+                    const added = countMembersForDeptsAndGender(selectedDeptIds, gender);
+                    if (spec > 0) {
+                      return (
+                        <p className="text-[10px] text-zinc-500 font-medium mt-1 flex flex-wrap items-center gap-1.5">
+                          <span>
+                            Default from specified: <strong>{spec}</strong> · Added: <strong>{added}</strong>
+                          </span>
+                          {added > 0 && added !== spec && (
+                            <button
+                              type="button"
+                              onClick={() => setMembersCount(added)}
+                              className="text-[#C82A2B] font-black hover:underline cursor-pointer"
+                            >
+                              Use Added ({added})
+                            </button>
+                          )}
+                        </p>
+                      );
+                    }
                     return (
-                      <p className="text-[10px] text-zinc-500 font-medium mt-1 flex flex-wrap items-center gap-1.5">
-                        <span>
-                          Default from specified: <strong>{spec}</strong> · Added: <strong>{added}</strong>
-                        </span>
-                        {added > 0 && added !== spec && (
-                          <button
-                            type="button"
-                            onClick={() => setMembersCount(added)}
-                            className="text-[#C82A2B] font-black hover:underline cursor-pointer"
-                          >
-                            Use Added ({added})
-                          </button>
-                        )}
+                      <p className="text-[10px] text-zinc-400 font-medium mt-1">
+                        {added > 0
+                          ? `Auto-filled from ${added} registered ${genderLabel(gender)}`
+                          : `No ${genderLabel(gender)} entities specified or added — manual count`}
                       </p>
                     );
-                  }
-                  return (
-                    <p className="text-[10px] text-zinc-400 font-medium mt-1">
-                      {added > 0
-                        ? `Auto-filled from ${added} registered ${genderLabel(gender)}`
-                        : `No ${genderLabel(gender)} entities specified or added — manual count`}
-                    </p>
-                  );
-                })()}
-              </div>
+                  })()}
+                </div>
+              )}
             </div>
 
             <div>
@@ -1257,7 +1263,7 @@ export const SetFabricCalculatorModal: React.FC<SetFabricCalculatorModalProps> =
 
                     {/* Assigned Main Fabric + Rate */}
                     <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-center">
-                      <div className="sm:col-span-3">
+                      <div className={simplifiedMode ? 'sm:col-span-4' : 'sm:col-span-3'}>
                         <span className="text-[9px] font-bold uppercase text-zinc-400 block mb-0.5">
                           Assigned Main Fabric
                         </span>
@@ -1299,32 +1305,34 @@ export const SetFabricCalculatorModal: React.FC<SetFabricCalculatorModalProps> =
                         </select>
                       </div>
 
-                      <div>
-                        <span className="text-[9px] font-bold uppercase text-zinc-400 block mb-0.5">Rate / m</span>
-                        <div className="flex items-center bg-white border border-zinc-200 rounded-lg px-2 py-1.5">
-                          <span className="text-[10px] text-zinc-400 mr-1">₹</span>
-                          <input
-                            type="number"
-                            min={0}
-                            step="0.01"
-                            value={comp.rate_per_meter ?? 0}
-                            onChange={(e) =>
-                              setComponents((prev) =>
-                                prev.map((row, rIdx) =>
-                                  rIdx === idx
-                                    ? { ...row, rate_per_meter: Math.max(0, parseFloat(e.target.value || '0') || 0) }
-                                    : row
+                      {!simplifiedMode && (
+                        <div>
+                          <span className="text-[9px] font-bold uppercase text-zinc-400 block mb-0.5">Rate / m</span>
+                          <div className="flex items-center bg-white border border-zinc-200 rounded-lg px-2 py-1.5">
+                            <span className="text-[10px] text-zinc-400 mr-1">₹</span>
+                            <input
+                              type="number"
+                              min={0}
+                              step="0.01"
+                              value={comp.rate_per_meter ?? 0}
+                              onChange={(e) =>
+                                setComponents((prev) =>
+                                  prev.map((row, rIdx) =>
+                                    rIdx === idx
+                                      ? { ...row, rate_per_meter: Math.max(0, parseFloat(e.target.value || '0') || 0) }
+                                      : row
+                                  )
                                 )
-                              )
-                            }
-                            className="w-full font-mono font-bold text-right focus:outline-none text-[11px]"
-                          />
+                              }
+                              className="w-full font-mono font-bold text-right focus:outline-none text-[11px]"
+                            />
+                          </div>
                         </div>
-                      </div>
+                      )}
                     </div>
 
                     {/* Qty / Person, Length / Pc, Per Person */}
-                    <div className="grid grid-cols-3 gap-2 items-center">
+                    <div className={`grid ${simplifiedMode ? 'grid-cols-1 max-w-[180px]' : 'grid-cols-3'} gap-2 items-center`}>
                       <div>
                         <span className="text-[9px] font-bold uppercase text-zinc-400 block mb-0.5">Qty / Person</span>
                         <div className="flex items-center bg-white border border-zinc-200 rounded-lg px-2 py-1">
@@ -1347,53 +1355,57 @@ export const SetFabricCalculatorModal: React.FC<SetFabricCalculatorModalProps> =
                         </div>
                       </div>
 
-                      <div>
-                        <span className="text-[9px] font-bold uppercase text-zinc-400 flex items-center justify-between mb-0.5">
-                          <span>Length / Pc</span>
-                          <span className="flex items-center gap-1">
-                            {compFab?.width && String(compFab.width).replace(/[^0-9]/g, '') !== '58' && (
-                              <span className="text-[8px] px-1 rounded bg-sky-50 text-sky-700 font-black">
-                                58&quot;→{String(compFab.width).replace(/[^0-9]/g, '')}&quot;
+                      {!simplifiedMode && (
+                        <>
+                          <div>
+                            <span className="text-[9px] font-bold uppercase text-zinc-400 flex items-center justify-between mb-0.5">
+                              <span>Length / Pc</span>
+                              <span className="flex items-center gap-1">
+                                {compFab?.width && String(compFab.width).replace(/[^0-9]/g, '') !== '58' && (
+                                  <span className="text-[8px] px-1 rounded bg-sky-50 text-sky-700 font-black">
+                                    58&quot;→{String(compFab.width).replace(/[^0-9]/g, '')}&quot;
+                                  </span>
+                                )}
+                                {comp.length_source && comp.product_id && comp.length_source !== 'manual' && (
+                                  <span className="text-[8px] px-1 rounded bg-emerald-50 text-emerald-700 font-black">
+                                    {comp.length_source === 'matrix' ? 'Matrix' : 'Default'}
+                                  </span>
+                                )}
                               </span>
-                            )}
-                            {comp.length_source && comp.product_id && comp.length_source !== 'manual' && (
-                              <span className="text-[8px] px-1 rounded bg-emerald-50 text-emerald-700 font-black">
-                                {comp.length_source === 'matrix' ? 'Matrix' : 'Default'}
-                              </span>
-                            )}
-                          </span>
-                        </span>
-                        <div className="flex items-center bg-white border border-zinc-200 rounded-lg px-2 py-1">
-                          <input
-                            type="number"
-                            min={0.01}
-                            step="0.01"
-                            value={comp.meters_per_piece}
-                            onChange={(e) =>
-                              setComponents((prev) =>
-                                prev.map((row, rIdx) =>
-                                  rIdx === idx
-                                    ? {
-                                        ...row,
-                                        meters_per_piece: Math.max(0, parseFloat(e.target.value || '0') || 0),
-                                        length_source: 'manual',
-                                      }
-                                    : row
-                                )
-                              )
-                            }
-                            className="w-full font-mono font-bold text-center focus:outline-none"
-                          />
-                          <span className="text-[10px] text-zinc-400 ml-1">m</span>
-                        </div>
-                      </div>
+                            </span>
+                            <div className="flex items-center bg-white border border-zinc-200 rounded-lg px-2 py-1">
+                              <input
+                                type="number"
+                                min={0.01}
+                                step="0.01"
+                                value={comp.meters_per_piece}
+                                onChange={(e) =>
+                                  setComponents((prev) =>
+                                    prev.map((row, rIdx) =>
+                                      rIdx === idx
+                                        ? {
+                                            ...row,
+                                            meters_per_piece: Math.max(0, parseFloat(e.target.value || '0') || 0),
+                                            length_source: 'manual',
+                                          }
+                                        : row
+                                    )
+                                  )
+                                }
+                                className="w-full font-mono font-bold text-center focus:outline-none"
+                              />
+                              <span className="text-[10px] text-zinc-400 ml-1">m</span>
+                            </div>
+                          </div>
 
-                      <div className="text-right">
-                        <span className="text-[9px] font-bold uppercase text-zinc-400 block mb-0.5">Per Person</span>
-                        <span className="inline-block px-2.5 py-1 rounded-lg bg-white border border-zinc-200 font-mono font-black text-zinc-800">
-                          {rowTotalM} m
-                        </span>
-                      </div>
+                          <div className="text-right">
+                            <span className="text-[9px] font-bold uppercase text-zinc-400 block mb-0.5">Per Person</span>
+                            <span className="inline-block px-2.5 py-1 rounded-lg bg-white border border-zinc-200 font-mono font-black text-zinc-800">
+                              {rowTotalM} m
+                            </span>
+                          </div>
+                        </>
+                      )}
                     </div>
 
                     {/* Additional Fabrics & Trims Buttons + Lists */}
@@ -1429,35 +1441,37 @@ export const SetFabricCalculatorModal: React.FC<SetFabricCalculatorModalProps> =
                           <Layers size={11} /> + Add Additional Fabric
                         </button>
 
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const defTrim = trimsCatalog[0];
-                            setComponents((prev) =>
-                              prev.map((row, rIdx) =>
-                                rIdx === idx
-                                  ? {
-                                      ...row,
-                                      trims: [
-                                        ...(row.trims || []),
-                                        {
-                                          trim_id: defTrim ? String(defTrim.id) : '',
-                                          trim_name: defTrim?.name || 'Trim',
-                                          category: defTrim?.category?.name,
-                                          uom: defTrim?.uom || 'Pcs',
-                                          qty_per_piece: 1,
-                                          unit_price: Number(defTrim?.unit_price || 0),
-                                        },
-                                      ],
-                                    }
-                                  : row
-                              )
-                            );
-                          }}
-                          className="inline-flex items-center gap-1 text-[10px] font-black uppercase text-amber-700 hover:underline cursor-pointer"
-                        >
-                          <Tag size={11} /> + Add Trim
-                        </button>
+                        {!simplifiedMode && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const defTrim = trimsCatalog[0];
+                              setComponents((prev) =>
+                                prev.map((row, rIdx) =>
+                                  rIdx === idx
+                                    ? {
+                                        ...row,
+                                        trims: [
+                                          ...(row.trims || []),
+                                          {
+                                            trim_id: defTrim ? String(defTrim.id) : '',
+                                            trim_name: defTrim?.name || 'Trim',
+                                            category: defTrim?.category?.name,
+                                            uom: defTrim?.uom || 'Pcs',
+                                            qty_per_piece: 1,
+                                            unit_price: Number(defTrim?.unit_price || 0),
+                                          },
+                                        ],
+                                      }
+                                    : row
+                                )
+                              );
+                            }}
+                            className="inline-flex items-center gap-1 text-[10px] font-black uppercase text-amber-700 hover:underline cursor-pointer"
+                          >
+                            <Tag size={11} /> + Add Trim
+                          </button>
+                        )}
                       </div>
 
                       {(comp.additional_fabrics || []).map((af, afIdx) => (
@@ -1491,7 +1505,7 @@ export const SetFabricCalculatorModal: React.FC<SetFabricCalculatorModalProps> =
                                 )
                               );
                             }}
-                            className="col-span-6 px-2 py-1 bg-zinc-50 border border-zinc-200 rounded-lg text-[10px] font-bold"
+                            className={`${simplifiedMode ? 'col-span-11' : 'col-span-6'} px-2 py-1 bg-zinc-50 border border-zinc-200 rounded-lg text-[10px] font-bold`}
                           >
                             <option value="">Select Additional Fabric...</option>
                             {fabrics.map((f) => (
@@ -1500,39 +1514,43 @@ export const SetFabricCalculatorModal: React.FC<SetFabricCalculatorModalProps> =
                               </option>
                             ))}
                           </select>
-                          <div className="col-span-3 flex items-center bg-zinc-50 border border-zinc-200 rounded-lg px-1.5 py-1">
-                            <input
-                              type="number"
-                              min={0.01}
-                              step="0.01"
-                              value={af.meters_per_piece}
-                              onChange={(e) =>
-                                setComponents((prev) =>
-                                  prev.map((row, rIdx) =>
-                                    rIdx === idx
-                                      ? {
-                                          ...row,
-                                          additional_fabrics: (row.additional_fabrics || []).map((item, i) =>
-                                            i === afIdx
-                                              ? {
-                                                  ...item,
-                                                  meters_per_piece: Math.max(0, parseFloat(e.target.value || '0') || 0),
-                                                  length_source: 'manual',
-                                                }
-                                              : item
-                                          ),
-                                        }
-                                      : row
-                                  )
-                                )
-                              }
-                              className="w-full font-mono font-bold text-center text-[10px] bg-transparent focus:outline-none"
-                            />
-                            <span className="text-[9px] text-zinc-400">m</span>
-                          </div>
-                          <div className="col-span-2 text-right font-mono text-[10px] font-bold text-zinc-600">
-                            ₹{Number(af.rate_per_meter || 0).toFixed(0)}/m
-                          </div>
+                          {!simplifiedMode && (
+                            <>
+                              <div className="col-span-3 flex items-center bg-zinc-50 border border-zinc-200 rounded-lg px-1.5 py-1">
+                                <input
+                                  type="number"
+                                  min={0.01}
+                                  step="0.01"
+                                  value={af.meters_per_piece}
+                                  onChange={(e) =>
+                                    setComponents((prev) =>
+                                      prev.map((row, rIdx) =>
+                                        rIdx === idx
+                                          ? {
+                                              ...row,
+                                              additional_fabrics: (row.additional_fabrics || []).map((item, i) =>
+                                                i === afIdx
+                                                  ? {
+                                                      ...item,
+                                                      meters_per_piece: Math.max(0, parseFloat(e.target.value || '0') || 0),
+                                                      length_source: 'manual',
+                                                    }
+                                                  : item
+                                              ),
+                                            }
+                                          : row
+                                      )
+                                    )
+                                  }
+                                  className="w-full font-mono font-bold text-center text-[10px] bg-transparent focus:outline-none"
+                                />
+                                <span className="text-[9px] text-zinc-400">m</span>
+                              </div>
+                              <div className="col-span-2 text-right font-mono text-[10px] font-bold text-zinc-600">
+                                ₹{Number(af.rate_per_meter || 0).toFixed(0)}/m
+                              </div>
+                            </>
+                          )}
                           <div className="col-span-1 text-right">
                             <button
                               type="button"
@@ -1650,26 +1668,28 @@ export const SetFabricCalculatorModal: React.FC<SetFabricCalculatorModalProps> =
           </div>
 
           {/* Live Plain-English Summary */}
-          <div className="p-4 rounded-2xl bg-[#FFF1F1] border border-[#C82A2B]/20 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-[10px] font-black uppercase text-[#9E1B1D]">Total Calculation</p>
-              <p className="text-xs font-bold text-zinc-800 mt-0.5">
-                {membersCount} {gender} × {summaryStats.metersPerPerson.toFixed(2)} m/person ={' '}
-                <strong>{summaryStats.totalMeters.toFixed(2)} m</strong>
-              </p>
-              {summaryStats.trimCostPerPerson > 0 && (
-                <p className="text-[10px] font-semibold text-zinc-500 mt-0.5">
-                  Includes ₹{summaryStats.trimCostPerPerson.toLocaleString('en-IN', { maximumFractionDigits: 2 })} trims
+          {!simplifiedMode && (
+            <div className="p-4 rounded-2xl bg-[#FFF1F1] border border-[#C82A2B]/20 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-black uppercase text-[#9E1B1D]">Total Calculation</p>
+                <p className="text-xs font-bold text-zinc-800 mt-0.5">
+                  {membersCount} {gender} × {summaryStats.metersPerPerson.toFixed(2)} m/person ={' '}
+                  <strong>{summaryStats.totalMeters.toFixed(2)} m</strong>
                 </p>
-              )}
+                {summaryStats.trimCostPerPerson > 0 && (
+                  <p className="text-[10px] font-semibold text-zinc-500 mt-0.5">
+                    Includes ₹{summaryStats.trimCostPerPerson.toLocaleString('en-IN', { maximumFractionDigits: 2 })} trims
+                  </p>
+                )}
+              </div>
+              <div className="text-right">
+                <p className="text-lg font-black font-mono text-[#C82A2B]">{summaryStats.totalMeters.toFixed(2)} m</p>
+                <p className="text-xs font-black font-mono text-zinc-900">
+                  ₹{summaryStats.totalValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </p>
+              </div>
             </div>
-            <div className="text-right">
-              <p className="text-lg font-black font-mono text-[#C82A2B]">{summaryStats.totalMeters.toFixed(2)} m</p>
-              <p className="text-xs font-black font-mono text-zinc-900">
-                ₹{summaryStats.totalValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </p>
-            </div>
-          </div>
+          )}
         </div>
 
         {/* Footer */}

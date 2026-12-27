@@ -10,6 +10,7 @@ import toast from '@/components/ui/toast';
 import { formatDate, formatContactPerson, formatPhoneNumber } from '@/lib/formatters';
 import { normalizeSize } from '@/lib/sizing';
 import { Barcode } from '@/components/ui/Barcode';
+import { DocumentQrBadge } from '@/components/documents/DocumentQrBadge';
 import { CustomerRiskFavBadge } from '@/components/ui/CustomerRiskFavBadge';
 import CartonPackingModal from '@/components/orders/CartonPackingModal';
 import {
@@ -140,7 +141,6 @@ export default function OrderPlacementPage() {
   const [isSubmittingCorporate, setIsSubmittingCorporate] = useState(false);
   const [materialFeasibility, setMaterialFeasibility] = useState<any>(null);
   const [isLoadingFeasibility, setIsLoadingFeasibility] = useState(false);
-  const [autoGeneratePO, setAutoGeneratePO] = useState(true);
 
   // Print Label & Carton Packing State
   const [isPrintLabelOpen, setIsPrintLabelOpen] = useState(false);
@@ -351,7 +351,6 @@ export default function OrderPlacementPage() {
     setCorporateOrder(order);
     setCorporateDecision('Accept');
     setCorporateReason('');
-    setAutoGeneratePO(true);
     setIsCorporateModalOpen(true);
     setMaterialFeasibility(null);
     setIsLoadingFeasibility(true);
@@ -386,14 +385,9 @@ export default function OrderPlacementPage() {
       const res = await api.put(`/orders/${corporateOrder.id}/corporate-action`, {
         action: corporateDecision,
         reason: corporateReason.trim(),
-        auto_generate_po: autoGeneratePO
       });
 
-      if (res.data?.auto_po) {
-        toast.success(`Corporate Accepted! Auto-PO ${res.data.auto_po.po_number} generated for material shortages.`);
-      } else {
-        toast.success(`Corporate action applied: ${corporateDecision}!`);
-      }
+      toast.success(`Corporate action applied: ${corporateDecision}!`);
       setIsCorporateModalOpen(false);
       fetchData();
     } catch (err: any) {
@@ -771,11 +765,11 @@ export default function OrderPlacementPage() {
       )
     },
     {
-      header: 'Barcode Index',
+      header: 'QR Code',
       className: 'whitespace-nowrap',
       accessor: (item) => (
-        <div className="w-28 bg-zinc-50 rounded-md border border-zinc-100 p-0.5 flex justify-center">
-          <Barcode value={item.barcode} height={18} showText={true} barWidth={0.9} className="p-0 shadow-none bg-transparent" />
+        <div className="flex justify-center">
+          <DocumentQrBadge docType="order" docId={item.id} docNo={item.order_no} size={36} />
         </div>
       )
     },
@@ -1352,7 +1346,7 @@ export default function OrderPlacementPage() {
                               <th className="py-2 px-2 text-center">Type</th>
                               <th className="py-2 px-2 text-center">Required</th>
                               <th className="py-2 px-2 text-center">In Stock</th>
-                              <th className="py-2 px-3 text-center font-black text-rose-700">Auto-PO Qty</th>
+                              <th className="py-2 px-3 text-center font-black text-rose-700">Shortage Qty</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-amber-100 text-slate-800 text-[11px]">
@@ -1375,15 +1369,9 @@ export default function OrderPlacementPage() {
                         </table>
                       </div>
 
-                      <label className="flex items-center gap-2.5 pt-1 cursor-pointer select-none text-xs font-bold text-amber-950">
-                        <input 
-                          type="checkbox" 
-                          checked={autoGeneratePO} 
-                          onChange={(e) => setAutoGeneratePO(e.target.checked)} 
-                          className="w-4 h-4 rounded border-amber-300 text-[#1B365D] focus:ring-[#1B365D]"
-                        />
-                        <span>Auto-generate Purchase Order (PO) with rounded integer amounts on Accept</span>
-                      </label>
+                      <p className="text-[11px] font-semibold text-amber-900 pt-1">
+                        Stock &amp; lump allotment are checked manually. If replenishment is needed, create a Purchase Order manually under <strong>Purchase &rarr; Purchase Orders</strong>.
+                      </p>
                     </div>
                   ) : null}
                 </div>
@@ -1554,11 +1542,12 @@ export default function OrderPlacementPage() {
                         </div>
                       </div>
 
-                      {/* Barcode & Footer */}
-                      <div className="flex items-center justify-between border-t-2 border-zinc-900 pt-1 shrink-0 mt-auto">
+                      {/* Barcode, QR & Footer */}
+                      <div className="flex items-center justify-between border-t-2 border-zinc-900 pt-1 shrink-0 mt-auto gap-1.5">
                         <div className="flex flex-col items-center flex-1">
                           <Barcode value={printOrder.barcode || printOrder.order_no} height={20} showText={true} barWidth={1.1} className="p-0 shadow-none bg-transparent" />
                         </div>
+                        <DocumentQrBadge docType="order" docId={printOrder.id} docNo={printOrder.order_no} size={34} className="p-0.5!" />
                         <div className="text-right text-[5.5px] text-zinc-500 font-semibold pl-2 border-l border-zinc-300">
                           <div className="font-bold text-emerald-700">QC VERIFIED</div>
                           <div className="font-mono text-zinc-700 mt-0.5">PKG LOT #01</div>

@@ -4,6 +4,7 @@ import React, { useRef } from 'react';
 import { X, Printer, Download, CheckCircle2, FileText, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { formatDateDoc, formatContactPerson, formatPhoneNumber } from '@/lib/formatters';
+import { DocumentQrBadge } from '@/components/documents/DocumentQrBadge';
 
 export interface ProFormaItem {
   id?: string | number;
@@ -406,14 +407,15 @@ export default function ProFormaInvoiceModal({
             style={{ minHeight: '1050px' }}
           >
             <div>
-              {/* 1. Header (Logo & Company Details) */}
+              {/* 1. Header (Logo, QR & Company Details) */}
               <div className="flex flex-col sm:flex-row justify-between items-start gap-4 pb-4 border-b border-zinc-200">
-                <div className="flex items-center">
+                <div className="flex items-center gap-3">
                   <img
                     src="/images/logimg.jpeg"
                     alt={company.company_name || 'Forma Apparels'}
                     className="h-14 sm:h-16 w-auto object-contain rounded-lg shadow-2xs"
                   />
+                  <DocumentQrBadge docType="proforma" docId={data.id} docNo={data.pi_no} size={56} />
                 </div>
                 <div className="text-right text-xs leading-relaxed text-zinc-600 sm:max-w-xs">
                   <h2 className="text-base font-black text-zinc-900 tracking-tight">{company.company_name || 'Forma Apparels'}</h2>

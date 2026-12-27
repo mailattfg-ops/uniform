@@ -40,6 +40,7 @@ import { CustomerRiskFavBadge } from '@/components/ui/CustomerRiskFavBadge';
 import { RecordAdvancePaymentModal } from './RecordAdvancePaymentModal';
 import { ItemLineAuditModal } from './ItemLineAuditModal';
 import { MessageModal } from './MessageModal';
+import { getDocumentQrDataUrl } from '@/components/documents/DocumentQrBadge';
 
 interface QuotationDetailsProps {
   selectedQuotation: Quotation;
@@ -254,7 +255,8 @@ export default function QuotationDetails({
     };
   };
 
-  const handleDownloadPDF = (quote: Quotation) => {
+  const handleDownloadPDF = async (quote: Quotation) => {
+    const docQrUrl = await getDocumentQrDataUrl('quotation', quote.id, 110);
     const pricing = getSelectedQuotePricing(quote);
     const orgName = quote.organizations?.name || 'Customer';
     const dateStr = formatDate(quote.created_at);
@@ -537,12 +539,15 @@ export default function QuotationDetails({
               <p class="text-[10px] text-gray-400 mt-2 font-medium">${companySettings.address}<br/>${companySettings.phone} | ${companySettings.email}</p>
             </div>
 
-            <div class="text-right">
-              <span class="px-3 py-1 bg-[#FFF1F1] text-[#C82A2B] font-black text-[9px] uppercase tracking-widest rounded-lg border border-[#C82A2B]/15 inline-block">
-                ${isDraftProposal(quote.status) ? 'Draft ' : ''}${isB2B ? 'B2B Tax Proposal' : 'Proposal'}
-              </span>
-              <h1 class="text-xl font-black text-gray-800 mt-2 font-outfit">${quote.quotation_no}</h1>
-              <p class="text-xs text-gray-500 font-bold mt-1">Date: ${dateStr}</p>
+            <div class="flex items-start gap-4 text-right">
+              <div>
+                <span class="px-3 py-1 bg-[#FFF1F1] text-[#C82A2B] font-black text-[9px] uppercase tracking-widest rounded-lg border border-[#C82A2B]/15 inline-block">
+                  ${isDraftProposal(quote.status) ? 'Draft ' : ''}${isB2B ? 'B2B Tax Proposal' : 'Proposal'}
+                </span>
+                <h1 class="text-xl font-black text-gray-800 mt-2 font-outfit">${quote.quotation_no}</h1>
+                <p class="text-xs text-gray-500 font-bold mt-1">Date: ${dateStr}</p>
+              </div>
+              ${docQrUrl ? `<div style="display:inline-flex;flex-direction:column;align-items:center;padding:4px;border:1px solid #e4e4e7;border-radius:8px;background:#fff;"><img src="${docQrUrl}" alt="Scan PDF" style="width:58px;height:58px;display:block;" /><span style="font-size:7px;font-weight:800;text-transform:uppercase;color:#71717a;margin-top:2px;">Scan PDF</span></div>` : ''}
             </div>
           </div>
 
