@@ -569,8 +569,25 @@ export default function QuotationWizard({
     refreshSetFabricDrafts();
   }, [refreshSetFabricDrafts]);
 
+  const resolveDirectFabricRate = (fabricId: string): number => {
+    const fab = fabricsList.find((f: any) => String(f.id) === String(fabricId));
+    if (!fab) return 0;
+    const samVal = Number(fab.latest_sam) > 0 ? String(fab.latest_sam) : '6.777';
+    const calc = calculateFabricCost(fab.id, '1', samVal, '', undefined);
+    return calc > 0 ? Number(calc.toFixed(2)) : Number(parseFloat(fab.cost_per_meter) || 0);
+  };
+
   const handleImportSetFabricDrafts = (lines: ManualItem[], importedDraftIds: number[]) => {
-    setManualItems((prev) => [...prev, ...lines]);
+    const pricedLines = lines.map((ln) => {
+      if (!ln.fabric_id) return { ...ln, rate_manual: false };
+      const liveRate = resolveDirectFabricRate(String(ln.fabric_id));
+      return {
+        ...ln,
+        price: liveRate > 0 ? liveRate.toFixed(2) : ln.price,
+        rate_manual: false,
+      };
+    });
+    setManualItems((prev) => [...prev, ...pricedLines]);
     setSetFabricImportTick((t) => t + 1);
     toast.success(
       `Imported ${lines.length} Fabric Item Line${lines.length === 1 ? '' : 's'} from ${importedDraftIds.length} Set Fabric Draft${importedDraftIds.length === 1 ? '' : 's'}`
@@ -590,7 +607,7 @@ export default function QuotationWizard({
     const matched = availableSetFabricDrafts.filter((d) => targetIds.includes(d.id));
     if (matched.length === 0) return;
     autoImportedRef.current = `${selectedOrgId}:${idsParam}`;
-    const lines = consolidateSetFabricDraftsToLines(matched, fabricsList);
+    const lines = consolidateSetFabricDraftsToLines(matched, fabricsList, resolveDirectFabricRate);
     if (lines.length > 0) {
       setManualItems((prev) => [...prev, ...lines]);
       toast.success(`Loaded ${lines.length} Fabric Item Line(s) from Set Fabric Drafts`);
@@ -2106,6 +2123,7 @@ Forma Apparels Co.`;
         fabricsList={fabricsList}
         salesType={salesType}
         customerType={customerType}
+        resolveFabricRate={resolveDirectFabricRate}
         onImportDrafts={handleImportSetFabricDrafts}
         onDraftsChanged={refreshSetFabricDrafts}
       />
