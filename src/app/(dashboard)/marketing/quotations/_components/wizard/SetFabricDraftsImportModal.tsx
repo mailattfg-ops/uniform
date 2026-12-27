@@ -42,7 +42,8 @@ export interface SetFabricDraftRow {
 
 export function consolidateSetFabricDraftsToLines(
   selectedDrafts: SetFabricDraftRow[],
-  fabricsList: any[]
+  fabricsList: any[],
+  resolveFabricRate?: (fabricId: string) => number
 ): ManualItem[] {
   const fabricById = new Map((fabricsList || []).map((f) => [String(f.id), f]));
   const groupsMap = new Map<
@@ -66,7 +67,8 @@ export function consolidateSetFabricDraftsToLines(
   ) => {
     if (!fabId || metersVal <= 0) return;
     const fabObj = fabricById.get(String(fabId)) || draftRow.fabrics || {};
-    const rate = Number(rateVal || fabObj.unit_price || 0);
+    const liveRate = resolveFabricRate ? Number(resolveFabricRate(String(fabId)) || 0) : 0;
+    const rate = liveRate > 0 ? liveRate : Number(rateVal || fabObj.cost_per_meter || fabObj.unit_price || 0);
     const key = `${fabId}::${rate.toFixed(2)}`;
     if (!groupsMap.has(key)) {
       groupsMap.set(key, {
@@ -141,7 +143,7 @@ export function consolidateSetFabricDraftsToLines(
       quantity: String(g.total_meters),
       main_fabric_meters: String(g.total_meters),
       price: String(g.rate_per_meter),
-      rate_manual: true,
+      rate_manual: false,
       hsn_code: g.fabric?.hsn_code || '',
       size_breakdown: {
         item_kind: 'FABRIC',
@@ -171,6 +173,7 @@ interface SetFabricDraftsImportModalProps {
   fabricsList: any[];
   salesType?: string;
   customerType?: string;
+  resolveFabricRate?: (fabricId: string) => number;
   onImportDrafts: (lines: ManualItem[], importedDraftIds: number[]) => void;
   onDraftsChanged?: () => void;
 }
@@ -185,6 +188,7 @@ export const SetFabricDraftsImportModal: React.FC<SetFabricDraftsImportModalProp
   fabricsList,
   salesType = 'RETAIL',
   customerType = 'DIRECT',
+  resolveFabricRate,
   onImportDrafts,
   onDraftsChanged,
 }) => {
@@ -243,8 +247,8 @@ export const SetFabricDraftsImportModal: React.FC<SetFabricDraftsImportModalProp
   );
 
   const previewLines = useMemo(
-    () => consolidateSetFabricDraftsToLines(selectedDrafts, fabricsList),
-    [selectedDrafts, fabricsList]
+    () => consolidateSetFabricDraftsToLines(selectedDrafts, fabricsList, resolveFabricRate),
+    [selectedDrafts, fabricsList, resolveFabricRate]
   );
 
   if (!isOpen || typeof document === 'undefined') return null;
