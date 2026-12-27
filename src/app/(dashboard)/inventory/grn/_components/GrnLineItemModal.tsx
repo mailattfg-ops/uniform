@@ -163,56 +163,6 @@ export const GrnLineItemModal: React.FC<GrnLineItemModalProps> = ({
     );
   };
 
-  const handleApplyRackToAll = (rack: RackSlotValue) => {
-    const slot = formatRackSlot(rack);
-    setDraft((prev) =>
-      prev
-        ? {
-            ...prev,
-            default_rack: rack,
-            lump_details: prev.lump_details.map((l) => ({
-              ...l,
-              rack_no: rack.rack_no || '',
-              rack_section: rack.rack_section || '',
-              rack_layer: rack.rack_layer || '',
-              rack_slot: slot || '',
-            })),
-          }
-        : prev
-    );
-  };
-
-  const handleQuickGenerate = () => {
-    const count = Math.max(0, Math.min(200, parseInt(draft.unit_count || '0', 10)));
-    const qty = parseFloat(draft.default_unit_qty || '0');
-    if (!count || count <= 0 || !qty || qty <= 0) {
-      toast.error('Enter No. of Units and Qty / Unit before adding.');
-      return;
-    }
-    const startIdx = draft.lump_details.length;
-    const slot = formatRackSlot(draft.default_rack);
-    const appended: GrnLumpDetail[] = Array.from({ length: count }, (_, idx) => ({
-      lump_no: formatBatchLumpNo(draft.batch_no, startIdx + idx),
-      qty: String(qty),
-      uom: draft.uom,
-      label: '',
-      rack_no: draft.default_rack?.rack_no || '',
-      rack_section: draft.default_rack?.rack_section || '',
-      rack_layer: draft.default_rack?.rack_layer || '',
-      rack_slot: slot || '',
-    }));
-    setDraft((prev) =>
-      prev
-        ? {
-            ...prev,
-            unit_count: '',
-            default_unit_qty: '',
-            lump_details: [...prev.lump_details, ...appended],
-          }
-        : prev
-    );
-  };
-
   const handleSave = (addAnother: boolean) => {
     if (!draft.invoice_alias.trim() && !draft.item_name.trim()) {
       toast.error('Enter a package / invoice description.');
@@ -375,64 +325,7 @@ export const GrnLineItemModal: React.FC<GrnLineItemModalProps> = ({
             </div>
           </div>
 
-          {/* 2. Quick Add Units & Default Rack (2-row spacious layout) */}
-          {!viewOnly && (
-            <div className="bg-slate-50/90 p-4 rounded-2xl border border-slate-200 space-y-3.5">
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
-                <div className="md:col-span-4">
-                  <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
-                    No. of Units
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={200}
-                    placeholder="e.g. 5"
-                    value={draft.unit_count}
-                    onChange={(e) => setDraft((p) => (p ? { ...p, unit_count: e.target.value } : p))}
-                    className="w-full px-3 py-2 text-xs font-bold border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-[#C82A2B]"
-                  />
-                </div>
-                <div className="md:col-span-4">
-                  <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
-                    Qty / Unit ({draft.uom})
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    placeholder="e.g. 40"
-                    value={draft.default_unit_qty}
-                    onChange={(e) =>
-                      setDraft((p) => (p ? { ...p, default_unit_qty: e.target.value } : p))
-                    }
-                    className="w-full px-3 py-2 text-xs font-bold border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-[#C82A2B]"
-                  />
-                </div>
-                <div className="md:col-span-4">
-                  <button
-                    type="button"
-                    onClick={handleQuickGenerate}
-                    className="w-full px-4 py-2.5 text-xs font-black uppercase tracking-wider text-[#C82A2B] bg-rose-50 border border-rose-200 rounded-xl hover:bg-rose-100 transition cursor-pointer"
-                  >
-                    + Add {draft.unit_count || 0} Units
-                  </button>
-                </div>
-              </div>
-
-              <div className="pt-1 border-t border-slate-200/70">
-                <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
-                  Default Rack Slot (Optional — applies to generated &amp; existing units)
-                </label>
-                <RackSlotPicker
-                  value={draft.default_rack || EMPTY_RACK}
-                  onChange={handleApplyRackToAll}
-                />
-              </div>
-            </div>
-          )}
-
-          {/* 3. Unit / Lump Breakdown */}
+          {/* 2. Unit / Lump Breakdown */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-black uppercase tracking-wider text-slate-700">
@@ -483,17 +376,16 @@ export const GrnLineItemModal: React.FC<GrnLineItemModalProps> = ({
 
             {draft.lump_details.length === 0 ? (
               <div className="py-6 px-4 text-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 text-xs text-slate-400 font-medium">
-                Use the Quick Add box above or click &ldquo;+ Add Unit&rdquo; to record received{' '}
-                {isFabric ? 'lumps' : 'units'}.
+                Click &ldquo;+ Add Unit&rdquo; to record received {isFabric ? 'lumps' : 'units'}.
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-64 overflow-y-auto pr-1 custom-scrollbar">
+              <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1 custom-scrollbar">
                 {draft.lump_details.map((l, lIdx) => (
                   <div
                     key={lIdx}
-                    className="flex flex-wrap items-center gap-2.5 bg-slate-50/70 p-2.5 rounded-xl border border-slate-200"
+                    className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 bg-slate-50/70 px-3 py-2.5 rounded-xl border border-slate-200"
                   >
-                    <span className="text-[11px] font-mono font-bold text-slate-700 px-2.5 py-1 bg-white border border-slate-200 rounded-lg">
+                    <span className="text-[11px] font-mono font-bold text-slate-700 px-2.5 py-1 bg-white border border-slate-200 rounded-lg shrink-0 whitespace-nowrap">
                       {l.lump_no}
                     </span>
                     <input
@@ -516,12 +408,12 @@ export const GrnLineItemModal: React.FC<GrnLineItemModalProps> = ({
                         );
                       }}
                       placeholder="Qty"
-                      className="w-20 px-2.5 py-1.5 text-xs font-bold border border-slate-200 rounded-lg bg-white"
+                      className="w-24 shrink-0 px-2.5 py-1.5 text-xs font-bold border border-slate-200 rounded-lg bg-white"
                     />
-                    <span className="text-[11px] text-slate-500 font-semibold">
+                    <span className="text-[11px] text-slate-500 font-semibold shrink-0 whitespace-nowrap">
                       {l.uom || draft.uom}
                     </span>
-                    <div className="flex-1 min-w-[150px]">
+                    <div className="flex-1 min-w-[220px]">
                       <RackSlotPicker
                         value={{
                           rack_no: l.rack_no || '',
@@ -598,22 +490,13 @@ export const GrnLineItemModal: React.FC<GrnLineItemModalProps> = ({
             >
               {viewOnly ? 'Close' : 'Cancel'}
             </button>
-            {!viewOnly && !isEditing && (
-              <button
-                type="button"
-                onClick={() => handleSave(true)}
-                className="px-4 py-2 text-xs font-black uppercase tracking-wider text-[#C82A2B] bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl cursor-pointer"
-              >
-                Save &amp; Add Another
-              </button>
-            )}
             {!viewOnly && (
               <button
                 type="button"
                 onClick={() => handleSave(false)}
                 className="px-5 py-2 text-xs font-black uppercase tracking-wider text-white bg-[#C82A2B] hover:bg-[#A81D1E] rounded-xl shadow-xs cursor-pointer"
               >
-                {isEditing ? 'Update Line' : 'Save Line'}
+                {isEditing ? 'Update Line' : 'Save'}
               </button>
             )}
           </div>

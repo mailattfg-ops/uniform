@@ -8,6 +8,7 @@ import toast from '@/components/ui/toast';
 
 import { compileJobCardHTML, compileGarmentStickersHTML, compilePersonWiseTravelerSheetsHTML, type JobCardPrintData, type ChildJobCardData } from '@/lib/compileJobCardHTML';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { getDocumentQrDataUrl } from '@/components/documents/DocumentQrBadge';
 
 interface QuotationItem {
   id: number;
@@ -193,6 +194,21 @@ export default function JobCardsPage() {
   const [childPieces, setChildPieces] = useState<ChildJobCardData[]>([]);
   const [loadingPieces, setLoadingPieces] = useState(false);
   const [pieceSearch, setPieceSearch] = useState('');
+  const [printDocQrUrl, setPrintDocQrUrl] = useState<string>('');
+
+  useEffect(() => {
+    let active = true;
+    if (!showPrintModal || !printCard?.id) {
+      setPrintDocQrUrl('');
+      return;
+    }
+    getDocumentQrDataUrl('jobcard', printCard.id, 110).then((url) => {
+      if (active) setPrintDocQrUrl(url);
+    });
+    return () => {
+      active = false;
+    };
+  }, [showPrintModal, printCard?.id]);
 
   // Sticker print modal
   const [showStickerModal, setShowStickerModal] = useState(false);
@@ -690,7 +706,7 @@ export default function JobCardsPage() {
                 srcDoc={
                   printViewMode === 'traveler'
                     ? compilePersonWiseTravelerSheetsHTML(printCard.child_pieces || childPieces, printCard)
-                    : compileJobCardHTML(printCard)
+                    : compileJobCardHTML(printCard, printDocQrUrl)
                 }
                 className="w-full max-w-[840px] h-full bg-white rounded-xl shadow-md border border-slate-200"
                 title="Job Card Print Preview"

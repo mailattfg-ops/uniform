@@ -1,3 +1,4 @@
+import QRCode from 'qrcode';
 import { formatDate } from './formatters';
 
 export interface JobCardPrintData {
@@ -53,6 +54,28 @@ const CODE39_PATTERNS: Record<string, string> = {
   '$': '010101000', '/': '010100010', '+': '010001010', '%': '000101010',
   '*': '010010100'
 };
+
+export function generateInlineQrSVG(value: string, size = 72): string {
+  if (!value) return '';
+  try {
+    const qr = QRCode.create(String(value).trim(), { errorCorrectionLevel: 'M' });
+    const count = qr.modules.size;
+    const data = qr.modules.data;
+    const margin = 2;
+    const total = count + margin * 2;
+    let rects = '';
+    for (let r = 0; r < count; r++) {
+      for (let c = 0; c < count; c++) {
+        if (data[r * count + c]) {
+          rects += `<rect x="${c + margin}" y="${r + margin}" width="1" height="1" fill="#0f172a"/>`;
+        }
+      }
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="${size}" height="${size}" shape-rendering="crispEdges"><rect width="${total}" height="${total}" fill="#ffffff"/>${rects}</svg>`;
+  } catch {
+    return '';
+  }
+}
 
 export function generateInlineBarcodeSVG(value: string, height = 55, barWidth = 2): string {
   if (!value) return '';
@@ -303,11 +326,11 @@ export function extractDressMeasurements(
   return result;
 }
 
-export function compileJobCardHTML(jc: JobCardPrintData): string {
+export function compileJobCardHTML(jc: JobCardPrintData, docQrDataUrl?: string): string {
   const orgName = jc.orders?.quotations?.organizations?.name || jc.orders?.quotations?.title || 'Institutional Client';
   const orderNo = jc.orders?.order_no || `ORD-${jc.order_id}`;
   const quoteNo = jc.orders?.quotations?.quotation_no || '—';
-  const barcodeSVG = generateInlineBarcodeSVG(jc.job_card_no, 50, 1.8);
+  const barcodeSVG = generateInlineQrSVG(jc.job_card_no, 76);
 
   const printDate = formatDate(new Date(), true);
 
@@ -858,8 +881,13 @@ export function compileJobCardHTML(jc: JobCardPrintData): string {
           <div class="brand-subtitle">Central Factory Unit • Production &amp; Quality Management</div>
         </td>
         <td style="text-align: right; vertical-align: middle;">
-          <span class="doc-badge">Production Travel Card</span>
-          <div style="font-size: 9px; color: #64748b; margin-top: 3px;">Printed: ${printDate}</div>
+          <div style="display: inline-flex; align-items: center; gap: 10px;">
+            <div>
+              <span class="doc-badge">Production Travel Card</span>
+              <div style="font-size: 9px; color: #64748b; margin-top: 3px;">Printed: ${printDate}</div>
+            </div>
+            ${docQrDataUrl ? `<div style="display:inline-flex;flex-direction:column;align-items:center;padding:3px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;"><img src="${docQrDataUrl}" alt="Scan PDF" style="width:48px;height:48px;display:block;" /><span style="font-size:6.5px;font-weight:800;text-transform:uppercase;color:#64748b;margin-top:1px;">Scan PDF</span></div>` : ''}
+          </div>
         </td>
       </tr>
     </table>
@@ -1597,7 +1625,7 @@ export function compilePersonWiseTravelerSheetsHTML(
   const orderNo = jc.orders?.order_no || `ORD-${jc.order_id}`;
   const quoteNo = jc.orders?.quotations?.quotation_no || '—';
   const fabricName = jc.size_breakdown?.fabric_name || 'Standard Production Mill Fabric';
-  const parentBarcodeSVG = generateInlineBarcodeSVG(jc.job_card_no, 42, 1.4);
+  const parentBarcodeSVG = generateInlineQrSVG(jc.job_card_no, 58);
 
   const sb = jc.size_breakdown || {};
   const firstChild = childCards[0];
@@ -1672,7 +1700,7 @@ export function compilePersonWiseTravelerSheetsHTML(
         const admissionNo = first.admission_no || `#${first.member_id || groupIdx + 1}`;
         const totalPiecesForMember = pieces.length;
         const mainPieceBarcode = first.barcode;
-        const pieceBarcodeSVG = generateInlineBarcodeSVG(mainPieceBarcode, 48, 1.6);
+        const pieceBarcodeSVG = generateInlineQrSVG(mainPieceBarcode, 74);
 
         // Resolve all fabric specifications (Main Fabric & Attachment Fabrics)
         const fMeta = first.custom_measurements?._fabric || {};
@@ -1979,7 +2007,7 @@ export function compilePersonWiseTravelerSheetsHTML(
         const bundleQty = pieces.length;
         const first = pieces[0] || {};
         const firstBarcode = pieces[0]?.barcode || `BRC-${jc.id}-SZ${size}`;
-        const pieceBarcodeSVG = generateInlineBarcodeSVG(firstBarcode, 48, 1.6);
+        const pieceBarcodeSVG = generateInlineQrSVG(firstBarcode, 74);
 
         // Resolve all fabric specifications (Main Fabric & Attachment Fabrics)
         const fMeta = first.custom_measurements?._fabric || {};
