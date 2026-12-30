@@ -33,10 +33,14 @@ export function getCurrentUserMeta(): CurrentUserMeta {
   }
 }
 
-export function computeBranchPrice(basePrice: number | string | null | undefined): number {
+export function computeBranchPrice(
+  basePrice: number | string | null | undefined,
+  markupPercent = 12
+): number {
   const n = Number(basePrice);
   if (!Number.isFinite(n) || n <= 0) return 0;
-  return Number((n * BRANCH_MARKUP_MULTIPLIER).toFixed(2));
+  const pct = Number.isFinite(Number(markupPercent)) && Number(markupPercent) >= 0 ? Number(markupPercent) : 12;
+  return Number((n * (1 + pct / 100)).toFixed(2));
 }
 
 export function isFactoryBranch(branch: any): boolean {

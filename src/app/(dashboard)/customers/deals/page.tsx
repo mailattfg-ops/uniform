@@ -151,19 +151,24 @@ export default function DealsRegistryPage() {
 
   // Helper to calculate financials and the exact Sales Order deal lifecycle stage
   const getDealFinancials = useCallback((l: Lead) => {
-    const matchedQuotes = quotations.filter(q => 
-      (l.organization_id && q.organization_id === l.organization_id) ||
-      (q.lead_id && (q.lead_id === l.id || q.lead_id === -l.id)) ||
-      (l.id < 0 && q.id === -l.id) ||
-      ((q.organizations as any)?.name && (q.organizations as any)?.name.toLowerCase() === l.name.toLowerCase())
-    );
+    const matchedQuotes = l.id < 0
+      ? quotations.filter(q => q.id === -l.id)
+      : quotations.filter(q =>
+          (l.organization_id && q.organization_id === l.organization_id) ||
+          (q.lead_id && q.lead_id === l.id) ||
+          ((q.organizations as any)?.name && (q.organizations as any)?.name.toLowerCase() === l.name.toLowerCase())
+        );
 
     const quoteAmount = matchedQuotes.reduce((sum, q) => sum + (parseFloat(q.final_quote_value) || 0), 0);
     const quoteIds = matchedQuotes.map(q => q.id);
     const matchedPayments = payments.filter(p => quoteIds.includes(p.quotation_id));
     const paymentAdvance = matchedPayments.reduce((sum, p) => sum + (parseFloat(p.amount) || 0), 0);
 
-    const approvedQuote = matchedQuotes.find(q => q.status === 'Approved') || matchedQuotes[0];
+    // Prefer an active (non-CORP_APPROVED) Approved quotation so repeat orders are never shadowed by an older converted quote
+    const activeApprovedQuote = matchedQuotes.find(
+      q => q.status === 'Approved' && q.metrics_summary?.so_deal_stage !== 'CORP_APPROVED'
+    );
+    const approvedQuote = activeApprovedQuote || matchedQuotes.find(q => q.status === 'Approved') || matchedQuotes[0];
     const hasApprovedQuote = matchedQuotes.some(q => q.status === 'Approved');
     const quotePaid = parseFloat(approvedQuote?.paid_amount || '0');
     const advanceAmount = quotePaid > 0 ? quotePaid : paymentAdvance;
@@ -181,7 +186,9 @@ export default function DealsRegistryPage() {
       dealStage = 'NEW_DEALS';
     }
 
-    const isCorporateApproved = dealStage === 'CORP_APPROVED' || l.status === 'SO Converted Deals';
+    const isCorporateApproved =
+      dealStage === 'CORP_APPROVED' ||
+      (l.status === 'SO Converted Deals' && !activeApprovedQuote);
 
     return {
       quoteAmount,
@@ -200,25 +207,29 @@ export default function DealsRegistryPage() {
   // Rule: When corporate approves, the deal disappears from the Deals registry table!
   const allDeals = useMemo(() => {
     const dealsFromLeads = leads.filter(l => {
+      if (l.status === 'SO Converted Deals') return false;
       if (l.status === 'Deals') return true;
-      const hasApprovedQuote = quotations.some(q => 
-        q.status === 'Approved' && (
+      const hasActiveApprovedQuote = quotations.some(q => 
+        q.status === 'Approved' &&
+        q.metrics_summary?.so_deal_stage !== 'CORP_APPROVED' && (
           (l.organization_id && q.organization_id === l.organization_id) ||
           (q.lead_id && q.lead_id === l.id) ||
           ((q.organizations as any)?.name && (q.organizations as any)?.name.toLowerCase() === l.name.toLowerCase())
         )
       );
-      return hasApprovedQuote;
+      return hasActiveApprovedQuote;
     });
+
+    const representedQuoteIds = new Set<number>();
+    for (const l of dealsFromLeads) {
+      const fin = getDealFinancials(l);
+      if (fin.approvedQuote?.id) representedQuoteIds.add(fin.approvedQuote.id);
+    }
 
     const approvedQuotesWithoutLead = quotations.filter(q => {
       if (q.status !== 'Approved') return false;
-      const alreadyIncluded = dealsFromLeads.some(l => 
-        (l.organization_id && q.organization_id === l.organization_id) ||
-        (q.lead_id && q.lead_id === l.id) ||
-        ((q.organizations as any)?.name && (q.organizations as any)?.name.toLowerCase() === l.name.toLowerCase())
-      );
-      return !alreadyIncluded;
+      if (q.metrics_summary?.so_deal_stage === 'CORP_APPROVED') return false;
+      return !representedQuoteIds.has(q.id);
     });
 
     const synthesizedDeals: Lead[] = approvedQuotesWithoutLead.map(q => {
@@ -1527,6 +1538,31 @@ function CorporateApprovalModal({
     }
   };
 
+  const handleCorpReview = async (action: 'Hold' | 'Reject') => {
+    if (!approvalNotes.trim()) {
+      toast.error(`Please enter a reason before selecting ${action}`);
+      return;
+    }
+    setIsApproving(true);
+    const loadingToast = toast.loading(`HQ ${action === 'Hold' ? 'holding' : 'rejecting'} deal...`);
+    try {
+      await api.put(`/quotations/${quotation.id}/corporate-review-so`, {
+        action,
+        reason: approvalNotes.trim(),
+      });
+      toast.success(
+        action === 'Hold' ? 'Deal placed on Hold by HQ.' : 'Deal rejected by HQ and returned to SO Draft.',
+        { id: loadingToast }
+      );
+      onSuccess();
+      onClose();
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || `Failed to ${action.toLowerCase()} deal`, { id: loadingToast });
+    } finally {
+      setIsApproving(false);
+    }
+  };
+
   const quoteTotal = parseFloat(quotation?.final_quote_value || '0');
   const advancePaid = parseFloat(quotation?.paid_amount || '0');
 
@@ -1586,13 +1622,29 @@ function CorporateApprovalModal({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-zinc-100 bg-zinc-50/50">
+        <div className="flex flex-wrap items-center justify-end gap-2 px-6 py-4 border-t border-zinc-100 bg-zinc-50/50">
           <button
             type="button"
             onClick={onClose}
             className="px-4 py-2 text-xs font-bold text-zinc-600 hover:text-zinc-800 hover:bg-zinc-100 rounded-xl transition-colors cursor-pointer"
           >
             Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => handleCorpReview('Hold')}
+            disabled={isApproving}
+            className="px-4 py-2 text-xs font-bold text-amber-800 bg-amber-100 hover:bg-amber-200 disabled:opacity-50 rounded-xl transition-colors cursor-pointer"
+          >
+            Put on Hold
+          </button>
+          <button
+            type="button"
+            onClick={() => handleCorpReview('Reject')}
+            disabled={isApproving}
+            className="px-4 py-2 text-xs font-bold text-rose-700 bg-rose-100 hover:bg-rose-200 disabled:opacity-50 rounded-xl transition-colors cursor-pointer"
+          >
+            Reject to Draft
           </button>
           <button
             type="button"

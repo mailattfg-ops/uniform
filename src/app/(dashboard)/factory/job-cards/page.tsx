@@ -1,7 +1,7 @@
 'use client';
 import { Select } from '@/components/ui/Select';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import api from '@/lib/api';
 import { FileText, Check, X, Pause, Printer, Plus, AlertCircle, RefreshCw, ChevronDown, Package2, Layers, Tag, QrCode, Search, User, Users, ExternalLink } from 'lucide-react';
 import toast from '@/components/ui/toast';
@@ -212,6 +212,10 @@ export default function JobCardsPage() {
 
   // Sticker print modal
   const [showStickerModal, setShowStickerModal] = useState(false);
+  const stickerHtml = useMemo(() => {
+    if (!showStickerModal || !printCard) return '';
+    return compileGarmentStickersHTML(childPieces, printCard);
+  }, [showStickerModal, printCard, childPieces]);
 
   const handleOpenPieces = async (jc: JobCard) => {
     setPiecesCard(jc);
@@ -464,6 +468,22 @@ export default function JobCardsPage() {
                     className="flex-1 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg text-xs font-bold flex items-center justify-center gap-1"
                   >
                     <Pause className="w-3.5 h-3.5" /> Hold
+                  </button>
+                  <button
+                    onClick={() => { setSelectedCard(jc); setActionType('Reject'); setShowActionModal(true); }}
+                    className="flex-1 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1"
+                  >
+                    <X className="w-3.5 h-3.5" /> Reject
+                  </button>
+                </div>
+              )}
+              {(jc.po_handler_action === 'Hold' || jc.status?.includes('Held') || jc.status === 'Hold') && (
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => { setSelectedCard(jc); setActionType('Accept'); setShowActionModal(true); }}
+                    className="flex-1 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1"
+                  >
+                    <Check className="w-3.5 h-3.5" /> Resume / Accept
                   </button>
                   <button
                     onClick={() => { setSelectedCard(jc); setActionType('Reject'); setShowActionModal(true); }}
@@ -1075,7 +1095,7 @@ export default function JobCardsPage() {
             <div className="flex-1 bg-slate-100 p-4 overflow-auto flex justify-center">
               <iframe
                 id="stickers-print-frame"
-                srcDoc={compileGarmentStickersHTML(childPieces, printCard)}
+                srcDoc={stickerHtml}
                 className="w-full max-w-[840px] h-full bg-white rounded-xl shadow-md border border-slate-200"
                 title="Stickers Print Preview"
               />

@@ -10,7 +10,6 @@ import toast from '@/components/ui/toast';
 import { formatDate, formatContactPerson, formatPhoneNumber } from '@/lib/formatters';
 import { normalizeSize } from '@/lib/sizing';
 import { Barcode } from '@/components/ui/Barcode';
-import { DocumentQrBadge } from '@/components/documents/DocumentQrBadge';
 import { CustomerRiskFavBadge } from '@/components/ui/CustomerRiskFavBadge';
 import CartonPackingModal from '@/components/orders/CartonPackingModal';
 import {
@@ -765,11 +764,11 @@ export default function OrderPlacementPage() {
       )
     },
     {
-      header: 'QR Code',
+      header: 'Barcode Index',
       className: 'whitespace-nowrap',
       accessor: (item) => (
-        <div className="flex justify-center">
-          <DocumentQrBadge docType="order" docId={item.id} docNo={item.order_no} size={36} />
+        <div className="w-28 bg-zinc-50 rounded-md border border-zinc-100 p-0.5 flex justify-center">
+          <Barcode value={item.barcode} height={18} showText={true} barWidth={0.9} className="p-0 shadow-none bg-transparent" />
         </div>
       )
     },
@@ -1542,12 +1541,11 @@ export default function OrderPlacementPage() {
                         </div>
                       </div>
 
-                      {/* Barcode, QR & Footer */}
-                      <div className="flex items-center justify-between border-t-2 border-zinc-900 pt-1 shrink-0 mt-auto gap-1.5">
+                      {/* Barcode & Footer */}
+                      <div className="flex items-center justify-between border-t-2 border-zinc-900 pt-1 shrink-0 mt-auto">
                         <div className="flex flex-col items-center flex-1">
                           <Barcode value={printOrder.barcode || printOrder.order_no} height={20} showText={true} barWidth={1.1} className="p-0 shadow-none bg-transparent" />
                         </div>
-                        <DocumentQrBadge docType="order" docId={printOrder.id} docNo={printOrder.order_no} size={34} className="p-0.5!" />
                         <div className="text-right text-[5.5px] text-zinc-500 font-semibold pl-2 border-l border-zinc-300">
                           <div className="font-bold text-emerald-700">QC VERIFIED</div>
                           <div className="font-mono text-zinc-700 mt-0.5">PKG LOT #01</div>

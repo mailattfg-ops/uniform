@@ -420,16 +420,18 @@ export function compileJobCardHTML(jc: JobCardPrintData, docQrDataUrl?: string):
 
   const mainCode = firstPiece?.fabric_code || sb.fabric_code || (sb.fabric_id ? `FAB-${sb.fabric_id}` : 'FAB-STD');
   const mainName = firstPiece?.fabric_name || sb.fabric_name || 'Standard Production Mill Fabric';
-  const mainRate = Number(firstPiece?.fabric_length || firstPiece?.fabric_meters || sb.main_fabric_meters) || 1.25;
+  const mainRate = Number(firstPiece?.fabric_length ?? firstPiece?.fabric_meters ?? sb.main_fabric_meters ?? 0);
   const mainShade = firstPiece?.fabric_shade || sb.shade || null;
-  fabricRowsList.push({
-    role: 'MAIN FABRIC',
-    badgeBg: '#0f172a',
-    code: mainCode,
-    name: mainName,
-    shade: mainShade,
-    ratePerPc: mainRate,
-  });
+  if (mainRate > 0 || sb.fabric_id || sb.fabric_name) {
+    fabricRowsList.push({
+      role: 'MAIN FABRIC',
+      badgeBg: '#0f172a',
+      code: mainCode,
+      name: mainName,
+      shade: mainShade,
+      ratePerPc: mainRate,
+    });
+  }
 
   const att1Id = firstPiece?.attachment1_id || sb.attachment_fabric1_id || null;
   const att1Name = firstPiece?.attachment1_name || sb.attachment_fabric1_name || null;
@@ -1201,12 +1203,12 @@ export function compileGarmentStickersHTML(
         jc.size_breakdown?.fabric_name ||
         'Production Fabric';
       const cardFabricMeters =
-        card.fabric_length ||
-        card.fabric_meters ||
-        mainMeta.length ||
-        fMeta.length ||
-        jc.size_breakdown?.main_fabric_meters ||
-        '1.25';
+        card.fabric_length ??
+        card.fabric_meters ??
+        mainMeta.length ??
+        fMeta.length ??
+        jc.size_breakdown?.main_fabric_meters ??
+        '0';
 
       // Resolve Attachment Fabric 1 details
       const att1Meta = fMeta.attachment1 || null;
@@ -1718,12 +1720,12 @@ export function compilePersonWiseTravelerSheetsHTML(
           jc.size_breakdown?.fabric_name ||
           fabricName;
         const mainMeters =
-          first.fabric_length ||
-          first.fabric_meters ||
-          mainMeta.length ||
-          fMeta.length ||
-          jc.size_breakdown?.main_fabric_meters ||
-          '1.25';
+          first.fabric_length ??
+          first.fabric_meters ??
+          mainMeta.length ??
+          fMeta.length ??
+          jc.size_breakdown?.main_fabric_meters ??
+          '0';
         const mainShade =
           first.fabric_shade ||
           mainMeta.shade ||
@@ -2025,12 +2027,12 @@ export function compilePersonWiseTravelerSheetsHTML(
           jc.size_breakdown?.fabric_name ||
           fabricName;
         const mainMeters =
-          first.fabric_length ||
-          first.fabric_meters ||
-          mainMeta.length ||
-          fMeta.length ||
-          jc.size_breakdown?.main_fabric_meters ||
-          '1.25';
+          first.fabric_length ??
+          first.fabric_meters ??
+          mainMeta.length ??
+          fMeta.length ??
+          jc.size_breakdown?.main_fabric_meters ??
+          '0';
         const mainShade =
           first.fabric_shade ||
           mainMeta.shade ||

@@ -30,6 +30,7 @@ interface CompanySettings {
   ifsc_code: string;
   upi_id: string;
   qr_image?: string | null;
+  branch_markup_percent?: string | number;
 }
 
 interface TaxMaster {
@@ -63,7 +64,8 @@ export default function CompanySettingsPage() {
     branch_name: '',
     ifsc_code: '',
     upi_id: '',
-    qr_image: null
+    qr_image: null,
+    branch_markup_percent: '12'
   });
 
   useEffect(() => {
@@ -133,7 +135,8 @@ export default function CompanySettingsPage() {
           branch_name: d.branch_name || '',
           ifsc_code: d.ifsc_code || '',
           upi_id: d.upi_id || '',
-          qr_image: d.qr_image || null
+          qr_image: d.qr_image || null,
+          branch_markup_percent: d.branch_markup_percent !== undefined && d.branch_markup_percent !== null ? String(d.branch_markup_percent) : '12'
         });
       }
     } catch (err: any) {
@@ -315,6 +318,15 @@ export default function CompanySettingsPage() {
                 placeholder="e.g. 7902499991@upi"
                 required
                 icon={<QrCode size={16} />}
+              />
+
+              <Input
+                label="Branch Transfer Markup (%)"
+                type="number"
+                value={String(settings.branch_markup_percent ?? '12')}
+                onChange={(e) => handleInputChange('branch_markup_percent', e.target.value)}
+                placeholder="e.g. 12"
+                icon={<Building2 size={16} />}
               />
 
               {/* QR Code Upload Option */}

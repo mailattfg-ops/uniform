@@ -6,7 +6,6 @@ import api from '@/lib/api';
 
 export type VerifiableDocType =
   | 'quotation'
-  | 'order'
   | 'proforma'
   | 'invoice'
   | 'challan'

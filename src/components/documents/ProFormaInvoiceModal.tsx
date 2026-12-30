@@ -294,8 +294,15 @@ export default function ProFormaInvoiceModal({
   const discountVal = data.discount || 0;
   const taxableVal = Math.max(0, subTotalCalculated - discountVal);
   const taxRate = data.tax_rate ?? 5;
-  const gstAmount = data.tax_amount ?? (taxableVal * (taxRate / 100));
-  const grandTotal = data.grand_total || data.amount || (taxableVal + gstAmount);
+  const rawGrandTotal = Number(data.grand_total || data.amount || 0);
+  const rawTaxAmount = data.tax_amount !== undefined && data.tax_amount !== null ? Number(data.tax_amount) : null;
+  const gstAmount =
+    rawTaxAmount !== null && rawTaxAmount > 0
+      ? rawTaxAmount
+      : rawGrandTotal > taxableVal + 0.01
+        ? Number((rawGrandTotal - taxableVal).toFixed(2))
+        : Number((taxableVal * (taxRate / 100)).toFixed(2));
+  const grandTotal = rawGrandTotal > 0 ? rawGrandTotal : (taxableVal + gstAmount);
 
   return (
     <div className="fixed inset-0 z-[150] flex items-center justify-center p-2 sm:p-4 bg-slate-900/70 backdrop-blur-md overflow-y-auto animate-in fade-in duration-200">

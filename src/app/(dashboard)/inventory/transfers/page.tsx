@@ -32,6 +32,9 @@ export default function ThreeTierStockAndTransfersPage() {
   const [committedStock, setCommittedStock] = useState<any[]>([]);
   const [transfers, setTransfers] = useState<any[]>([]);
   const [migrationPending, setMigrationPending] = useState(false);
+  const [branchMarkupPercent, setBranchMarkupPercent] = useState<number>(12);
+  const [markupDraft, setMarkupDraft] = useState<string>('12');
+  const [savingMarkup, setSavingMarkup] = useState(false);
 
   // Create Transfer Modal
   const [showTransferModal, setShowTransferModal] = useState(false);
@@ -40,6 +43,7 @@ export default function ThreeTierStockAndTransfersPage() {
   const [transferNotes, setTransferNotes] = useState('');
   const [selectedBalanceId, setSelectedBalanceId] = useState('');
   const [transferQty, setTransferQty] = useState('1');
+  const [transferMarkupPct, setTransferMarkupPct] = useState('12');
   const [transferRate, setTransferRate] = useState('0');
   const [transferTaxRate, setTransferTaxRate] = useState('5');
   const [submittingTransfer, setSubmittingTransfer] = useState(false);
@@ -142,6 +146,10 @@ export default function ThreeTierStockAndTransfersPage() {
         api.get('/branches'),
       ]);
       setIsHq(Boolean(sumRes.data?.is_hq));
+      const serverMarkup = Number(sumRes.data?.branch_markup_percent ?? 12);
+      setBranchMarkupPercent(Number.isFinite(serverMarkup) ? serverMarkup : 12);
+      setMarkupDraft(String(Number.isFinite(serverMarkup) ? serverMarkup : 12));
+      setTransferMarkupPct(String(Number.isFinite(serverMarkup) ? serverMarkup : 12));
       setOpenStock(sumRes.data?.open_stock || []);
       setReservedStock(sumRes.data?.reserved_stock || []);
       setCommittedStock(sumRes.data?.committed_stock || []);
@@ -175,6 +183,28 @@ export default function ThreeTierStockAndTransfersPage() {
     }
   };
 
+  const handleSaveGlobalMarkup = async () => {
+    const pct = Number(markupDraft);
+    if (!Number.isFinite(pct) || pct < 0 || pct > 500) {
+      toast.error('Enter a valid markup % between 0 and 500');
+      return;
+    }
+    setSavingMarkup(true);
+    try {
+      const res = await api.put('/stock-tiers/markup-percent', { branch_markup_percent: pct });
+      const saved = Number(res.data?.branch_markup_percent ?? pct);
+      setBranchMarkupPercent(saved);
+      setMarkupDraft(String(saved));
+      setTransferMarkupPct(String(saved));
+      toast.success(`Branch markup updated to +${saved}%`);
+      loadAll();
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Failed to update branch markup %');
+    } finally {
+      setSavingMarkup(false);
+    }
+  };
+
   const handleCreateTransfer = async (e: React.FormEvent) => {
     e.preventDefault();
     const bal = openStock.find((o) => String(o.id) === String(selectedBalanceId));
@@ -185,10 +215,12 @@ export default function ThreeTierStockAndTransfersPage() {
     setSubmittingTransfer(true);
     try {
       const hqBase = Number(bal.hq_base_price ?? bal.unit_price ?? 0);
+      const effMarkup = Number(transferMarkupPct !== '' ? transferMarkupPct : branchMarkupPercent);
       await api.post('/stock-transfers', {
         from_branch_id: Number(transferFromBranchId || bal.branch_id),
         to_branch_id: Number(transferToBranchId),
         notes: transferNotes,
+        markup_percent: effMarkup,
         items: [
           {
             inventory_balance_id: bal.id,
@@ -200,7 +232,8 @@ export default function ThreeTierStockAndTransfersPage() {
             size: bal.size || '',
             quantity: Number(transferQty),
             hq_base_rate: hqBase,
-            unit_rate: Number(transferRate) || computeBranchPrice(hqBase),
+            markup_percent: effMarkup,
+            unit_rate: Number(transferRate) || computeBranchPrice(hqBase, effMarkup),
             tax_rate: Number(transferTaxRate || 5),
           },
         ],
@@ -235,7 +268,7 @@ export default function ThreeTierStockAndTransfersPage() {
         <div>
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-50 text-[#C82A2B] border border-rose-200">
-              {isHq ? 'HQ / Admin Full Visibility' : 'Franchise Branch View (+12% Pricing)'}
+              {isHq ? 'HQ / Admin Full Visibility' : `Franchise Branch View (+${branchMarkupPercent}% Pricing)`}
             </span>
           </div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight mt-1">
@@ -322,8 +355,8 @@ export default function ThreeTierStockAndTransfersPage() {
               <h3 className="text-sm font-black text-slate-900">Open Stock (Visible Across All Branches &amp; HQ)</h3>
               <p className="text-xs text-slate-500">
                 {isHq
-                  ? 'HQ / Admin view shows both HQ Base Price and Branch (+12%) Price.'
-                  : 'Franchise Branch view shows +12% Branch Pricing.'}
+                  ? `HQ / Admin view shows both HQ Base Price and Branch (+${branchMarkupPercent}%) Price.`
+                  : `Franchise Branch view shows +${branchMarkupPercent}% Branch Pricing.`}
               </p>
             </div>
           </div>
@@ -336,7 +369,7 @@ export default function ThreeTierStockAndTransfersPage() {
                   <th className="px-4 py-3">Size</th>
                   <th className="px-4 py-3 text-right">Open Qty</th>
                   {isHq && <th className="px-4 py-3 text-right">HQ Base Price</th>}
-                  <th className="px-4 py-3 text-right">Branch Price (+12%)</th>
+                  <th className="px-4 py-3 text-right">Branch Price (+{branchMarkupPercent}%)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -477,11 +510,35 @@ export default function ThreeTierStockAndTransfersPage() {
       {/* Tab 4: Stock Transfers & Invoicing */}
       {activeTab === 'transfers' && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="p-4 border-b border-slate-100">
-            <h3 className="text-sm font-black text-slate-900">Stock Transfers &amp; Inter-Branch Invoicing</h3>
-            <p className="text-xs text-slate-500">
-              Transfers automatically generate an invoice at +12% branch rate and post separate entries to each branch&apos;s books.
-            </p>
+          <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-black text-slate-900">Stock Transfers &amp; Inter-Branch Invoicing</h3>
+              <p className="text-xs text-slate-500">
+                Transfers automatically generate an invoice at +{branchMarkupPercent}% default branch rate (editable per transfer) and post separate entries to each branch&apos;s books.
+              </p>
+            </div>
+            {isHq && (
+              <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
+                <span className="font-bold text-slate-600 whitespace-nowrap">Branch Markup %:</span>
+                <input
+                  type="number"
+                  min="0"
+                  max="500"
+                  step="0.5"
+                  value={markupDraft}
+                  onChange={(e) => setMarkupDraft(e.target.value)}
+                  className="w-16 px-2 py-1 text-xs font-mono font-bold text-center bg-white border border-slate-200 rounded-lg"
+                />
+                <button
+                  type="button"
+                  disabled={savingMarkup || Number(markupDraft) === branchMarkupPercent}
+                  onClick={handleSaveGlobalMarkup}
+                  className="px-3 py-1 rounded-lg bg-[#C82A2B] hover:bg-[#A81D1E] text-white text-[11px] font-black uppercase tracking-wider cursor-pointer disabled:opacity-40"
+                >
+                  {savingMarkup ? 'Saving...' : 'Apply'}
+                </button>
+              </div>
+            )}
           </div>
           <div className="max-h-[calc(100vh-18rem)] overflow-auto">
             <table className="w-full text-xs text-left">
@@ -602,7 +659,9 @@ export default function ThreeTierStockAndTransfersPage() {
                     setSelectedBalanceId(id);
                     const bal = openStock.find((o) => String(o.id) === id);
                     if (bal) {
-                      setTransferRate(String(bal.branch_price ?? computeBranchPrice(bal.unit_price)));
+                      const hqBase = Number(bal.hq_base_price ?? bal.unit_price ?? 0);
+                      setTransferMarkupPct(String(branchMarkupPercent));
+                      setTransferRate(String(bal.branch_price ?? computeBranchPrice(hqBase, branchMarkupPercent)));
                     }
                   }}
                   className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white"
@@ -618,7 +677,7 @@ export default function ThreeTierStockAndTransfersPage() {
                 </select>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
                   <label className="block font-bold text-slate-600 mb-1">Transfer Qty *</label>
                   <input
@@ -631,14 +690,44 @@ export default function ThreeTierStockAndTransfersPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-600 mb-1">Branch Rate (+12%) ₹</label>
+                  <label className="block font-bold text-slate-600 mb-1">Markup %</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="500"
+                    step="0.5"
+                    value={transferMarkupPct}
+                    onChange={(e) => {
+                      const pctStr = e.target.value;
+                      setTransferMarkupPct(pctStr);
+                      const bal = openStock.find((o) => String(o.id) === String(selectedBalanceId));
+                      const hqBase = Number(bal?.hq_base_price ?? bal?.unit_price ?? 0);
+                      if (hqBase > 0 && pctStr !== '') {
+                        setTransferRate(String(computeBranchPrice(hqBase, Number(pctStr) || 0)));
+                      }
+                    }}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">Branch Rate ₹</label>
                   <input
                     type="number"
                     min="0"
                     step="0.01"
                     required
                     value={transferRate}
-                    onChange={(e) => setTransferRate(e.target.value)}
+                    onChange={(e) => {
+                      const rateStr = e.target.value;
+                      setTransferRate(rateStr);
+                      const bal = openStock.find((o) => String(o.id) === String(selectedBalanceId));
+                      const hqBase = Number(bal?.hq_base_price ?? bal?.unit_price ?? 0);
+                      const rateNum = Number(rateStr);
+                      if (hqBase > 0 && Number.isFinite(rateNum) && rateNum >= 0) {
+                        const derivedPct = ((rateNum / hqBase) - 1) * 100;
+                        setTransferMarkupPct(String(Number(Math.max(0, derivedPct).toFixed(2))));
+                      }
+                    }}
                     className="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono"
                   />
                 </div>
