@@ -233,6 +233,16 @@ export function GlobalSideDock() {
     [historyAll]
   );
 
+  const todayCalendarCount = useMemo(
+    () => calendarTasksActive.filter((t) => String(t.due_date || '').slice(0, 10) === todayStr).length,
+    [calendarTasksActive, todayStr]
+  );
+
+  const todayTodoCount = useMemo(
+    () => manualTodoActive.filter((t) => String(t.due_date || t.created_at || '').slice(0, 10) === todayStr).length,
+    [manualTodoActive, todayStr]
+  );
+
   const refreshUnreadCount = useCallback(async () => {
     try {
       const res = await api.get('/notifications/unread-count');
@@ -573,26 +583,24 @@ export function GlobalSideDock() {
         }`}
       >
         {/* Unified Brand-Colored 3-Tab Pull-Out Edge Rail */}
-        <div className="w-9 shrink-0 mt-24 bg-[#C82A2B] text-white border-l border-y border-[#9E1B1D] rounded-l-xl shadow-[-4px_4px_16px_rgba(200,42,43,0.25)] overflow-hidden divide-y divide-white/15 flex flex-col">
+        <div className="w-9 shrink-0 mt-24 bg-[#C82A2B] text-white border-l border-y border-[#9E1B1D] rounded-l-xl shadow-[-4px_4px_16px_rgba(200,42,43,0.25)] overflow-visible divide-y divide-white/15 flex flex-col">
           {/* 1. Messages */}
           <button
             type="button"
             onClick={() => openDockTo('notifications')}
             title="Messages"
-            className={`w-full h-32 px-0.5 py-3 flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer ${
+            className={`relative w-full h-32 px-0.5 py-3 rounded-tl-xl flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer ${
               isOpen && activeTab === 'notifications'
                 ? 'bg-[#9E1B1D] text-white'
                 : 'text-white/90 hover:bg-[#A81D1E] hover:text-white'
             }`}
           >
-            <div className="relative">
-              <MessageSquare size={14} strokeWidth={2.25} />
-              {unread > 0 && (
-                <span className="absolute -top-1 -right-1.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-white text-[#C82A2B] font-black text-[8px] flex items-center justify-center shadow-xs">
-                  {unread > 99 ? '99+' : unread}
-                </span>
-              )}
-            </div>
+            {unread > 0 && (
+              <span className="absolute left-0 top-1.5 -translate-x-1/2 z-10 min-w-[26px] h-[26px] px-1.5 rounded-full bg-white text-[#C82A2B] border-2 border-[#C82A2B]/50 font-black text-[11px] flex items-center justify-center shadow-lg pointer-events-none">
+                {unread > 99 ? '99+' : unread}
+              </span>
+            )}
+            <MessageSquare size={14} strokeWidth={2.25} />
             <span className="[writing-mode:vertical-rl] text-[9.5px] font-black uppercase tracking-[0.14em] rotate-180">
               Messages
             </span>
@@ -603,20 +611,18 @@ export function GlobalSideDock() {
             type="button"
             onClick={() => openDockTo('tasks')}
             title="Calendar"
-            className={`w-full h-32 px-0.5 py-3 flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer ${
+            className={`relative w-full h-32 px-0.5 py-3 flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer ${
               isOpen && activeTab === 'tasks'
                 ? 'bg-[#9E1B1D] text-white'
                 : 'text-white/90 hover:bg-[#A81D1E] hover:text-white'
             }`}
           >
-            <div className="relative">
-              <Calendar size={14} strokeWidth={2.25} />
-              {calendarTasksActive.length > 0 && (
-                <span className="absolute -top-1 -right-1.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-white text-[#C82A2B] font-black text-[8px] flex items-center justify-center shadow-xs">
-                  {calendarTasksActive.length > 99 ? '99+' : calendarTasksActive.length}
-                </span>
-              )}
-            </div>
+            {todayCalendarCount > 0 && (
+              <span className="absolute left-0 top-1.5 -translate-x-1/2 z-10 min-w-[26px] h-[26px] px-1.5 rounded-full bg-white text-[#C82A2B] border-2 border-[#C82A2B]/50 font-black text-[11px] flex items-center justify-center shadow-lg pointer-events-none">
+                {todayCalendarCount > 99 ? '99+' : todayCalendarCount}
+              </span>
+            )}
+            <Calendar size={14} strokeWidth={2.25} />
             <span className="[writing-mode:vertical-rl] text-[9.5px] font-black uppercase tracking-[0.14em] rotate-180">
               Calendar
             </span>
@@ -627,20 +633,18 @@ export function GlobalSideDock() {
             type="button"
             onClick={() => openDockTo('todo')}
             title="To-Do List"
-            className={`w-full h-32 px-0.5 py-3 flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer ${
+            className={`relative w-full h-32 px-0.5 py-3 ${!measurementCtx ? 'rounded-bl-xl' : ''} flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer ${
               isOpen && activeTab === 'todo'
                 ? 'bg-[#9E1B1D] text-white'
                 : 'text-white/90 hover:bg-[#A81D1E] hover:text-white'
             }`}
           >
-            <div className="relative">
-              <ListTodo size={14} strokeWidth={2.25} />
-              {manualTodoActive.length > 0 && (
-                <span className="absolute -top-1 -right-1.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-white text-[#C82A2B] font-black text-[8px] flex items-center justify-center shadow-xs">
-                  {manualTodoActive.length > 99 ? '99+' : manualTodoActive.length}
-                </span>
-              )}
-            </div>
+            {todayTodoCount > 0 && (
+              <span className="absolute left-0 top-1.5 -translate-x-1/2 z-10 min-w-[26px] h-[26px] px-1.5 rounded-full bg-white text-[#C82A2B] border-2 border-[#C82A2B]/50 font-black text-[11px] flex items-center justify-center shadow-lg pointer-events-none">
+                {todayTodoCount > 99 ? '99+' : todayTodoCount}
+              </span>
+            )}
+            <ListTodo size={14} strokeWidth={2.25} />
             <span className="[writing-mode:vertical-rl] text-[9.5px] font-black uppercase tracking-[0.14em] rotate-180">
               To-Do
             </span>

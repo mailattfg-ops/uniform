@@ -79,6 +79,7 @@ interface SetFabricCalculatorModalProps {
   departments: Array<{
     id: number | string;
     name: string;
+    department_group?: string | null;
     expected_count?: number;
     expected_gender_counts?: Record<string, number>;
   }>;
@@ -219,6 +220,7 @@ export const SetFabricCalculatorModal: React.FC<SetFabricCalculatorModalProps> =
     Array<{
       id: number | string;
       name: string;
+      department_group?: string | null;
       expected_count?: number;
       expected_gender_counts?: Record<string, number>;
     }>
@@ -239,6 +241,18 @@ export const SetFabricCalculatorModal: React.FC<SetFabricCalculatorModalProps> =
     () => (localDepartments.length > 0 ? localDepartments : departments),
     [localDepartments, departments]
   );
+
+  const departmentGroups = useMemo(() => {
+    const groups = new Map<string, string[]>();
+    effectiveDepartments.forEach((d) => {
+      const grp = String(d.department_group || '').trim();
+      if (!grp) return;
+      const list = groups.get(grp) || [];
+      list.push(String(d.id));
+      groups.set(grp, list);
+    });
+    return Array.from(groups.entries()).map(([name, deptIds]) => ({ name, deptIds }));
+  }, [effectiveDepartments]);
   const effectiveEntities = useMemo(
     () => (localEntities.length > 0 ? localEntities : entities),
     [localEntities, entities]
@@ -1749,6 +1763,38 @@ export const SetFabricCalculatorModal: React.FC<SetFabricCalculatorModalProps> =
           </div>
 
           <div className="p-4 space-y-3 flex-1 overflow-y-auto custom-scrollbar">
+            {departmentGroups.length > 0 && (
+              <div className="p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-2">
+                <span className="text-[10px] font-black uppercase tracking-wider text-indigo-700 block">
+                  Select by Department Group
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {departmentGroups.map((grp) => {
+                    const isGroupSelected =
+                      grp.deptIds.length > 0 &&
+                      grp.deptIds.every((id) => selectedDeptIds.includes(id)) &&
+                      selectedDeptIds.length === grp.deptIds.length;
+                    return (
+                      <button
+                        key={grp.name}
+                        type="button"
+                        onClick={() => {
+                          handleDeptsOrGenderChange(grp.deptIds, gender);
+                        }}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer transition ${
+                          isGroupSelected
+                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            : 'bg-white text-indigo-800 border-indigo-200 hover:bg-indigo-100'
+                        }`}
+                      >
+                        {grp.name} ({grp.deptIds.length})
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className="flex items-center justify-between px-1">
               <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400">
                 Customer Departments ({effectiveDepartments.length})
@@ -1803,6 +1849,11 @@ export const SetFabricCalculatorModal: React.FC<SetFabricCalculatorModalProps> =
                         {active && <Check size={11} strokeWidth={3} />}
                       </span>
                       <span className="truncate">{d.name}</span>
+                      {d.department_group && (
+                        <span className="px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-indigo-700 text-[9px] font-black uppercase shrink-0">
+                          {d.department_group}
+                        </span>
+                      )}
                     </span>
                     <span className="text-[11px] font-mono text-zinc-500 shrink-0">
                       {Number(d.expected_count || 0) > 0

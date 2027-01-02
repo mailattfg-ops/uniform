@@ -184,13 +184,14 @@ export default function ItemLinesTable({
   return (
     <div className="space-y-4">
       <div className="overflow-x-auto border border-zinc-200 rounded-2xl bg-white shadow-sm">
-        <table className="w-full table-fixed text-left border-collapse min-w-[700px]">
+        <table className="w-full table-fixed text-left border-collapse min-w-[820px]">
           <thead>
             <tr className="bg-zinc-50 border-b border-zinc-200 text-[10px] font-black uppercase text-zinc-500 tracking-wider whitespace-nowrap">
               <th className="p-3 w-14 text-center">SL No.</th>
               <th className="p-3">Item</th>
               <th className="p-3 w-32 text-right">Quantity</th>
               <th className="p-3 w-28 text-right">Rate (₹)</th>
+              <th className="p-3 w-36 text-right">Taxable Amount (₹)</th>
               <th className="p-3 w-32 text-right">Tax</th>
               <th className="p-3 w-32 text-right">Amount (₹)</th>
               <th className="p-3 w-24 text-center">Actions</th>
@@ -199,7 +200,7 @@ export default function ItemLinesTable({
           <tbody className="divide-y divide-zinc-100">
             {lines.length === 0 ? (
               <tr>
-                <td colSpan={7} className="p-10 text-center">
+                <td colSpan={8} className="p-10 text-center">
                   <p className="text-xs font-black text-zinc-400">No items yet</p>
                   <p className="text-[10px] font-semibold text-zinc-400 mt-1">Use the input below to quickly add custom quotation items, or "Add Catalog Line" for pre-configured garments.</p>
                 </td>
@@ -281,6 +282,9 @@ export default function ItemLinesTable({
                         className={cellInput}
                       />
                     </td>
+                    <td className="p-3 text-right font-mono text-xs font-bold text-zinc-800">
+                      ₹{baseAmt.toFixed(2)}
+                    </td>
                     <td className="p-3">
                       {kind === 'CUSTOM' ? (
                         <div className="flex flex-col items-end gap-1">
@@ -314,9 +318,6 @@ export default function ItemLinesTable({
                     <td className="p-3 text-right">
                       <p className="font-mono text-xs font-black text-zinc-900">
                         ₹{totalAmt.toFixed(2)}
-                      </p>
-                      <p className="text-[9px] font-mono text-zinc-400 font-medium">
-                        Base: ₹{baseAmt.toFixed(2)}
                       </p>
                       {lineDisc > 0 && (
                         <p className="text-[9px] font-mono text-emerald-700 font-bold">

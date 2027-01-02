@@ -809,6 +809,7 @@ function OrganizationDetailsPageContent() {
     isSubmitting: false
   });
 
+  const { genders: artGenders } = useArtGenders();
   const [deptExpectedCount, setDeptExpectedCount] = useState<string>('');
   const [deptExpectedGenderCounts, setDeptExpectedGenderCounts] = useState<Record<string, string>>({});
   const [deptSelectedGenders, setDeptSelectedGenders] = useState<string[]>([]);
@@ -816,6 +817,10 @@ function OrganizationDetailsPageContent() {
   const [deptSetFabricDrafts, setDeptSetFabricDrafts] = useState<SetFabricDraftEditable[]>([]);
   const [isSetFabricModalOpen, setIsSetFabricModalOpen] = useState(false);
   const [editingSetFabricDraft, setEditingSetFabricDraft] = useState<SetFabricDraftEditable | null>(null);
+  const [isGroupDeptsModalOpen, setIsGroupDeptsModalOpen] = useState(false);
+  const [groupModalSelectedIds, setGroupModalSelectedIds] = useState<string[]>([]);
+  const [groupModalName, setGroupModalName] = useState('');
+  const [isSavingDeptGroup, setIsSavingDeptGroup] = useState(false);
 
   const fetchDeptSetFabricDrafts = useCallback(async () => {
     if (!orgId) return;
@@ -845,17 +850,25 @@ function OrganizationDetailsPageContent() {
 
   const deptGenderColumns = useMemo(() => {
     const preferredOrder = ['Boys', 'Girls', 'Men', 'Women', 'Unisex'];
-    const found = new Set<string>();
+    const found = new Map<string, string>();
+    (artGenders || []).forEach((ag: any) => {
+      const clean = String(ag?.name || '').trim();
+      if (clean && clean.toLowerCase() !== 'all') {
+        found.set(clean.toLowerCase(), clean);
+      }
+    });
     (departments || []).forEach((d: any) => {
       if (d?.expected_gender_counts && typeof d.expected_gender_counts === 'object') {
         Object.keys(d.expected_gender_counts).forEach((k) => {
           const clean = String(k || '').trim();
-          if (clean) found.add(clean);
+          if (clean && !found.has(clean.toLowerCase())) {
+            found.set(clean.toLowerCase(), clean);
+          }
         });
       }
     });
     if (found.size === 0) return ['Boys', 'Girls'];
-    return Array.from(found).sort((a, b) => {
+    return Array.from(found.values()).sort((a, b) => {
       const ia = preferredOrder.findIndex((p) => p.toLowerCase() === a.toLowerCase());
       const ib = preferredOrder.findIndex((p) => p.toLowerCase() === b.toLowerCase());
       if (ia !== -1 && ib !== -1) return ia - ib;
@@ -863,7 +876,47 @@ function OrganizationDetailsPageContent() {
       if (ib !== -1) return 1;
       return a.localeCompare(b);
     });
+  }, [artGenders, departments]);
+
+  const existingDeptGroups = useMemo(() => {
+    const set = new Set<string>();
+    (departments || []).forEach((d: any) => {
+      const g = String(d?.department_group || '').trim();
+      if (g) set.add(g);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [departments]);
+
+  const handleAssignDepartmentGroup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (groupModalSelectedIds.length === 0) {
+      toast.error('Select at least one department to group');
+      return;
+    }
+    setIsSavingDeptGroup(true);
+    try {
+      await api.put('/departments/assign-group', {
+        organization_id: orgId,
+        department_ids: groupModalSelectedIds.map((id) => Number(id)),
+        department_group: groupModalName.trim() || null,
+      });
+      toast.success(
+        groupModalName.trim()
+          ? `Grouped ${groupModalSelectedIds.length} department(s) under "${groupModalName.trim()}"`
+          : `Cleared group for ${groupModalSelectedIds.length} department(s)`
+      );
+      setIsGroupDeptsModalOpen(false);
+      setGroupModalSelectedIds([]);
+      setGroupModalName('');
+      const detailsRes = await api.get(`/organizations/${orgId}/details`);
+      setOrgDetails(detailsRes.data);
+      setDepartments(detailsRes.data.departments || []);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || 'Failed to assign department group');
+    } finally {
+      setIsSavingDeptGroup(false);
+    }
+  };
 
   const handleInlineDeptGenderChange = (deptId: any, genderKey: string, rawVal: string) => {
     const num = Math.max(0, parseInt(rawVal || '0', 10) || 0);
@@ -970,7 +1023,6 @@ function OrganizationDetailsPageContent() {
   const [entities, setEntities] = useState<any[]>([]);
   const [selectedDeptFilter, setSelectedDeptFilter] = useState<string>('');
   const [entitySearchQuery, setEntitySearchQuery] = useState('');
-  const { genders: artGenders } = useArtGenders();
   const [entityGenderFilter, setEntityGenderFilter] = useState<string>('ALL');
   const [entitySectionFilter, setEntitySectionFilter] = useState<string>('ALL');
   const [isLoadingEntities, setIsLoadingEntities] = useState(false);
@@ -1734,6 +1786,13 @@ function OrganizationDetailsPageContent() {
           placeholder="e.g. A, B, North, South (press Enter or click Add)"
         />
       )
+    },
+    {
+      name: 'department_group',
+      label: 'Department Group (Optional — for Set Fabric Drafts)',
+      type: 'text',
+      defaultValue: editingDept?.department_group || '',
+      placeholder: 'e.g. Primary, High School, Staff',
     },
     {
       name: 'expected_counts_panel',
@@ -4271,6 +4330,11 @@ function OrganizationDetailsPageContent() {
                             {d.name || 'N/A'}
                           </span>
                           <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                            {d.department_group && (
+                              <span className="px-1.5 py-0.5 bg-indigo-50 border border-indigo-200 text-indigo-700 rounded text-[9px] font-bold uppercase tracking-wider">
+                                Group: {d.department_group}
+                              </span>
+                            )}
                             {d.grade && (
                               <span className="px-1.5 py-0.5 bg-zinc-50 border border-zinc-200 text-zinc-500 rounded text-[9px] font-bold uppercase tracking-wider">
                                 Preset: {d.grade}
@@ -4296,14 +4360,8 @@ function OrganizationDetailsPageContent() {
                           : {};
                       const matchedKey =
                         Object.keys(rawCounts).find((k) => k.toLowerCase() === genderKey.toLowerCase());
-                      if (!matchedKey) {
-                        return (
-                          <span className="font-mono text-xs font-bold text-zinc-400 block text-center">
-                            -
-                          </span>
-                        );
-                      }
-                      const currentVal = Number(rawCounts[matchedKey] || 0);
+                      const effectiveKey = matchedKey || genderKey;
+                      const currentVal = matchedKey ? Number(rawCounts[matchedKey] || 0) : 0;
 
                       if (isClientUser || String(d.id) === 'main') {
                         return (
@@ -4323,7 +4381,7 @@ function OrganizationDetailsPageContent() {
                             type="number"
                             min={0}
                             value={currentVal}
-                            onChange={(e) => handleInlineDeptGenderChange(d.id, matchedKey, e.target.value)}
+                            onChange={(e) => handleInlineDeptGenderChange(d.id, effectiveKey, e.target.value)}
                             onBlur={() => handleSaveInlineDeptCounts(d)}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') {
@@ -4426,6 +4484,18 @@ function OrganizationDetailsPageContent() {
                     >
                       <FileUp size={14} />
                       Bulk Upload
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        setGroupModalSelectedIds([]);
+                        setGroupModalName('');
+                        setIsGroupDeptsModalOpen(true);
+                      }}
+                      variant="secondary"
+                      className="h-10 px-3.5 bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 rounded-xl font-black uppercase tracking-wider text-[10px] shadow-2xs gap-1.5 shrink-0 transition-all cursor-pointer"
+                    >
+                      <Layers size={14} />
+                      Group Depts
                     </Button>
                     <Button
                       onClick={() => {
@@ -8273,6 +8343,157 @@ function OrganizationDetailsPageContent() {
         data={selectedTaxInvoice}
         defaultCustomer={org}
       />
+
+      {/* Group Departments Modal */}
+      {isGroupDeptsModalOpen && (
+        <div className="fixed inset-0 z-[130] flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div
+            className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
+            onClick={() => !isSavingDeptGroup && setIsGroupDeptsModalOpen(false)}
+          />
+          <form
+            onSubmit={handleAssignDepartmentGroup}
+            className="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-zinc-200 overflow-hidden relative z-10 flex flex-col max-h-[85vh]"
+          >
+            <div className="px-6 py-4 border-b border-zinc-100 flex items-center justify-between bg-indigo-50/60">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
+                  <Layers size={18} />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-zinc-900">Group Departments</h3>
+                  <p className="text-[11px] text-zinc-500">Group departments together for Set Fabric Draft creation</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => !isSavingDeptGroup && setIsGroupDeptsModalOpen(false)}
+                className="p-1.5 rounded-xl text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 overflow-y-auto flex-1">
+              <div>
+                <label className="block text-[11px] font-black uppercase tracking-wider text-zinc-600 mb-1.5">
+                  Group Name (leave blank to ungroup)
+                </label>
+                <input
+                  type="text"
+                  value={groupModalName}
+                  onChange={(e) => setGroupModalName(e.target.value)}
+                  placeholder="e.g. Primary, High School, Staff"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-300 text-xs font-bold focus:outline-hidden focus:border-indigo-600"
+                />
+                {existingDeptGroups.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {existingDeptGroups.map((grp) => (
+                      <button
+                        key={grp}
+                        type="button"
+                        onClick={() => setGroupModalName(grp)}
+                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border cursor-pointer transition ${
+                          groupModalName.trim() === grp
+                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-indigo-50'
+                        }`}
+                      >
+                        {grp}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-[11px] font-black uppercase tracking-wider text-zinc-600">
+                    Select Departments ({groupModalSelectedIds.length} selected)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const validIds = departments
+                        .filter((d: any) => d?.id && String(d.id) !== 'main')
+                        .map((d: any) => String(d.id));
+                      setGroupModalSelectedIds(
+                        groupModalSelectedIds.length === validIds.length ? [] : validIds
+                      );
+                    }}
+                    className="text-[11px] font-black text-indigo-600 hover:underline cursor-pointer"
+                  >
+                    {groupModalSelectedIds.length ===
+                    departments.filter((d: any) => d?.id && String(d.id) !== 'main').length
+                      ? 'Clear All'
+                      : 'Select All'}
+                  </button>
+                </div>
+                <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+                  {departments
+                    .filter((d: any) => d?.id && String(d.id) !== 'main')
+                    .map((d: any) => {
+                      const dId = String(d.id);
+                      const checked = groupModalSelectedIds.includes(dId);
+                      return (
+                        <button
+                          key={dId}
+                          type="button"
+                          onClick={() =>
+                            setGroupModalSelectedIds((prev) =>
+                              prev.includes(dId) ? prev.filter((x) => x !== dId) : [...prev, dId]
+                            )
+                          }
+                          className={`w-full px-3 py-2 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 cursor-pointer transition ${
+                            checked
+                              ? 'bg-indigo-50 border-indigo-500 text-indigo-900'
+                              : 'bg-white border-zinc-200 hover:bg-zinc-50 text-zinc-700'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2 truncate">
+                            <span
+                              className={`w-4 h-4 rounded flex items-center justify-center border shrink-0 ${
+                                checked
+                                  ? 'bg-indigo-600 border-indigo-600 text-white'
+                                  : 'border-zinc-300 bg-white'
+                              }`}
+                            >
+                              {checked && <Check size={11} strokeWidth={3} />}
+                            </span>
+                            <span className="truncate">{d.name}</span>
+                          </span>
+                          {d.department_group && (
+                            <span className="px-2 py-0.5 rounded bg-zinc-100 text-[10px] font-bold text-zinc-600 shrink-0">
+                              {d.department_group}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+            </div>
+
+            <div className="px-6 py-3.5 bg-zinc-50 border-t border-zinc-100 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsGroupDeptsModalOpen(false)}
+                disabled={isSavingDeptGroup}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-zinc-600 hover:bg-zinc-200/60 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSavingDeptGroup || groupModalSelectedIds.length === 0}
+                className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+              >
+                {isSavingDeptGroup ? 'Saving...' : 'Save Group'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* View-Only Quotation Details Modal */}
       {selectedQuoteForModal && (
